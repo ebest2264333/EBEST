@@ -5131,6 +5131,7 @@ function stuStatusSince(s){ const e=(s.sl||[]).slice().reverse().find(x=>x.s===s
 const stuMD=d=>d&&d.length>=10?(String(d).slice(2,4)+'.'+Number(d.slice(5,7))+'.'+Number(d.slice(8,10))):String(d||'');
 function updateStudentField(id, field, value){
   const s=store.students.find(x=>x.id===id); if(!s) return;
+  if(field==='className' && value) ensureClassInMonth(s.academy, value, state.month); // 이번 달 자료에 없는 반(지난달 반)을 골랐으면 이번 달에도 만든다
   if(field==='status') stuLogStatus(s,value);
   const oldClassName=s.className, oldNameKo=s.nameKo;
   const becameOut = field==='status' && value==='퇴원' && s.status!=='퇴원';
@@ -5353,6 +5354,21 @@ function unlinkSibling(id, siblingId){
   if(sib&&sib.siblings) sib.siblings=sib.siblings.filter(x=>x!==id);
   save(); render(true);
 }
+// 이번 달 반 목록에는 없지만 지난 달들에 있던 반 이름 — 학생 반 선택에서 고르면 이번 달에도 그 반을 만들어 준다(예: 이번 달 자료에 JB1,2가 빠져 있는 경우)
+function classNameOptionsPrev(a){
+  const here=new Set(classesFor(state.month).filter(c=>c.academy===a&&!c._deleted).map(c=>c.name)); const out=new Set();
+  monthsOf(a).filter(x=>x<state.month).slice(-12).forEach(m=>(dataFor(a,m)||[]).forEach(c=>{ if(!c._deleted && !c.examOnly && c.name && !here.has(c.name)) out.add(c.name); }));
+  (store.students||[]).forEach(st=>{ if(st && !st._deleted && st.academy===a && st.className && !here.has(st.className)) out.add(st.className); }); // 다른 학생 명단에 쓰이고 있는 반 이름(예: JB1,2)도 고를 수 있게
+  return [...out].sort((x,y)=>x.localeCompare(y,'ko',{numeric:true}));
+}
+function ensureClassInMonth(a,name,month){
+  const arr=editArr(a,month); if(arr.some(c=>!c._deleted && c.name===name)) return false;
+  const ms=monthsOf(a).filter(x=>x<month).reverse(); let src=null;
+  for(const m of ms){ src=(dataFor(a,m)||[]).find(c=>!c._deleted && !c.examOnly && c.name===name); if(src) break; }
+  if(!src) return false;
+  const cl=JSON.parse(JSON.stringify(src)); cl._id=genClassId(); cl.students=[]; cl.count=0; cl.mergedWith=''; delete cl._rb; delete cl._src;
+  arr.push(cl); save(); return true;
+}
 function classNameOptions(a){
   const names=new Set();
   classesFor(state.month).filter(c=>c.academy===a).forEach(c=>names.add(c.name));
@@ -5465,6 +5481,7 @@ function studentCard(s, admin){
         <select data-rsfield-stage="${s.id}|className" title="반 — 이번 달 반 목록에서 고르기" style="min-width:110px;padding:7px 9px;border:1.5px solid ${('className' in pending)?'#f0c987':'var(--line)'};border-radius:8px;font-family:inherit;background:#fff">
           <option value="" ${dispClassName?'':'selected'}>반 선택 (미배정)</option>
           ${(dispClassName&&!clsOpts.includes(dispClassName)?[dispClassName,...clsOpts]:clsOpts).map(n=>`<option value="${esc(n)}" ${n===dispClassName?'selected':''}>${esc(n)}</option>`).join('')}
+          ${(()=>{ const pv=classNameOptionsPrev(s.academy).filter(n=>n!==dispClassName); return pv.length?`<optgroup label="지난달·명단에 있는 반 (고르면 이번 달에도 만들어요)">${pv.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>`:''; })()}
         </select>${pendingNote('className')}
       </span>
       <input type="text" value="${esc(s.grade||'')}" placeholder="학년" data-rsfield="${s.id}|grade" style="width:80px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">
@@ -8259,6 +8276,14 @@ function ensureRosterCarryOver(){
         const isMergedCls=pc=>!!(pc.mergedWith || src.some(x=>x.mergedWith && x.mergedWith===pc._id)); // 합반(JB1·JB2 등)은 학생이 한쪽 반에만 적혀 있을 수 있어 건드리지 않는다
         const srcOf=tc=>src.find(x=>x.prev && tc.prev && norm(x.name)===norm(tc.prev)) || src.find(x=>norm(x.name)===norm(tc.prev||tc.name)) || src.find(x=>norm(x.name)===norm(tc.name));
         const allPrev=new Set(); src.forEach(pc=>(pc.students||[]).forEach(n=>allPrev.add(kOf(n))));
+        // 0) 전달엔 있었는데 이번 달 자료에 반 카드 자체가 없는 반 — 아직 그 반 학생이 남아 있으면 반을 다시 만들어 준다(교재 배부·상담 목록에서 빠지던 문제)
+        { const names=new Set(); live.forEach(tc=>{ names.add(norm(tc.name)); if(tc.prev) names.add(norm(tc.prev)); });
+          const inTgt0=new Set(); live.forEach(c=>(c.students||[]).forEach(n=>inTgt0.add(kOf(n))));
+          src.forEach(pc=>{ if(names.has(norm(pc.name)) || src.some(x=>x!==pc && x.prev && norm(x.prev)===norm(pc.name) && live.some(t=>norm(t.name)===norm(x.name)))) return;
+            const keepSt=(pc.students||[]).filter(n=>{ const st=matchStudentByRosterName(a,n,pc.name); if(!st) return false; const ss=st.status||'재원'; if(ss==='퇴원') return false; if(ss==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) return false; if(st.endDate && String(st.endDate).slice(0,7)<m) return false; return !inTgt0.has(kOf(n)); });
+            if(!keepSt.length) return;
+            const cl=JSON.parse(JSON.stringify(pc)); cl._id=genClassId(); cl.students=keepSt; cl.count=keepSt.length; cl.mergedWith=''; delete cl._rb; delete cl._src; cl._rb=(pc.students||[]).slice();
+            tgt.push(cl); live.push(cl); keepSt.forEach(n=>inTgt0.add(kOf(n))); changed=true; }); }
         const pairs=live.map(tc=>({tc, pc:srcOf(tc)})).filter(x=>x.pc);
         // 1) 빼기 — 전달에서 빠졌거나 다른 반으로 옮긴 학생
         pairs.forEach(({tc,pc})=>{
