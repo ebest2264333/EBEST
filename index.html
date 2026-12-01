@@ -5497,6 +5497,7 @@ function studentCard(s, admin){
       ${dispStatus!=='재원'?`<input type="text" value="${esc(dispStatusReason)}" placeholder="${esc(dispStatus)} 사유" data-rsfield-stage="${s.id}|statusReason" style="flex:1;min-width:140px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">`:''}
       ${dispStatus==='휴원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px">복귀 예정일 <input type="date" value="${esc(('returnDate' in pending)?pending.returnDate:(s.returnDate||''))}" data-rsfield-stage="${s.id}|returnDate" title="복귀 날짜가 확정되면 적어두세요 — 일주일 전부터 '복귀 확인 연락' 대상으로 떠요" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}
       ${dispStatus==='재원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="퇴원 징후·퇴원이 확정된 학생의 마지막 수업일을 적어두세요 — 그 날짜가 되면 자동으로 퇴원 처리되고 반 명단에서 빠지면서 퇴원생 연락이 등록돼요">퇴원 예정일 <input type="date" value="${esc(s.endDate||'')}" data-rsfield="${s.id}|endDate" style="padding:6px 8px;border:1.5px solid ${s.endDate?'#e0a000':'var(--line)'};border-radius:8px;font-family:inherit"></label>`:''}
+      ${dispStatus==='재원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="휴원이 확정된 학생은 휴원 시작 날짜를 적어두세요 — 그 날짜가 되면 자동으로 휴원 처리되고 반 명단에서 빠져요 (그 전까지는 계속 재원)">휴원 예정일 <input type="date" value="${esc(s.leaveDate||'')}" data-rsfield="${s.id}|leaveDate" style="padding:6px 8px;border:1.5px solid ${s.leaveDate?'#e0a000':'var(--line)'};border-radius:8px;font-family:inherit"></label>${s.leaveDate?`<input type="text" value="${esc(s.leaveReason||'')}" placeholder="휴원 사유" data-rsfield="${s.id}|leaveReason" style="width:130px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"><label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px">복귀 예정일 <input type="date" value="${esc(s.leaveReturn||'')}" data-rsfield="${s.id}|leaveReturn" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}`:''}
       ${dispStatus!=='퇴원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="다음달부터 등원하는 신입·재등록 학생이면 첫 등원일을 적어두세요 — 그 전에는 이번 달 출석·숙제·상담 명단에 안 나오고, 그 달 반 명단에 자동으로 들어가요">등원 시작일 <input type="date" value="${esc(s.startDate||'')}" data-rsfield="${s.id}|startDate" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}
     </div>
     ${stuStatusHist(s).length?`<div style="margin-bottom:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px"><div style="font-size:.78rem;font-weight:700;color:var(--sub);margin-bottom:4px">📅 상태 변경 이력 <span style="font-weight:400">(날짜를 고치면 그 달 통계에 잡혀요)</span></div>
@@ -8316,6 +8317,21 @@ function ensureRosterCarryOver(){
     if(changed){ save(); }
     __rosterCarrySeq=window.__saveSeq||0; return changed;
   }catch(e){ console.error('반 명단 이어받기 오류',e); return false; }
+}
+// 휴원 예정일이 된 학생은 자동으로 휴원 처리한다 — 휴원 시작일·복귀 예정일·사유를 그대로 옮기고 반 명단에서 뺀다
+function ensureLeavesDue(){
+  try{
+    let ch=false;
+    store.students.forEach(st=>{
+      if(!st||st._deleted||!st.leaveDate||(st.status||'재원')!=='재원'||String(st.leaveDate)>todayISO()) return;
+      st.sl=st.sl||[]; st.sl.push({m:String(st.leaveDate).slice(0,7), s:'휴원', d:st.leaveDate});
+      st.status='휴원'; st.statusReason=st.leaveReason||st.statusReason||''; if(st.leaveReturn) st.returnDate=st.leaveReturn; delete st.returnNotified;
+      delete st.leaveDate; delete st.leaveReason; delete st.leaveReturn; st.updatedAt=Date.now();
+      try{ removeStudentFromActiveRosters(st.academy, st.nameKo, st.nameEn, st); }catch(e){}
+      ch=true;
+    });
+    if(ch) save(); return ch;
+  }catch(e){ return false; }
 }
 // 퇴원 예정일이 지난 달의 학생은 다음 달이 되면 자동으로 퇴원 처리하고 퇴원생 연락(상담)을 등록한다 — 퇴원일은 예정일로 남긴다
 function ensureWithdrawalsDue(){
@@ -19440,7 +19456,7 @@ function applySidebarLogo(){
   else { el.classList.remove('has'); delete el.dataset.src; el.textContent=ac?String(ac).charAt(0):'e'; }
 }
 function render(keepOpen){
-  try{ ensureWithdrawalsDue(); ensureRosterCarryOver(); }catch(e){}
+  try{ ensureWithdrawalsDue(); ensureLeavesDue(); ensureRosterCarryOver(); }catch(e){}
   if(_ptrDown && Date.now()-_ptrDownAt<3000){ _pendingRender = (_pendingRender===null) ? !!keepOpen : (_pendingRender && !!keepOpen); return; }
   tabLegacyMap();
   try{ applyTeacherTheme(); document.body.setAttribute('data-tab', state.tab||''); }catch(e){ console.error('테마 적용 오류', e); }
