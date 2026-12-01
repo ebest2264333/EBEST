@@ -11202,6 +11202,8 @@ function renderToday(list, partsOnly){
         if(dayNoHw[noHwStoreKey(subject)]) return `<span class="hwlab hwsub" style="color:#b45309;font-size:.68rem;font-weight:800">${esc(subject)} 숙제없음</span>${indivInput}${prevBadge}`;
         // IBT·L/C(자습식 수업)는 기본적으로 숙제가 없는 걸로 치고, 지난 수업 때 개별 숙제를 적어준 경우에만 체크 대상이 된다
         if(isNoHwSubj(subject) && !prevIndiv && !prevClassHwText(c, ownerK, subject, state.date)) return `<span class="hwlab hwsub" style="color:var(--sub);font-size:.68rem;font-weight:700">${esc(subject)} ${isSelfStudySubj(subject)?'자습 · ':''}숙제없음</span>${indivInput}${prevBadge}`;
+        // 지난 수업 때 이 과목 숙제를 안 적었으면(반 전체·개별 모두) 체크란을 띄우지 않는다 — 이미 체크해 둔 기록이 있으면 그대로 보여준다
+        if(!isNoHwSubj(subject) && !prevIndiv && hwBlankPrev(c, ownerK, subject, state.date, s, true) && !hwMarkOf(hrec, subject) && !((hrec.doneSubjects||{})[subject])) return `<span class="hwlab hwsub" style="color:var(--sub);font-size:.68rem;font-weight:700" title="지난 수업 때 이 과목 숙제가 적혀 있지 않아요">${esc(subject)} 숙제 미기재</span>${indivInput}${prevBadge}`;
         return `<span style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap">
           ${hwMarkSelectHTML('hwchk-sub', ownerK, s, subject, hwMarkOf(hrec, subject), subject)}
           ${indivInput}
