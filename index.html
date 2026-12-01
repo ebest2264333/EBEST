@@ -8235,6 +8235,7 @@ function nsJoinedThisMonth(c, sname){
 // 퇴원한 학생은 상담 명단에서 뺀다 — 단, 이번 달에 이미 상담 기록(완료 체크·내용)이 있으면 기록 보존을 위해 남긴다
 // 퇴원생은 반 담당 선생님 상담 대상이 아니다(데스크 선생님이 퇴원생 연락으로 따로 관리) → 반 상담 명단에서 항상 뺀다
 function consultRoster(c){ const useStart=hasStartDates(); return (c.students||[]).filter(sname=>{ if(nsJoinedThisMonth(c,sname) || isWithdrawnRosterName(c.academy,sname,c.name)) return false;
+  { const st0=matchStudentByRosterName(c.academy,sname,c.name); if(st0 && st0.status==='휴원') return false; } // 휴원생은 일반 상담 명단에 넣지 않는다(복귀 연락은 따로 진행)
   if(useStart){ const st=matchStudentByRosterName(c.academy,sname,c.name); if(st && ((st.startDate && String(st.startDate).slice(0,7)>state.month) || (st.endDate && String(st.endDate).slice(0,7)<state.month))) return false; } // 다음 달부터 등원하는 학생은 이번 달 일반 상담 명단에 안 뜸
   return true; }); }
 // 반 명단 이어받기 — 새 달의 반 명단은 처음 만들 때 전달 것을 한 번 복사하기만 해서, 그 뒤에 전달에서 생긴 변화(반 이동·신입·퇴원)가 안 넘어왔다.
@@ -8261,7 +8262,7 @@ function ensureRosterCarryOver(){
           const pk=new Set((pc.students||[]).map(kOf));
           const base=Array.isArray(tc._rb)?new Set(tc._rb.map(kOf)):null;
           const keep=(tc.students||[]).filter(n=>{ const k=kOf(n); const st=matchStudentByRosterName(a,n,null);
-            if(st && st.status==='퇴원') return false;
+            if(st && (st.status==='퇴원' || (st.status==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)))) return false; // 퇴원·휴원생은 새 달 명단에서 뺀다
             if(pk.has(k)) return true;
             if(base) return !base.has(k); // 예전엔 전달 명단에 있었는데 지금은 빠짐 → 새 달에서도 뺀다
             return !allPrev.has(k); // 처음 맞추는 반: 전달엔 다른 반에 있는 학생이면 그쪽으로 옮겨진 것
@@ -8274,7 +8275,7 @@ function ensureRosterCarryOver(){
           const base=Array.isArray(tc._rb)?new Set(tc._rb.map(kOf)):new Set((tc.students||[]).map(kOf));
           (pc.students||[]).forEach(n=>{ const k=kOf(n); if(base.has(k)||inTarget.has(k)) return;
             const st=matchStudentByRosterName(a,n,null);
-            if(st && ((st.status||'재원')==='퇴원' || (st.startDate && String(st.startDate).slice(0,7)>m) || (st.endDate && String(st.endDate).slice(0,7)<m))) return;
+            if(st && ((st.status||'재원')==='퇴원' || ((st.status||'재원')==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) || (st.startDate && String(st.startDate).slice(0,7)>m) || (st.endDate && String(st.endDate).slice(0,7)<m))) return;
             tc.students=(tc.students||[]).concat([n]); tc.count=tc.students.length; inTarget.add(k); changed=true; });
           const nb=(pc.students||[]).slice(); if(JSON.stringify(tc._rb||null)!==JSON.stringify(nb)){ tc._rb=nb; changed=true; }
         });
