@@ -8858,8 +8858,11 @@ function dpHistoryBlock(d){
   </div>`;
 }
 function dpKindBadge(d){ return d.kind==='sign'?'<span style="background:#f1f2f5;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:.72rem;font-weight:800">퇴원징후</span>':'<span style="background:#f1f2f5;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:.72rem;font-weight:800">퇴원</span>'; }
+function dpIsFinished(d){ return !!d.excluded || (d.kind==='out' && dpAllDone(d)); } // 상담 제외했거나 퇴원생 연락(2주·1개월·3개월)까지 모두 끝난 학생
 function renderDropoutAdmin(){
-  const items=store.dropouts.filter(d=>!d._deleted && dpVisible(d));
+  const allItems=store.dropouts.filter(d=>!d._deleted && dpVisible(d));
+  const finishedN=allItems.filter(dpIsFinished).length;
+  const items=state.dpShowDone?allItems:allItems.filter(d=>!dpIsFinished(d)); // 끝난 학생·제외한 학생은 기본으로 숨긴다
   const rows=items.map(d=>{
     const roles=dpRoles(d); const t0=(store.teachers[d.academy]||[]);
     const st=d.studentId?store.students.find(x=>x.id===d.studentId&&!x._deleted):null;
@@ -8884,7 +8887,7 @@ function renderDropoutAdmin(){
     </div>`;
   }).join('');
   return `<details class="setsec" data-fold="dpAdmin" ${state.fold.dpAdmin===true?'open':''}>
-    <summary style="cursor:pointer;font-weight:800;font-size:1rem;margin-bottom:8px">🚪 퇴원생 상담 관리 <span style="font-size:.74rem;font-weight:400;color:var(--sub)">(${items.length}명 · 눌러서 접기/펴기)</span>${consultOldToggleHTML(store.dropouts)} <button class="btn small" style="font-size:.7rem;padding:2px 8px;font-weight:600" onclick="event.preventDefault();event.stopPropagation();state.dpOpenAll=!state.dpOpenAll;render(true)">${state.dpOpenAll?'학생 모두 접기':'학생 모두 펼치기'}</button></summary>
+    <summary style="cursor:pointer;font-weight:800;font-size:1rem;margin-bottom:8px">🚪 퇴원생 상담 관리 <span style="font-size:.74rem;font-weight:400;color:var(--sub)">(${items.length}명 · 눌러서 접기/펴기)</span>${consultOldToggleHTML(store.dropouts)}${finishedN?` <button class="btn small" style="font-size:.7rem;padding:2px 8px;font-weight:600" onclick="event.preventDefault();event.stopPropagation();state.dpShowDone=!state.dpShowDone;render(true)">${state.dpShowDone?'끝난·제외 학생 숨기기':`끝난·제외 ${finishedN}명 보기`}</button>`:''} <button class="btn small" style="font-size:.7rem;padding:2px 8px;font-weight:600" onclick="event.preventDefault();event.stopPropagation();state.dpOpenAll=!state.dpOpenAll;render(true)">${state.dpOpenAll?'학생 모두 접기':'학생 모두 펼치기'}</button></summary>
     <div class="desc"><b>퇴원징후</b> 학생은 데스크(인포) 선생님에게 <b>학생 상담</b>, 원장님께 <b>학부모 상담</b>이 자동으로 들어가고, <b>퇴원</b> 학생은 데스크(인포) 선생님께 <b>퇴원생 연락</b>(퇴원일 기준 2주 이내 · 1개월차 · 3개월차)이 들어가고, 연락할 때가 되면 그 선생님의 [오늘 할 일]에 뜹니다. 학생 명단에서 퇴원 처리하면 자동으로 등록돼요. <b>상담 대상 제외</b>를 체크하면 더 이상 뜨지 않아요. 데스크·원장님은 [설정]에서 지정하세요. 이름을 치면 학생 명단에서 "한글이름(영어이름)"으로 검색됩니다.</div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px">
       ${academies().map(a=>`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
