@@ -8357,7 +8357,7 @@ function ensureNewStudentsOnStart(){
     store.students.forEach(st=>{
       if(!st||st._deleted||!st.startDate||String(st.startDate).slice(0,7)!==tm||(st.status||'재원')!=='재원') return;
       if((store.newStudents||[]).some(x=>x.studentId===st.id)) return; // _deleted 포함 — 지운 건 다시 만들지 않는다
-      const cn=classNameInMonth(st,tm)||st.className||''; if(!cn) return;
+      const cn=classNameInMonth(st,tm)||st.className||''; // 반이 아직 안 정해진 신입도 일단 등록한다(반은 나중에 신입생 상담에서 고를 수 있게 비워둠)
       store.newStudents.push({id:genClassId(), academy:st.academy, studentId:st.id, name:st.nameKo, className:cn, notes:{}, createdAt:todayISO(), updatedAt:Date.now(), auto:true}); ch=true;
     });
     if(ch) save(); return ch;
@@ -19459,7 +19459,7 @@ function applySidebarLogo(){
   else { el.classList.remove('has'); delete el.dataset.src; el.textContent=ac?String(ac).charAt(0):'e'; }
 }
 function render(keepOpen){
-  try{ ensureWithdrawalsDue(); ensureLeavesDue(); ensureRosterCarryOver(); }catch(e){}
+  try{ ensureNewStudentsOnStart(); ensureWithdrawalsDue(); ensureLeavesDue(); ensureRosterCarryOver(); }catch(e){}
   if(_ptrDown && Date.now()-_ptrDownAt<3000){ _pendingRender = (_pendingRender===null) ? !!keepOpen : (_pendingRender && !!keepOpen); return; }
   tabLegacyMap();
   try{ applyTeacherTheme(); document.body.setAttribute('data-tab', state.tab||''); }catch(e){ console.error('테마 적용 오류', e); }
