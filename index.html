@@ -5479,7 +5479,7 @@ function studentCard(s, admin){
       </select>${('status' in pending)?`<input type="date" value="${esc(pending.statusDate||todayISO())}" data-rsfield-stage="${s.id}|statusDate" title="상태가 바뀌는(바뀐) 날짜" style="padding:6px 8px;border:1.5px solid #f0c987;border-radius:8px;font-family:inherit">`:''}${pendingNote('status')}
       ${dispStatus!=='재원'?`<input type="text" value="${esc(dispStatusReason)}" placeholder="${esc(dispStatus)} 사유" data-rsfield-stage="${s.id}|statusReason" style="flex:1;min-width:140px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">`:''}
       ${dispStatus==='휴원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px">복귀 예정일 <input type="date" value="${esc(('returnDate' in pending)?pending.returnDate:(s.returnDate||''))}" data-rsfield-stage="${s.id}|returnDate" title="복귀 날짜가 확정되면 적어두세요 — 일주일 전부터 '복귀 확인 연락' 대상으로 떠요" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}
-      ${dispStatus==='재원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="퇴원 징후·퇴원이 확정된 학생의 마지막 수업일을 적어두세요 — 그 달까지는 명단에 있고, 다음 달이 되면 명단에서 자동으로 빠지면서 퇴원 처리 + 퇴원생 연락이 자동으로 등록돼요">퇴원 예정일 <input type="date" value="${esc(s.endDate||'')}" data-rsfield="${s.id}|endDate" style="padding:6px 8px;border:1.5px solid ${s.endDate?'#e0a000':'var(--line)'};border-radius:8px;font-family:inherit"></label>`:''}
+      ${dispStatus==='재원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="퇴원 징후·퇴원이 확정된 학생의 마지막 수업일을 적어두세요 — 그 날짜가 되면 자동으로 퇴원 처리되고 반 명단에서 빠지면서 퇴원생 연락이 등록돼요">퇴원 예정일 <input type="date" value="${esc(s.endDate||'')}" data-rsfield="${s.id}|endDate" style="padding:6px 8px;border:1.5px solid ${s.endDate?'#e0a000':'var(--line)'};border-radius:8px;font-family:inherit"></label>`:''}
       ${dispStatus!=='퇴원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="다음달부터 등원하는 신입·재등록 학생이면 첫 등원일을 적어두세요 — 그 전에는 이번 달 출석·숙제·상담 명단에 안 나오고, 그 달 반 명단에 자동으로 들어가요">등원 시작일 <input type="date" value="${esc(s.startDate||'')}" data-rsfield="${s.id}|startDate" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}
     </div>
     ${stuStatusHist(s).length?`<div style="margin-bottom:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px"><div style="font-size:.78rem;font-weight:700;color:var(--sub);margin-bottom:4px">📅 상태 변경 이력 <span style="font-weight:400">(날짜를 고치면 그 달 통계에 잡혀요)</span></div>
@@ -8290,8 +8290,8 @@ function ensureWithdrawalsDue(){
   try{
     const tm=todayISO().slice(0,7); let ch=false;
     store.students.forEach(st=>{
-      if(!st||st._deleted||!st.endDate||(st.status||'재원')!=='재원'||String(st.endDate).slice(0,7)>=tm) return;
-      const outClass=classNameInMonth(st,shiftMonth(tm,-1))||st.className||'';
+      if(!st||st._deleted||!st.endDate||(st.status||'재원')!=='재원'||String(st.endDate)>todayISO()) return; // 퇴원 예정일이 되면(당일 포함) 퇴원으로 바뀐다
+      const outClass=classNameInMonth(st,tm)||classNameInMonth(st,shiftMonth(tm,-1))||st.className||'';
       st.sl=st.sl||[]; st.sl.push({m:String(st.endDate).slice(0,7), s:'퇴원', d:st.endDate});
       st.status='퇴원'; st.updatedAt=Date.now();
       try{ removeStudentFromActiveRosters(st.academy, st.nameKo, st.nameEn, st); }catch(e){}
@@ -19408,7 +19408,7 @@ function applySidebarLogo(){
   else { el.classList.remove('has'); delete el.dataset.src; el.textContent=ac?String(ac).charAt(0):'e'; }
 }
 function render(keepOpen){
-  try{ ensureRosterCarryOver(); }catch(e){}
+  try{ ensureWithdrawalsDue(); ensureRosterCarryOver(); }catch(e){}
   if(_ptrDown && Date.now()-_ptrDownAt<3000){ _pendingRender = (_pendingRender===null) ? !!keepOpen : (_pendingRender && !!keepOpen); return; }
   tabLegacyMap();
   try{ applyTeacherTheme(); document.body.setAttribute('data-tab', state.tab||''); }catch(e){ console.error('테마 적용 오류', e); }
