@@ -8253,7 +8253,10 @@ function ensureRosterCarryOver(){
         const prevMonths=monthsOf(a).filter(x=>x<m); const pm=prevMonths[prevMonths.length-1]; if(!pm) return;
         const src=(dataFor(a,pm)||[]).filter(c=>!c._deleted && !c.examOnly); if(!src.length) return;
         const live=tgt.filter(c=>!c._deleted && !c.examOnly);
-        const kOf=raw=>{ const st=matchStudentByRosterName(a, raw, null); return st?('#'+st.id):('n:'+String(raw).trim()); };
+        const kOf=raw=>'n:'+String(raw).trim(); // 동명이인(같은 이름이 두 반에 있는 경우)을 한 사람으로 합치지 않도록 이름 문자열 그대로 비교한다
+        const cnt={}; src.forEach(pc=>new Set((pc.students||[]).map(kOf)).forEach(k=>{ cnt[k]=(cnt[k]||0)+1; }));
+        const ambig=k=>(cnt[k]||0)>1; // 같은 이름이 전달에 여러 반에 있으면 "다른 반으로 옮겼다"고 판단하지 않는다
+        const isMergedCls=pc=>!!(pc.mergedWith || src.some(x=>x.mergedWith && x.mergedWith===pc._id)); // 합반(JB1·JB2 등)은 학생이 한쪽 반에만 적혀 있을 수 있어 건드리지 않는다
         const srcOf=tc=>src.find(x=>x.prev && tc.prev && norm(x.name)===norm(tc.prev)) || src.find(x=>norm(x.name)===norm(tc.prev||tc.name)) || src.find(x=>norm(x.name)===norm(tc.name));
         const allPrev=new Set(); src.forEach(pc=>(pc.students||[]).forEach(n=>allPrev.add(kOf(n))));
         const pairs=live.map(tc=>({tc, pc:srcOf(tc)})).filter(x=>x.pc);
@@ -8261,10 +8264,13 @@ function ensureRosterCarryOver(){
         pairs.forEach(({tc,pc})=>{
           const pk=new Set((pc.students||[]).map(kOf));
           const base=Array.isArray(tc._rb)?new Set(tc._rb.map(kOf)):null;
-          const keep=(tc.students||[]).filter(n=>{ const k=kOf(n); const st=matchStudentByRosterName(a,n,null);
+          const merged=isMergedCls(pc);
+          const keep=(tc.students||[]).filter(n=>{ const k=kOf(n); const st=matchStudentByRosterName(a,n,tc.name);
             if(st && (st.status==='퇴원' || (st.status==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)))) return false; // 퇴원·휴원생은 새 달 명단에서 뺀다
             if(pk.has(k)) return true;
+            if(merged) return true;
             if(base) return !base.has(k); // 예전엔 전달 명단에 있었는데 지금은 빠짐 → 새 달에서도 뺀다
+            if(merged || ambig(k)) return true;
             return !allPrev.has(k); // 처음 맞추는 반: 전달엔 다른 반에 있는 학생이면 그쪽으로 옮겨진 것
           });
           if(keep.length!==(tc.students||[]).length){ tc.students=keep; tc.count=keep.length; changed=true; }
@@ -8273,8 +8279,9 @@ function ensureRosterCarryOver(){
         const inTarget=new Set(); live.forEach(c=>(c.students||[]).forEach(n=>inTarget.add(kOf(n))));
         pairs.forEach(({tc,pc})=>{
           const base=Array.isArray(tc._rb)?new Set(tc._rb.map(kOf)):new Set((tc.students||[]).map(kOf));
-          (pc.students||[]).forEach(n=>{ const k=kOf(n); if(base.has(k)||inTarget.has(k)) return;
-            const st=matchStudentByRosterName(a,n,null);
+          const mine=new Set((tc.students||[]).map(kOf));
+          (pc.students||[]).forEach(n=>{ const k=kOf(n); if(base.has(k)||mine.has(k)||(!ambig(k)&&inTarget.has(k))) return;
+            const st=matchStudentByRosterName(a,n,pc.name);
             if(st && ((st.status||'재원')==='퇴원' || ((st.status||'재원')==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) || (st.startDate && String(st.startDate).slice(0,7)>m) || (st.endDate && String(st.endDate).slice(0,7)<m))) return;
             tc.students=(tc.students||[]).concat([n]); tc.count=tc.students.length; inTarget.add(k); changed=true; });
           const nb=(pc.students||[]).slice(); if(JSON.stringify(tc._rb||null)!==JSON.stringify(nb)){ tc._rb=nb; changed=true; }
