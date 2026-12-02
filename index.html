@@ -172,6 +172,12 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;font-size:.73rem;color
 .logincard select:focus,.logincard input:focus{outline:2.5px solid #9db4e4;border-color:transparent}
 .logincard button{width:100%;margin-top:18px;padding:13px;border:none;border-radius:13px;background:var(--ink);color:#fff;font-size:1rem;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:var(--shadow-md)}
 .logincard button:hover{filter:brightness(1.15)}
+.lggoogle{display:flex;justify-content:center;min-height:46px;margin:4px 0 6px}
+.lgmsg{font-size:.82rem;color:#b42318;text-align:center;line-height:1.5;min-height:1em;margin-bottom:6px;word-break:break-all}
+.lgalt{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.lgalt summary{font-size:.78rem;font-weight:700;color:var(--sub);cursor:pointer;text-align:center;list-style:none}
+.lgalt summary::-webkit-details-marker{display:none}
+.lgalt[open] summary{margin-bottom:4px}
 .logincard .lnote{font-size:.72rem;color:#8b93a7;margin-top:12px;line-height:1.5}
 #aifab{position:fixed;bottom:20px;right:20px;width:56px;height:56px;border-radius:50%;border:none;color:#fff;font-size:1.5rem;cursor:pointer;box-shadow:var(--shadow-lg);z-index:60;display:none}
 #aifab:hover{transform:translateY(-2px) scale(1.03)}
@@ -723,6 +729,7 @@ body[data-tab="consult"] .badge.eb,body[data-tab="consult"] .badge.ic{background
 .mypanel{border-top:1px solid var(--line)!important}
 .ovnote>div{margin:0!important}
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div class="shell">
@@ -736,7 +743,7 @@ body[data-tab="consult"] .badge.eb,body[data-tab="consult"] .badge.ic{background
       <div class="tb-r">
         <span id="syncBadge" style="display:none;align-items:center;font-size:.7rem;font-weight:800;padding:4px 9px;border-radius:8px;cursor:pointer;white-space:nowrap"></span>
         <select id="month"></select>
-        <button class="btn small" id="printBtn">인쇄 · PDF</button><button class="btn small" id="xlsBtn">엑셀</button>
+        <a class="btn small" id="hpAdminBtn" href="https://ebest2264333.github.io/ebest-homepage/admin.html" target="_blank" rel="noopener" title="이베스트 홈페이지 글·사진·일정 고치기 (새 창)" style="display:none;text-decoration:none">🌐 홈페이지 관리</a><button class="btn small" id="printBtn">인쇄 · PDF</button><button class="btn small" id="xlsBtn">엑셀</button>
         <span id="bellWrap" style="position:relative">
           <button id="bellBtn" style="border:none;background:none;color:#fff;font-size:1.05rem;cursor:pointer;position:relative;padding:4px;line-height:1">🔔<span id="bellBadge" style="display:none;position:absolute;top:-3px;right:-4px;background:#e11d48;color:#fff;border-radius:9px;font-size:.62rem;font-weight:800;padding:1px 5px;line-height:1.3"></span></button>
           <div id="bellPanel" style="display:none;position:absolute;right:0;top:130%;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(28,39,64,.25);width:320px;max-height:400px;overflow:auto;z-index:100;padding:0"></div>
@@ -756,11 +763,15 @@ body[data-tab="consult"] .badge.eb,body[data-tab="consult"] .badge.ic{background
 </div>
 <div class="saved" id="saved">저장됨 ✓</div>
 <div id="loginwrap"><div class="logincard">
-  <h1 id="lgTitle"></h1><div class="lsub">학원 업무 대시보드 — 사용자를 선택하고 로그인하세요</div>
+  <h1 id="lgTitle"></h1><div class="lsub">학원 업무 대시보드 — 구글 계정으로 로그인하세요</div>
+  <div id="lgGoogle" class="lggoogle"></div>
+  <div id="lgMsg" class="lgmsg"></div>
+  <details class="lgalt" id="lgAlt"><summary>구글 계정이 아직 연결되지 않았다면 — 이름·비밀번호로 로그인 ▾</summary>
   <label>학원 · 사용자</label><select id="lgWho"></select>
   <label>비밀번호</label><input type="password" id="lgPw" placeholder="비밀번호 (미설정 시 비워두고 로그인)">
   <button id="lgGo">로그인</button>
-  <div class="lnote">비밀번호는 [설정] 탭에서 사용자별로 등록할 수 있습니다. 간편 잠금 용도이며, 브라우저에 로그인 상태가 유지됩니다.</div>
+  </details>
+  <div class="lnote">구글 계정은 관리자가 [설정 → 선생님]에서 선생님마다 연결합니다. 브라우저에 로그인 상태가 유지됩니다.</div>
 </div></div>
 <button id="aifab" title="업무 기록 도우미">💬</button>
 <div id="aimodalwrap"><div id="aimodal"></div></div>
@@ -2671,6 +2682,7 @@ function refreshLoginSel(){
   nm.textContent = (store.actBy?'👀 ':'')+(lt? lt.t.name+' '+roleTitle(lt.t) : (store.login==='admin'?'관리자':''));
   try{ refreshActAs(); }catch(e){ console.error(e); }
   lo.style.display = store.login? '':'none';
+  { const hp=document.getElementById('hpAdminBtn'); if(hp) hp.style.display = (store.login && isAdminRole())? 'inline-flex':'none'; }
   if(lt){ dot.style.display='inline-block'; dot.style.background=lt.t.color; }
   else dot.style.display='none';
   updateSyncBadge();
@@ -2681,6 +2693,34 @@ function refreshLoginSel(){
   // 조작할 수 있어야 하므로 여기서 매 렌더마다 강제로 되돌리면 안 된다 — 되돌리면 9월 등으로 바꿔도 렌더될 때마다
   // 다시 이번 달로 슬쩍 돌아가버려서, 9월을 보며 고친 것처럼 보여도 실제로는 계속 이번 달 자료를 고치게 된다.
   if(lt && !isMgr()) state.month = effectiveCurrentMonth(); // [수정] 선생님 로그인 때도 '자료 있는 가장 최근 달'이 아니라 실제 오늘 날짜의 달(관리자가 강제 지정했으면 그 달)을 기본으로 연다
+}
+/* ---------- 구글 로그인: 구글 계정 이메일 ↔ [설정 → 선생님]에 등록한 구글 이메일로 선생님을 찾는다 ---------- */
+const DASH_GOOGLE_CLIENT_ID='4197840181-mncdclihclall3esgc4uofdn2mo7l14t.apps.googleusercontent.com';
+function gJwt(tok){ try{ const p=String(tok).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); const bin=atob(p+'==='.slice((p.length+3)%4)); return JSON.parse(decodeURIComponent(Array.from(bin,c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join(''))); }catch(e){ return null; } }
+function normEmail(e){ return String(e||'').trim().toLowerCase(); }
+function teacherByEmail(email){ const e=normEmail(email); if(!e) return null; for(const a of academies()){ const i=(store.teachers[a]||[]).findIndex(t=>normEmail(t.email)===e); if(i>=0) return a+'|'+i; } return null; }
+async function onDashGoogle(resp){
+  const msg=document.getElementById('lgMsg');
+  const p=gJwt(resp&&resp.credential);
+  if(!p || !p.email || p.email_verified===false || p.aud!==DASH_GOOGLE_CLIENT_ID || !(p.exp*1000>Date.now())){ msg.textContent='구글 로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.'; return; }
+  msg.style.color='var(--sub)'; msg.textContent='확인하는 중...';
+  let who=teacherByEmail(p.email);
+  if(!who && syncOn()){ try{ await pullShared(true); }catch(e){} who=teacherByEmail(p.email); } // 새 기기: 서버의 선생님 목록을 받은 뒤 다시 찾기
+  msg.style.color='';
+  if(!who){ msg.textContent=p.email+' 계정은 아직 대시보드 선생님과 연결되어 있지 않아요. 관리자에게 [설정 → 선생님]에서 구글 이메일 등록을 요청하세요.'; return; }
+  msg.textContent='';
+  finishLogin(who);
+}
+function mountGoogleBtn(){
+  let n=0;
+  (function w(){
+    const el=document.getElementById('lgGoogle'); if(!el) return;
+    if(window.google && google.accounts && google.accounts.id){
+      if(!mountGoogleBtn.ready){ google.accounts.id.initialize({client_id:DASH_GOOGLE_CLIENT_ID, callback:onDashGoogle, auto_select:false}); mountGoogleBtn.ready=true; }
+      el.innerHTML=''; google.accounts.id.renderButton(el,{theme:'filled_blue',size:'large',text:'signin_with',shape:'pill',locale:'ko',width:300});
+    } else if(n++<100) setTimeout(w,100);
+    else { el.textContent='구글 로그인 버튼을 불러오지 못했어요. 새로고침하거나 아래 이름·비밀번호로 로그인하세요.'; document.getElementById('lgAlt').open=true; }
+  })();
 }
 function mountLogin(){
   const w=document.getElementById('loginwrap');
@@ -2696,6 +2736,8 @@ function mountLogin(){
     });
   }
   const oa=document.createElement('option'); oa.value='admin'; oa.textContent='관리자 (원장)'; sel.appendChild(oa);
+  document.getElementById('lgMsg').textContent='';
+  mountGoogleBtn();
 }
 document.getElementById('lgGo').onclick=()=>{
   const who=document.getElementById('lgWho').value;
@@ -2704,20 +2746,25 @@ document.getElementById('lgGo').onclick=()=>{
   if(who==='admin') need=store.adminPw||'';
   else { const [a,i]=who.split('|'); need=(store.teachers[a][Number(i)]||{}).pw||''; }
   if(need && pw!==need){ alert('비밀번호가 올바르지 않습니다.'); return; }
+  document.getElementById('lgPw').value='';
+  finishLogin(who);
+};
+function finishLogin(who){
   store.login=who; store.actBy=null; save();
   const lt=loginTeacher();
   if(lt){ state.tf={a:lt.a,i:lt.i}; state.myOnly=true; }
   state.tab='today';
   try{ localStorage.setItem(LASTTAB_KEY, 'today'); }catch(e){}
-  document.getElementById('lgPw').value='';
+  document.getElementById('lgAlt').open=false;
   refreshLoginSel(); mountLogin(); render();
   if(syncOn()) pullShared(true);
-};
+}
 document.getElementById('lgPw').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('lgGo').click(); });
 refreshLoginSel();
 mountLogin();
 document.getElementById('logoutBtn').onclick=()=>{
   store.login=null; store.actBy=null; state.tf=null; save();
+  try{ google.accounts.id.disableAutoSelect(); }catch(e){}
   refreshLoginSel(); mountLogin(); render();
   if(syncOn()) pullShared(true);
 };
@@ -19068,10 +19115,12 @@ function renderSet(){
     const ts=store.teachers[a];
     if(canEditTeachers){
       h+=`<div class="setsec setwide"><h3>${AC[a].label} 선생님 (${ts.length}/10)</h3>
-        <div class="desc">이름과 색깔로 상담 담당을 구분합니다. 최대 10명. <b>시간표 코드·색상</b>은 그리드 형식 시간표 엑셀 업로드 시 담당 선생님을 자동으로 인식하는 데 사용됩니다 (선택사항).</div>
+        <div class="desc">이름과 색깔로 상담 담당을 구분합니다. 최대 10명. <b>구글 이메일</b>을 넣으면 그 선생님은 로그인 화면에서 <b>구글로 로그인</b>할 수 있어요. <b>시간표 코드·색상</b>은 그리드 형식 시간표 엑셀 업로드 시 담당 선생님을 자동으로 인식하는 데 사용됩니다 (선택사항).</div>
+        <div style="margin:4px 0 10px"><button class="btn small tcsvbtn" title="이름,구글 이메일 열이 있는 CSV — 이름이 같은 선생님에게 이메일을 넣습니다">📄 계정목록 CSV로 구글 이메일 한 번에 넣기</button></div>
         ${ts.map((t,i)=>`<div class="trow">
           <input type="text" value="${esc(t.name)}" data-a="${a}" data-i="${i}" class="tname">
           <input type="password" value="${esc(t.pw||'')}" placeholder="비밀번호" data-a="${a}" data-i="${i}" class="tpw" style="width:110px;padding:8px 11px;border:1.5px solid var(--line);border-radius:9px;font-family:inherit">
+          <input type="email" value="${esc(t.email||'')}" placeholder="구글 이메일" title="이 선생님이 구글로 로그인할 때 쓰는 구글 계정 이메일" data-a="${a}" data-i="${i}" class="temail" style="width:200px;padding:8px 11px;border:1.5px solid ${t.email?'var(--pri)':'var(--line)'};border-radius:9px;font-family:inherit;font-size:.82rem">
           <select class="trolesel" data-a="${a}" data-i="${i}" title="원장: 관리자 권한 전부 (학원당 한 명) · 실장·팀장: 관리자 권한 · 선생님: 아래 '관리자 권한'을 켜면 관리자" style="border:1.5px solid ${t.role?'var(--pri)':'var(--line)'};background:${t.role?'var(--pri-bg)':'#fff'};color:${t.role?'var(--pri)':'var(--sub)'};border-radius:6px;padding:6px 8px;font-size:.78rem;font-weight:800;cursor:pointer;font-family:inherit">
             <option value="" ${!t.role?'selected':''}>선생님</option><option value="팀장" ${t.role==='팀장'?'selected':''}>🧭 팀장</option><option value="실장" ${t.role==='실장'?'selected':''}>👑 실장</option><option value="원장" ${t.role==='원장'?'selected':''}>🎓 원장 (관리자)</option></select>
           ${t.role?'<span style="font-size:.72rem;font-weight:800;color:var(--pri);white-space:nowrap" title="팀장·실장·원장은 자동으로 관리자예요">관리자</span>':`<label style="display:flex;align-items:center;gap:4px;font-size:.76rem;font-weight:800;color:var(--sub);white-space:nowrap;cursor:pointer" title="선생님 직책이어도 관리자 화면·설정을 쓰게 해요"><input type="checkbox" class="tadminchk" data-a="${a}" data-i="${i}" ${t.admin?'checked':''}>관리자 권한</label>`}
@@ -19507,6 +19556,31 @@ function bindSet(){
     save(); refreshMonthSel(); render();
   });
   v.querySelectorAll('.tname').forEach(inp=>inp.onchange=()=>{ if(!isAdminRole())return; const t=store.teachers[inp.dataset.a][inp.dataset.i]; t.name=inp.value.trim()||'이름없음'; t.updatedAt=Date.now(); save(); render(true); });
+  v.querySelectorAll('.temail').forEach(inp=>inp.onchange=()=>{ if(!isAdminRole())return; const t=store.teachers[inp.dataset.a][inp.dataset.i]; const e=normEmail(inp.value);
+    if(e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){ alert('이메일 형식이 올바르지 않아요.'); inp.value=t.email||''; return; }
+    if(e){ const other=teacherByEmail(e); if(other && other!==inp.dataset.a+'|'+inp.dataset.i){ const [oa,oi]=other.split('|'); alert('이 이메일은 이미 '+((store.teachers[oa]||[])[oi]||{}).name+' 선생님에게 연결되어 있어요.'); inp.value=t.email||''; return; } }
+    t.email=e; t.updatedAt=Date.now(); save(); render(true); });
+  v.querySelectorAll('.tcsvbtn').forEach(b=>b.onclick=()=>{ if(!isAdminRole())return;
+    const fi=document.createElement('input'); fi.type='file'; fi.accept='.csv,text/csv';
+    fi.onchange=()=>{ const file=fi.files&&fi.files[0]; if(!file) return; const rd=new FileReader();
+      rd.onload=()=>{
+        const rows=String(rd.result||'').replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>l.split(',').map(x=>x.trim().replace(/^"|"$/g,''))).filter(r=>r.some(Boolean));
+        if(!rows.length){ alert('CSV에 내용이 없어요.'); return; }
+        const hd=rows[0]; let ni=hd.findIndex(h=>/이름|name/i.test(h)), ei=hd.findIndex(h=>/메일|mail/i.test(h)); let body=rows.slice(1);
+        if(ni<0||ei<0){ ni=0; ei=1; body=rows; }
+        const done=[], miss=[], bad=[];
+        for(const r of body){ const nm=(r[ni]||'').trim(), em=normEmail(r[ei]); if(!nm||!em) continue;
+          if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ bad.push(nm); continue; }
+          let hit=null; for(const a of academies()){ const i=(store.teachers[a]||[]).findIndex(t=>String(t.name||'').trim().toLowerCase()===nm.toLowerCase()); if(i>=0){ hit=store.teachers[a][i]; break; } }
+          if(!hit){ miss.push(nm); continue; }
+          for(const a of academies()) (store.teachers[a]||[]).forEach(t=>{ if(t!==hit && normEmail(t.email)===em){ t.email=''; t.updatedAt=Date.now(); } });
+          hit.email=em; hit.updatedAt=Date.now(); done.push(hit.name); }
+        const none=[]; for(const a of academies()) (store.teachers[a]||[]).forEach(t=>{ if(!normEmail(t.email)) none.push(t.name); });
+        if(done.length){ save(); render(true); }
+        alert('구글 이메일 연결: '+(done.join(', ')||'없음')+(miss.length?'\n대시보드에 없는 이름: '+miss.join(', '):'')+(bad.length?'\n이메일 형식 오류: '+bad.join(', '):'')+(none.length?'\n아직 이메일이 없는 선생님: '+none.join(', '):''));
+      };
+      rd.readAsText(file,'utf-8'); };
+    fi.click(); });
   v.querySelectorAll('.tpw').forEach(inp=>inp.onchange=()=>{ if(!isAdminRole())return; const t=store.teachers[inp.dataset.a][inp.dataset.i]; t.pw=inp.value; t.updatedAt=Date.now(); save(); });
   v.querySelectorAll('.logoFile').forEach(inp=>inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(!f||!isAdminRole()) return; const a=inp.dataset.a;
     const rd=new FileReader(); rd.onload=()=>{ const im=new Image(); im.onload=()=>{ const M=160, r=Math.min(1,M/Math.max(im.width,im.height)); const cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(im.width*r)); cv.height=Math.max(1,Math.round(im.height*r)); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
