@@ -56,6 +56,9 @@ select#month{padding:8px 13px;border-radius:10px;border:1px solid rgba(255,255,2
 .moremenu.open{display:block}
 .moremenu button{display:block;width:100%;text-align:left;border:none;background:none;padding:9px 13px;font-size:.88rem;font-weight:700;color:var(--ink);border-radius:9px;cursor:pointer;font-family:inherit}
 .moremenu button:hover{background:#f2f4f9}
+a.tab{text-decoration:none}a.tab .ext{margin-left:auto;font-size:.72rem;opacity:.55}
+.moremenu a{display:block;padding:9px 13px;font-size:.88rem;font-weight:700;color:var(--ink);border-radius:9px;text-decoration:none}.moremenu a:hover{background:#f2f4f9}
+@media(max-width:900px){a.tab.qlink{display:none}}
 /* 좁은 화면(태블릿·휴대폰)에서는 예전처럼 가로 탭으로 되돌린다 */
 @media(max-width:900px){
   .shell{display:block}
@@ -2388,6 +2391,12 @@ function routeParse(path){ // 'words/make' 또는 '/EBEST/words/make' → {tab,s
   const segs=String(path||'').split('/').filter(Boolean);
   for(let n=segs.length-1;n>=0;n--){
     const sg=segs[n];
+    // [수정] 하위 화면 이름이 다른 탭 주소와 같은 경우(year_schedule/calendar ↔ calendar 탭, students_list/classes ↔ classes 탭)
+    // 앞 칸이 탭이고 그 탭의 하위 화면이면 하위 화면으로 먼저 읽는다 — 안 그러면 다른 탭으로 열리고 주소가 /year_schedule/year_schedule/… 로 계속 쌓였다
+    if(n>=1 && n===segs.length-1 && ROUTE_TABS[segs[n-1]]){
+      const pt=ROUTE_TABS[segs[n-1]], pc=ROUTE_SUBS[pt];
+      if(pc && pc.map[sg]!=null) return {tab:pt,sub:sg,idx:n-1,len:2};
+    }
     if(ROUTE_LEGACY[sg]) return {tab:ROUTE_LEGACY[sg][0],sub:ROUTE_LEGACY[sg][1],idx:n,len:1};
     if(ROUTE_TABS[sg]){
       const tab=ROUTE_TABS[sg], nx=segs[n+1], cfg=ROUTE_SUBS[tab];
@@ -2412,8 +2421,9 @@ function routeApply(r){
 }
 function routeBase(){
   const parts=location.pathname.split('/'); // ['', 'EBEST', 'words', 'make']
-  const r=routeParse(location.pathname);
-  if(r) parts.length=parts.length-r.len; else if(parts[parts.length-1]==='index.html') parts.pop();
+  // [수정] 예전 버그로 /EBEST/year_schedule/year_schedule/home 처럼 쌓인 주소도 정리되도록, 처음 나오는 탭 주소 칸부터 전부 잘라낸다
+  const cut=parts.findIndex((p,i)=>i>0 && (ROUTE_TABS[p]||ROUTE_LEGACY[p]));
+  if(cut>0) parts.length=cut; else if(parts[parts.length-1]==='index.html') parts.pop();
   let b=parts.join('/'); if(!b.endsWith('/')) b+='/';
   return b;
 }
@@ -2737,6 +2747,12 @@ const NAV_ICONS={
   archive:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
 };
+// 🔗 바로가기 — 왼쪽 메뉴 맨 아래에 새 창으로 열리는 링크. 여기 줄만 추가/삭제하면 메뉴가 바뀐다 (['이름','주소'])
+const QUICK_LINKS=[
+  ['✍️ Writing Lab','https://ebest2264333.github.io/writing-lab/'],
+  ['🏫 이베스트 홈페이지','https://ebest2264333.github.io/ebest-homepage/']
+];
+function quickLinksHTML(){ if(!QUICK_LINKS.length) return ''; return '<span class="tabgrp">바로가기</span>'+QUICK_LINKS.map(([l,u])=>`<a class="tab qlink" href="${esc(u)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>${esc(navLabel(l))}</span><span class="ext">↗</span></a>`).join(''); }
 const NAV_GROUPS=[['수업',['books','wordrange','hwrange','syllabus','examrpt']],['학생',['roster','wallet','timetable','seat','attend']],['학원',['cal','board','archive','set']]];
 function navLabel(l){ return String(l||'').replace(/^[^0-9A-Za-z가-힣]+/,''); }
 // 홈 화면 종류: 관리자·실장은 기본이 「전체 현황」(all), 「내 수업(선생님 화면)」(mine)으로 바꿔 볼 수 있다. 일반 선생님은 항상 mine
@@ -3164,6 +3180,7 @@ function buildTabs(){
   { const used=new Set(); NAV_GROUPS.forEach(([g,keys],gi)=>{ let items=keys.map(k=>more.find(x=>x[0]===k)).filter(Boolean);
       if(gi===NAV_GROUPS.length-1) items=items.concat(more.filter(x=>!used.has(x[0])&&!items.includes(x)&&!NAV_GROUPS.some(([,ks])=>ks.includes(x[0]))));
       items.forEach(x=>used.add(x[0])); if(items.length) hh+=`<span class="tabgrp">${g}</span>`+items.map(([k,l])=>_btn(k,l)).join(''); }); }
+  hh+=quickLinksHTML();
   hh+=`<span class="morewrap" id="moreWrap" style="display:none"><button class="tab" id="moreBtn">≡ 더보기</button>
     <span class="moremenu" id="moreMenu"></span></span>`;
   nav.innerHTML=hh;
@@ -3215,6 +3232,11 @@ function adjustTabOverflow(){
       mbtn.onclick=()=>{ moreMenu.classList.remove('open'); if(hm) state.homeMode=hm; goTab(k); };
       moreMenu.appendChild(mbtn);
     }
+    moreWrap.style.display='';
+  }
+  // 좁은 화면(위쪽 가로 메뉴)에서는 바로가기 링크를 ≡ 더보기 안에 넣는다
+  if(typeof QUICK_LINKS!=='undefined' && QUICK_LINKS.length){
+    QUICK_LINKS.forEach(([l,u])=>{ const a=document.createElement('a'); a.href=u; a.target='_blank'; a.rel='noopener'; a.textContent=l+' ↗'; a.onclick=()=>moreMenu.classList.remove('open'); moreMenu.appendChild(a); });
     moreWrap.style.display='';
   }
 }
@@ -16352,14 +16374,14 @@ function renderEaList(){
   return h;
 }
 // 학교별 보기 — 학교마다 한 줄, 그 안에 1·2·3학년을 세 칸으로 나란히. 학교명은 띄어쓰기 차이를 무시하고 묶는다.
-function eaGradeNum(en){ const m=String(en.grade||'').match(/[1-3]/); return m?m[0]:''; }
+function eaSchoolGradeNum(en){ const m=String(en.grade||'').match(/[1-3]/); return m?m[0]:''; }
 function eaSchoolViewHTML(list){
   const groups={};
   list.forEach(en=>{
     const name=String(en.school||'').trim()||'(학교명 미입력)';
     const key=name.replace(/\s+/g,'');
     const g=groups[key]=groups[key]||{name, dept:eaDept(en), by:{'1':[],'2':[],'3':[],'':[]}};
-    g.by[eaGradeNum(en)].push(en);
+    g.by[eaSchoolGradeNum(en)].push(en);
   });
   const keys=Object.keys(groups).sort((a,b)=>{ const x=groups[a], y=groups[b]; return (x.dept==='고등')-(y.dept==='고등') || x.name.localeCompare(y.name,'ko'); });
   if(!keys.length) return '';
