@@ -1276,6 +1276,9 @@ function fbFetch(url, opts, timeoutMs){
 }
 async function fbGet(path, timeoutMs){ let r; try{ r=await fbFetch(syncBase()+path+'.json', null, timeoutMs); }catch(e){ throw (e&&e.name==='AbortError') ? new Error('서버 응답 시간초과(네트워크 확인)') : e; } if(!r.ok){ let body=''; try{ body=await r.text(); }catch(e){} throw new Error('HTTP '+r.status+(body?' — '+body.slice(0,200):'')); } return r.json(); }
 async function fbWrite(method, path, data, timeoutMs){ let r; try{ r=await fbFetch(syncBase()+path+'.json?print=silent',{method:method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}, timeoutMs); }catch(e){ throw (e&&e.name==='AbortError') ? new Error('서버 응답 시간초과(네트워크 확인)') : e; } if(!r.ok){ let body=''; try{ body=await r.text(); }catch(e){} throw new Error('HTTP '+r.status+(body?' — '+body.slice(0,200):'')); } return null; } // print=silent: 서버가 방금 올린 내용을 다시 돌려보내지 않게 해서 다운로드 낭비를 없앤다
+// 🌐 학사일정이 서버에 올라가면 이베스트 홈페이지에 '일정 바뀜' 신호만 보낸다(내용은 안 보냄) — 홈페이지가 대시보드 일정을 직접 다시 읽어 달력에 반영(시험 등 제외 구분은 홈페이지 관리 사이트에서 설정)
+const HOMEPAGE_SYNC_URL='https://script.google.com/macros/s/AKfycbySx-luBAewFOiKhRtL7E9JitlY9lQnkFLBrSiXsqeWUn6yR8TzUpIMc0_4RXDUwuvyuQ/exec';
+function pingHomepage(fields){ if(fields && !fields.some(f=>f==='calendar'||f==='calendarTombstones')) return; try{ fetch(HOMEPAGE_SYNC_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:'{"action":"dashSync"}'}).catch(()=>{}); }catch(e){} }
 async function fbPut(path, data, timeoutMs){ return fbWrite('PUT', path, data, timeoutMs); }
 async function fbPatch(path, data, timeoutMs){ return fbWrite('PATCH', path, data, timeoutMs); }
 async function fbDel(path){ try{ await fbFetch(syncBase()+path+'.json',{method:'DELETE'}); }catch(e){} }
@@ -1629,7 +1632,7 @@ async function pushShared(){
         body['fieldVer/'+f]=newUp;
         if(isReplaceField(f)) body['fieldStamps/'+f]=(store.fieldStamps&&store.fieldStamps[f])||newUp;
       });
-      await fbPatch('/shared', body);
+      await fbPatch('/shared', body); pingHomepage(changed);
       changed.forEach(f=>{ sh[f]=hashes[f]; seen[f]=newUp; });
       cellSent.forEach(([f,loc])=>sbSet(f, loc)); // 서버가 이제 이 내용을 갖고 있으니 기준점도 맞춘다(그 사이 다른 기기가 바꾼 칸은 다음 수신 때 서버 값으로 들어옴)
       store.sharedAt=newUp;
@@ -1677,7 +1680,7 @@ async function forcePushShared(){
     const pack={updatedAt:up, fieldStamps:store.fieldStamps, fieldVer:{}};
     const fields=syncFields();
     fields.forEach(f=>{ pack[f]=store[f]; pack.fieldVer[f]=up; });
-    await fbPut('/shared', sanitizeKeysForFirebase(pack));
+    await fbPut('/shared', sanitizeKeysForFirebase(pack)); pingHomepage();
     fields.forEach(f=>{ store.syncHash[f]=localHash(f); store.fieldVerSeen[f]=up; if(isCellField(f)) sbSet(f, sanitizeKeysForFirebase(store[f])); }); // 서버 = 이 기기 자료이니 칸 단위 기준점도 같게
     store.sharedAt=up;
     persistStoreLocal();
