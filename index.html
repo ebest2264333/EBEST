@@ -2719,7 +2719,7 @@ const PLAN_TABS=['cal','yearsched','yearly'];
 function planBarHTML(){ return `<div class="ysbar" style="margin-bottom:12px">${[['cal','🗓 일정 · 회의'],['yearsched','📅 연간 일정'],['yearly','📚 연간 교재']].map(([k,l])=>`<button class="chip ${state.tab===k?'on':''}" data-plan="${k}" style="font-size:.88rem;padding:6px 14px">${l}</button>`).join('')}</div>`; }
 function bindPlanBar(){ document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{ if(b.dataset.plan!==state.tab) goTab(b.dataset.plan); }); }
 function goTab(t){
-  state.tab=t;
+  state.tab=t; try{ bgbStopCam(); }catch(e){} // 교재별 배부의 바코드 카메라가 켜진 채로 다른 화면으로 가지 않게
   try{ localStorage.setItem(LASTTAB_KEY, t); }catch(e){}
   render();
   window.scrollTo({top:0});
@@ -6694,11 +6694,11 @@ function bgSubjectsFor(c){
 function bgColsFor(c){
   const k=ckey(c), out=[];
   bgSubjectsFor(c).forEach(s=>{ const subj=s.subject||'-';
-    if(String(s.book||'').trim()) out.push({key:subj,label:subj,book:String(s.book).trim()});
-    (c.subBooks||[]).filter(e=>e.subj===subj && String(e.name||'').trim()).forEach(e=>out.push({key:'sb:'+e.id,label:subj+' · 추가',book:String(e.name).trim()})); });
+    if(String(s.book||'').trim()) out.push({key:subj,label:subj,jl:subj,book:String(s.book).trim()});
+    (c.subBooks||[]).filter(e=>e.subj===subj && String(e.name||'').trim()).forEach(e=>out.push({key:'sb:'+e.id,label:subj+' · 추가',jl:subj,book:String(e.name).trim()})); });
   const g=(store.giveSel||{})[k]||{};
-  [g.wordbook].concat(g.wbMore||[]).filter(Boolean).forEach(n=>out.push({key:'wb:'+n,label:'📖 단어장',book:n}));
-  [g.testpaper].concat(g.tpMore||[]).filter(Boolean).forEach(n=>out.push({key:'tp:'+n,label:'📝 시험지',book:n}));
+  [g.wordbook].concat(g.wbMore||[]).filter(Boolean).forEach(n=>out.push({key:'wb:'+n,label:'📖 단어장',jl:'단어장',book:n}));
+  [g.testpaper].concat(g.tpMore||[]).filter(Boolean).forEach(n=>out.push({key:'tp:'+n,label:'📝 시험지',jl:'단어 시험지',book:n}));
   return out;
 }
 function bgGivenMap(k,key){ const r=((store.bookGiven||{})[k]||{})[subjKey(key)]; return (r&&r.students)||{}; } // 읽기 전용(빈 기록을 새로 만들지 않음)
@@ -6807,6 +6807,90 @@ function bkStocktakeOpen(){
   };
   if(window.matchMedia && matchMedia('(pointer:fine)').matches) setTimeout(()=>$('#stBC').focus(),50);
 }
+/* ---------- 📦 교재별 배부 — 교재를 먼저 고르고(또는 바코드), 받을 학생 이름만 누른다 ----------
+   · 저장 방식은 반별 표와 똑같다(bookGiven · bookGiveLog · 업무일지 자동 기록 · 재고 자동 출고) → 두 화면을 오가며 써도 같은 자료
+   · 교재명 적기(교재 정하기)는 [반별 보기]에서 한다 */
+function bgViewNow(){ if(!state.bgView){ try{ state.bgView=localStorage.getItem('bg_view')||'book'; }catch(e){ state.bgView='book'; } } return state.bgView==='class'?'class':'book'; }
+function bgViewChipsHTML(){ const v=bgViewNow();
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[['book','📚 교재별 배부'],['class','🏫 반별 보기 · 교재 정하기']].map(([k,l])=>`<button class="chip ${v===k?'on':''}" data-bgview="${k}" style="font-size:.88rem;padding:6px 14px">${l}</button>`).join('')}</div>`; }
+// 배부 칸 하나에 체크/해제 — 반별 표의 체크와 같은 저장
+function bgSetGiven(k,col,stu,on,dt){ const g=bookGivenFor(k,col.key);
+  if(on){ if(g.students[stu]) return false; g.students[stu]=dt; bgLogAdd(k,col.key,stu,dt,col.jl,col.book); }
+  else { if(!g.students[stu]) return false; delete g.students[stu]; bgLogRemove(k,col.key,stu); }
+  g.updatedAt=Date.now(); return true; }
+function bgJournal(k,col,dt){ try{ const g=bookGivenFor(k,col.key); const cnt=Object.keys(g.students||{}).filter(x=>g.students[x]).length; logBookGiveToJournal(k,col.jl,col.book,cnt,dt); }catch(e){ console.warn('업무일지 자동기록 실패', e); } }
+function bgBookGroups(list){
+  const lt=loginTeacher(); const rows=bgModel(list, !!(lt && state.myOnly)); const m=new Map();
+  rows.forEach(r=>{ const key=r.c.academy+'|'+bkNorm(r.col.book); const e=m.get(key)||{key,academy:r.c.academy,name:r.col.book,rows:[],tgt:0,done:0}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; m.set(key,e); });
+  return [...m.values()].sort((a,b)=>(!(a.tgt-a.done))-(!(b.tgt-b.done)) || (b.tgt-b.done)-(a.tgt-a.done) || a.name.localeCompare(b.name,'ko'));
+}
+function bgNoBookCount(list){ let n=0; (list||[]).filter(c=>!c._deleted&&effStudentsForGive(c).length).forEach(c=>{ bgSubjectsFor(c).forEach(s=>{ if(!String(s.book||'').trim()) n++; }); }); return n; }
+function renderBookGiveByBook(list){
+  const lt=loginTeacher(); const G=bgBookGroups(list); window.__bgb=G;
+  const q=bkNorm(state.bgbQ||''); const sel=G.find(g=>g.key===state.bgBook)||null;
+  const md=d=>{ const m=String(d||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(+m[1])+'/'+(+m[2]):''; };
+  let h=`<div class="todaybar"><span class="wd">📦 교재별 배부</span>${lt?`<label class="hwlab"><input type="checkbox" id="bgMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
+    <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto"><b style="font-size:.82rem">📆 배부일</b><input type="date" id="bgDate" value="${esc(state.bgDate||todayISO())}" style="padding:4px 7px;border:1.5px solid var(--line);border-radius:7px"></span></div>`;
+  const nb=bgNoBookCount(list); if(nb) h+=`<div style="font-size:.78rem;color:#b45309;margin:-4px 0 10px">⚠ 교재명이 아직 안 적힌 과목 ${nb}개 — <a href="#" data-bgview="class" style="color:inherit;font-weight:800">🏫 반별 보기</a>에서 반마다 교재명을 적으면 여기에 나와요.</div>`;
+  if(!G.length) return h+'<div class="empty">배부할 교재가 없어요. [🏫 반별 보기 · 교재 정하기]에서 반마다 교재명을 먼저 적어주세요.</div>';
+  // ① 교재 고르기
+  const card=(g,i)=>{ const left=g.tgt-g.done, on=sel&&sel.key===g.key, it=bkFindItem(g.academy,g.name);
+    return `<button data-bgbk="${i}" style="text-align:left;border:2px solid ${on?'var(--pri)':left?'var(--line)':'#d1fae5'};background:${on?'#eef2ff':left?'#fff':'#f0fdf4'};border-radius:12px;padding:9px 11px;cursor:pointer;font-family:inherit;min-width:0">
+      <div style="font-weight:800;font-size:.9rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(g.name)}</div>
+      <div style="font-size:.74rem;margin-top:3px;color:var(--sub)">${left?`<b style="color:#dc2626">${left}명 남음</b>`:'<b style="color:var(--ok)">✓ 다 줌</b>'} · ${g.rows.length}개 반${it?` · 재고 ${bkCalc(it).stock}`:''}</div></button>`; };
+  const shown=G.map((g,i)=>[g,i]).filter(([g])=>!q||bkNorm(g.name).includes(q));
+  const todo=shown.filter(([g])=>g.tgt>g.done), done=shown.filter(([g])=>g.tgt<=g.done);
+  const grid=arr=>'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">'+arr.map(([g,i])=>card(g,i)).join('')+'</div>';
+  const cardsHTML=(todo.length?grid(todo):'<div style="font-size:.84rem;color:var(--ok);padding:6px">🎉 남은 배부가 없어요</div>')
+    +(done.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:.8rem;color:var(--sub);font-weight:700">✓ 다 나눠준 교재 ${done.length}개</summary><div style="margin-top:8px">${grid(done)}</div></details>`:'');
+  // 교재를 고른 뒤에는 카드 목록을 접어서 학생 이름이 바로 보이게 한다(검색 중이면 펼침)
+  const cardsBlock=(sel&&!q)?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:.84rem;font-weight:700;color:var(--pri)">다른 교재 고르기 (남은 교재 ${todo.length}개)</summary><div style="margin-top:8px">${cardsHTML}</div></details>`:`<div style="margin-top:10px">${cardsHTML}</div>`;
+  h+=`<div class="ysec" style="padding:12px 14px;margin-bottom:12px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:.92rem">${sel?'📚 교재':'① 나눠줄 교재 고르기'}</b>
+      <input id="bgbQ" value="${esc(state.bgbQ||'')}" placeholder="🔍 교재 이름 검색" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px">
+      <input id="bgbBC" autocomplete="off" placeholder="바코드 (USB 스캐너)" style="width:150px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px"><button class="btn" id="bgbCam">📷 바코드</button></div>
+    <div id="bgbCamBox" style="display:none;position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;max-width:420px;margin-top:10px"><video id="bgbVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ef4444"></div></div>
+    ${cardsBlock}
+  </div>`;
+  if(!sel) return h+`<div class="empty" style="padding:26px">👆 위에서 교재를 고르거나 바코드를 찍으면, 그 교재를 받을 학생이 나와요.</div>`;
+  // ② 학생 누르기
+  const it=bkFindItem(sel.academy,sel.name); const st=it?bkCalc(it).stock:null; const left=sel.tgt-sel.done; const pct=sel.tgt?Math.round(sel.done/sel.tgt*100):0;
+  const nextI=G.findIndex(g=>g.key!==sel.key && g.tgt>g.done);
+  h+=`<div class="ysec" style="padding:14px;border:2px solid var(--pri)">
+    <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><div style="font-size:.76rem;color:var(--sub)">② 받은 학생 이름을 누르세요 (다시 누르면 취소)</div><div style="font-weight:900;font-size:1.15rem;margin-top:2px">${esc(sel.name)}</div>${it?bkBindChip(it):''}</div>
+      <div style="text-align:right"><div style="font-size:.8rem">${sel.done}/${sel.tgt}명 · <b style="color:${left?'#dc2626':'var(--ok)'}">${left?left+'명 남음':'완료 ✓'}</b></div>${st!=null?`<div style="font-size:.78rem;margin-top:2px;color:${st<left?'#dc2626':'var(--sub)'}">재고 ${st}권${st<left?' ⚠ 남은 학생보다 적음':''}</div>`:'<div style="font-size:.72rem;color:var(--sub);margin-top:2px">재고 품목 없음</div>'}</div></div>
+    <div style="height:6px;background:#eef1f6;border-radius:4px;margin:10px 0 4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--pri)"></div></div>
+    ${sel.rows.map((r,ri)=>`<div style="border-top:1px solid var(--line);padding:10px 0 4px">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px"><b>${esc(r.c.name)}</b> ${bdg(r.c.academy)}<span style="font-size:.74rem;color:var(--sub)">${esc(r.col.label)} · ${r.done.length}/${r.stus.length}</span>${r.miss.length?`<button class="btn small" data-bgball="${ri}" style="margin-left:auto">반 전체 받음</button>`:'<span style="margin-left:auto;color:var(--ok);font-size:.8rem;font-weight:800">✓ 반 완료</span>'}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${r.stus.map(s=>{ const d=bgGivenMap(r.k,r.col.key)[s]; return `<button data-bgbst="${ri}" data-stu="${esc(s)}" style="font-family:inherit;font-size:.92rem;font-weight:700;padding:9px 13px;border-radius:10px;cursor:pointer;min-width:84px;border:2px solid ${d?'#34d399':'var(--line)'};background:${d?'#ecfdf5':'#fff'};color:${d?'#047857':'var(--ink)'}">${d?'✓ ':''}${esc(studentDisplayName(r.c.academy,s,r.c.name))}${d&&md(d)?`<small style="font-weight:400;margin-left:4px;opacity:.75">${md(d)}</small>`:''}</button>`; }).join('')}</div></div>`).join('')}
+    ${nextI>=0?`<div style="text-align:right;margin-top:10px"><button class="btn primary" data-bgbk="${nextI}">다음 교재 → ${esc(G[nextI].name)}</button></div>`:''}
+  </div>`;
+  return h;
+}
+function bindBookGiveByBook(v){
+  const G=window.__bgb||[]; const sel=G.find(g=>g.key===state.bgBook);
+  const dt=()=>{ const d=v.querySelector('#bgDate'); return (d&&d.value)||state.bgDate||todayISO(); };
+  const mo=v.querySelector('#bgMyOnly'); if(mo) mo.onchange=()=>{ state.myOnly=mo.checked; render(true); };
+  const bd=v.querySelector('#bgDate'); if(bd) bd.onchange=()=>{ state.bgDate=bd.value||''; };
+  v.querySelectorAll('[data-bgbk]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.bgbk]; if(!g) return; state.bgBook=g.key; render(true); setTimeout(()=>{ const p=v.querySelector('[data-bgbst]'); if(p) p.closest('.ysec').scrollIntoView({behavior:'smooth',block:'start'}); },30); });
+  const qi=v.querySelector('#bgbQ'); if(qi){ qi.oninput=()=>{ state.bgbQ=qi.value; clearTimeout(window.__bgbT); window.__bgbT=setTimeout(()=>{ render(true); const n=document.getElementById('bgbQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }; }
+  if(sel){
+    v.querySelectorAll('[data-bgbst]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgbst]; if(!r) return; const s=b.dataset.stu, on=!bgGivenMap(r.k,r.col.key)[s], d=dt();
+      if(bgSetGiven(r.k,r.col,s,on,d)){ bgJournal(r.k,r.col,d); save(); if(!on) toast('배부 취소했어요'); render(true); } });
+    v.querySelectorAll('[data-bgball]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgball]; if(!r) return; const d=dt(); let n=0; r.stus.forEach(s=>{ if(bgSetGiven(r.k,r.col,s,true,d)) n++; }); if(n){ bgJournal(r.k,r.col,d); save(); toast(r.c.name+' '+n+'명 배부 기록'); } render(true); });
+  }
+  // 바코드: 그 교재(재고 품목에 연결된 이름)를 바로 고른다
+  const pick=raw=>{ const it=bcFind(raw); if(!it){ bcBeep(false); toast('등록 안 된 바코드예요 — 교재 › 재고 › 📷 바코드 스캔에서 먼저 품목에 연결해주세요'); return; }
+    const ns=bkItemNames(it); const i=G.findIndex(g=>g.academy===it.academy && ns.includes(bkNorm(g.name)));
+    if(i<0){ bcBeep(false); toast('"'+it.name+'" 을(를) 받을 반이 없어요 (반별 보기에서 교재명을 확인해주세요)'); return; }
+    bcBeep(true); bgbStopCam(); state.bgBook=G[i].key; render(true); };
+  const bi=v.querySelector('#bgbBC'); if(bi) bi.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const x=bi.value.trim(); bi.value=''; if(x) pick(x); } };
+  const cb=v.querySelector('#bgbCam'); if(cb) cb.onclick=async()=>{ if(window.__bgbCam){ bgbStopCam(); return; }
+    try{ if(!window.isSecureContext) throw new Error('카메라는 https 주소에서만 쓸 수 있어요'); await bcLoadZxing(); v.querySelector('#bgbCamBox').style.display='block'; cb.textContent='■ 카메라 끄기';
+      let last='', at=0; window.__bgbCam=await new ZXingBrowser.BrowserMultiFormatReader().decodeFromConstraints({video:{facingMode:{ideal:'environment'}}}, v.querySelector('#bgbVid'), r=>{ if(!r) return; const c=bcNorm(r.getText()), n=Date.now(); if(c===last&&n-at<2000) return; last=c; at=n; pick(c); });
+    }catch(e){ bgbStopCam(); toast(String(e&&e.name)==='NotAllowedError'?'카메라 권한이 거부됐어요':(e&&e.message)||String(e)); } };
+}
+function bgbStopCam(){ try{ window.__bgbCam&&window.__bgbCam.stop(); }catch(e){} window.__bgbCam=null; const b=document.getElementById('bgbCamBox'); if(b) b.style.display='none'; const c=document.getElementById('bgbCam'); if(c) c.textContent='📷 바코드'; }
 const BK_SUBS=['주문','제본']; // 교재 세부 분류: 주문 교재 / 제본 교재
 function bkCatLabel(it){ return (it.cat||'')+(it.cat==='교재'&&it.sub?' · '+it.sub+' 교재':''); }
 function bkBindFilterOk(it,CF){ if(CF!=='제본') return true; const b=it.bind||{};
@@ -19931,7 +20015,8 @@ function renderInner(keepOpen){
     if(bs==='bill'){ v.innerHTML=renderBookBilling(); bindBookBilling(v); }
     else if(bs==='status'){ v.innerHTML=renderBookStatus(list); bindBookStatus(v); }
     else if(bs==='stock'){ v.innerHTML=renderBookStock(); bindBookStock(v); if(isAdminRole()) bindBookLists(v); }
-    else { v.innerHTML=renderBookGive(list); bindBookGive(); }
+    else { const bv=bgViewNow(); v.innerHTML=bgViewChipsHTML()+(bv==='class'?renderBookGive(list):renderBookGiveByBook(list)); if(bv==='class') bindBookGive(); else bindBookGiveByBook(v);
+      v.querySelectorAll('[data-bgview]').forEach(b=>b.onclick=e=>{ e.preventDefault(); bgbStopCam(); state.bgView=b.dataset.bgview; try{ localStorage.setItem('bg_view',state.bgView); }catch(_){} render(true); }); }
   } else if(state.tab==='timetable'){
     v.innerHTML=renderTimetable(list); bindClassEdit();
   } else if(state.tab==='roster'){
