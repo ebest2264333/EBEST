@@ -344,6 +344,8 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;font-size:.73rem;color
 .topbar h1{font-size:1.45rem;line-height:1.25}
 #pageSub{font-size:.8rem;color:var(--sub)}
 .tb-r{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+select#actAs{padding:6px 9px;border-radius:8px;border:1px solid var(--line);font-size:.8rem;font-weight:700;color:var(--ink);background:#fff;cursor:pointer;max-width:190px;font-family:inherit}
+select#actAs.acting{background:#fde047;border-color:#eab308;color:#422006}
 select#month{border:1px solid var(--line)}
 #bellBtn{color:var(--ink)!important;border:1px solid var(--line)!important;background:#fff!important;border-radius:10px;padding:6px 9px!important}
 #logoutBtn{color:var(--sub)!important}
@@ -741,6 +743,7 @@ body[data-tab="consult"] .badge.eb,body[data-tab="consult"] .badge.ic{background
         </span>
         <span id="loginDot" style="width:11px;height:11px;border-radius:4px;display:none"></span>
         <span id="loginName" style="font-weight:800;font-size:.92rem"></span>
+        <select id="actAs" title="관리자: 다른 선생님 화면으로 바꿔 보기·입력" style="display:none"></select>
         <button id="logoutBtn" style="border:none;background:none;color:#aeb8cf;font-size:.78rem;cursor:pointer;text-decoration:underline;font-family:inherit;display:none">로그아웃</button>
       </div>
     </div>
@@ -2616,10 +2619,54 @@ function refreshMonthSel(){
 refreshMonthSel();
 msel.onchange=()=>{state.month=msel.value; render();};
 
+/* ---------- 관리자: 선생님 전환(대신 보기·입력) ----------
+   store.actBy = 원래 로그인(관리자·원장·실장 등). 전환하면 store.login 이 그 선생님으로 바뀌어
+   화면·권한·입력 모두 그 선생님과 똑같이 동작한다. login/actBy 는 이 기기에만 저장되고 서버로는 안 올라간다. */
+function realLogin(){ return store.actBy || store.login; }
+function canActAs(){
+  const r=realLogin(); if(!r) return false;
+  if(r==='admin') return true;
+  const [a,i]=String(r).split('|'); return teacherIsMgr((store.teachers[a]||[])[Number(i)]);
+}
+function actAsLabel(who){
+  if(who==='admin') return '관리자';
+  const [a,i]=String(who).split('|'); const t=(store.teachers[a]||[])[Number(i)];
+  return t? (MODE==='all'&&AC[a]? AC[a].label+' · ':'')+t.name+' '+roleTitle(t) : '';
+}
+function actAsSwitch(who){
+  if(!who || !canActAs()) return;
+  const real=realLogin();
+  if(who!=='admin' && !actAsLabel(who)) return;
+  store.actBy = (who===real)? null : real;
+  store.login = who; save();
+  const lt=loginTeacher();
+  if(lt){ state.tf={a:lt.a,i:lt.i}; state.myOnly=true; } else { state.tf=undefined; state.myOnly=false; }
+  refreshLoginSel(); render();
+  toast(store.actBy? '👀 '+actAsLabel(who)+' 화면 — 입력하면 이 선생님 이름으로 저장됩니다' : '↩ 내 화면으로 돌아왔습니다');
+}
+function refreshActAs(){
+  const sel=document.getElementById('actAs'); if(!sel) return;
+  if(store.actBy && !canActAs()) store.actBy=null;
+  if(!canActAs()){ sel.style.display='none'; return; }
+  const real=realLogin(), cur=store.login;
+  let h='<option value="'+esc(real)+'">'+(store.actBy?'↩ 내 화면 ('+esc(actAsLabel(real))+')':'👥 선생님 화면 보기…')+'</option>';
+  for(const a of academies()){
+    const ts=(store.teachers[a]||[]).map((t,i)=>({t,i,v:a+'|'+i})).filter(x=>x.v!==real);
+    if(!ts.length) continue;
+    h+='<optgroup label="'+esc(MODE==='all'&&AC[a]?AC[a].label:'선생님')+'">'+ts.map(x=>'<option value="'+x.v+'">'+esc(x.t.name+' '+roleTitle(x.t))+'</option>').join('')+'</optgroup>';
+  }
+  if(real!=='admin') h+='<option value="admin">관리자 화면</option>';
+  sel.innerHTML=h; sel.value=store.actBy? cur : real;
+  sel.classList.toggle('acting', !!store.actBy);
+  sel.title = store.actBy? actAsLabel(cur)+' 화면을 대신 보는 중 — 여기서 입력한 내용은 이 선생님 이름으로 저장됩니다' : '관리자: 다른 선생님 화면으로 바꿔 보기·입력';
+  sel.style.display='';
+  sel.onchange=()=>actAsSwitch(sel.value);
+}
 function refreshLoginSel(){
   const lt=loginTeacher();
   const nm=document.getElementById('loginName'), lo=document.getElementById('logoutBtn'), dot=document.getElementById('loginDot');
-  nm.textContent = lt? lt.t.name+' '+roleTitle(lt.t) : (store.login==='admin'?'관리자':'');
+  nm.textContent = (store.actBy?'👀 ':'')+(lt? lt.t.name+' '+roleTitle(lt.t) : (store.login==='admin'?'관리자':''));
+  try{ refreshActAs(); }catch(e){ console.error(e); }
   lo.style.display = store.login? '':'none';
   if(lt){ dot.style.display='inline-block'; dot.style.background=lt.t.color; }
   else dot.style.display='none';
@@ -2654,7 +2701,7 @@ document.getElementById('lgGo').onclick=()=>{
   if(who==='admin') need=store.adminPw||'';
   else { const [a,i]=who.split('|'); need=(store.teachers[a][Number(i)]||{}).pw||''; }
   if(need && pw!==need){ alert('비밀번호가 올바르지 않습니다.'); return; }
-  store.login=who; save();
+  store.login=who; store.actBy=null; save();
   const lt=loginTeacher();
   if(lt){ state.tf={a:lt.a,i:lt.i}; state.myOnly=true; }
   state.tab='today';
@@ -2667,7 +2714,7 @@ document.getElementById('lgPw').addEventListener('keydown',e=>{ if(e.key==='Ente
 refreshLoginSel();
 mountLogin();
 document.getElementById('logoutBtn').onclick=()=>{
-  store.login=null; state.tf=null; save();
+  store.login=null; store.actBy=null; state.tf=null; save();
   refreshLoginSel(); mountLogin(); render();
   if(syncOn()) pullShared(true);
 };
