@@ -8894,17 +8894,6 @@ function ensureRosterCarryOver(){
             tc.students=(tc.students||[]).concat([n]); tc.count=tc.students.length; inTarget.add(k); changed=true; });
           const nb=(pc.students||[]).slice(); if(JSON.stringify(tc._rb||null)!==JSON.stringify(nb)){ tc._rb=nb; changed=true; }
         });
-        // 3) 학생 명단에 이 반으로 적힌 재원생인데 이 달 반 명단 어디에도 이름이 없는 학생 — 그 반 명단에 넣어준다
-        //    (반 명단은 달마다 따로 저장돼서, 다른 달을 보며 신입생을 등록하면 이번 달 출석부에서 빠지던 문제)
-        { const inAny=[]; live.forEach(c=>(c.students||[]).forEach(n=>inAny.push(String(n).trim())));
-          (store.students||[]).forEach(st=>{
-            if(!st||st._deleted||st.academy!==a||(st.status||'재원')!=='재원'||!st.className||!st.nameKo) return;
-            if(st.startDate && String(st.startDate).slice(0,7)>m) return; // 아직 등원 전인 달
-            if(st.endDate && String(st.endDate).slice(0,7)<m) return;     // 이미 퇴원 예정이 지난 달
-            const tc=live.find(c=>c.name===st.className); if(!tc) return;
-            if(inAny.some(n=>rosterNameMatchesStudent(n, st.nameKo, st.nameEn))) return;
-            tc.students=(tc.students||[]).concat([st.nameKo]); tc.count=tc.students.length; inAny.push(st.nameKo); changed=true;
-          }); }
       });
     });
     if(changed){ save(); }
