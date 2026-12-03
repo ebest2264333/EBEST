@@ -4936,7 +4936,9 @@ function ttgOpenEditor(i){
 }
 function renderTimetableGrid(list){
   const admin=isAdminRole(); const edit=admin && !!state.ttEdit; ttgEdReg=[];
-  const classes=list.filter(c=>!c.examOnly && !c._deleted);
+  // 학생이 한 명도 없는 반은 시간표에서 뺀다(합반 상대 반에 학생이 있으면 그대로). 수정모드에서는 시간을 고칠 수 있게 모두 보여준다
+  const ttHasStu=c=>{ if(classHasStudents(c)) return true; const mp=mergedCounterpart(c)||mergedPartnerClass(c); return !!(mp && classHasStudents(mp)); };
+  const classes=list.filter(c=>!c.examOnly && !c._deleted && (edit || ttHasStu(c)));
   const acs=academies().filter(a=>classes.some(c=>c.academy===a));
   const gd=state.ttGridDay||'all';
   const chips=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center;${edit?'position:sticky;top:0;z-index:30;background:#fff;padding:8px 6px;border-bottom:2px solid #6d28d9;box-shadow:0 2px 6px rgba(0,0,0,.08)':''}">
