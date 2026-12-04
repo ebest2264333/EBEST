@@ -2503,7 +2503,8 @@ function applyTeacherTheme(){
   st.setProperty('--pri',pri); st.setProperty('--pri-bg',bg); st.setProperty('--ebest',pri); st.setProperty('--ebest-bg',bg);
 }
 // 학생 명단(반 명단)에 활성 학생이 한 명도 없는 반 — 시간표가 있어도 '내 수업'·상담 담당에서 뺀다
-function classHasStudents(c){ try{ return activeStudents(c).length>0; }catch(e){ return true; } }
+// 합반은 학생이 한쪽 반에만 적혀 있는 경우가 많다(과목은 주 반, 학생은 짝 반) — 짝 반에 학생이 있으면 이 반도 학생이 있는 것으로 본다
+function classHasStudents(c){ try{ if(activeStudents(c).length>0) return true; const mp=mergedCounterpart(c); return !!(mp && activeStudents(mp).length>0); }catch(e){ return true; } }
 function teacherTeaches(c, lt){
   if(!lt) return true;
   if(c.academy!==lt.a) return false;
@@ -13093,7 +13094,14 @@ function latestMprogFor(who, cls, beforeDate){
     // 그냥 화면을 열어서 자동으로 채워지기만 하고 아직 아무도 손 안 댄 상태(updatedAt:0인 빈 초안)라면, 그 뒤에 반·시간표
     // 자료가 바뀌었을 수 있으니(반 이름 변경, 새 반 추가 등) 캐시된 걸 쓰지 않고 지금 자료 기준으로 새로 계산한다.
     const existing=(store.worklog[who]||{})[d];
-    const lessons=(existing && existing.updatedAt && existing.lessons && existing.lessons.length) ? existing.lessons : autoLessons(who,d);
+    let lessons=(existing && existing.updatedAt && existing.lessons && existing.lessons.length) ? existing.lessons : autoLessons(who,d);
+    // 고쳐 둔 업무일지가 시간표가 바뀌기 전에 만들어졌으면(예: 반에 월요일 수업을 나중에 추가) 그 반이 통째로 빠진다 —
+    // 업무일지에 아예 없는 반은 지금 시간표에서 찾아 덧붙인다(업무일지에 있는 반의 줄은 그대로 둔다)
+    if(lessons!==null && existing && existing.updatedAt && existing.lessons && existing.lessons.length){
+      const have=new Set(existing.lessons.map(L=>norm(L.cls||'')));
+      const extra=autoLessons(who,d).filter(L=>!have.has(norm(L.cls||'')));
+      if(extra.length) lessons=existing.lessons.concat(extra);
+    }
     // 같은 반·같은 과목·같은 시간이 어쩌다 중복으로 들어오는 경우만 걸러내고, 한 과목이 시간표상 연속된 여러 시간 칸
     // (예: 6:05-6:45, 6:45-7:25)으로 나뉘어 있으면 그 칸 수만큼 주간 진도계획표에도 각각 줄이 그대로 떠야 한다.
     const seen=new Set();
