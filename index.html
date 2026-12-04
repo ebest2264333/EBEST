@@ -12586,7 +12586,8 @@ function whoTeacher(who){ if(!who) return null; const [a,i]=who.split('|'); cons
 function autoLessons(who, date){
   const w=whoTeacher(who); if(!w) return [];
   const wd=wdOf(date); const month=monthForDate(date);
-  let cls=dedupeMergedClasses(classesFor(month).filter(c=>c.academy===w.a && classMeets(c,wd)));
+  const hasStu=c=>{ if(classHasStudents(c)) return true; const mp=mergedCounterpart(c)||mergedPartnerClass(c); return !!(mp && classHasStudents(mp)); }; // 학생 없는 반은 업무일지에 넣지 않는다
+  let cls=dedupeMergedClasses(classesFor(month).filter(c=>c.academy===w.a && classMeets(c,wd) && hasStu(c)));
   const rows=[];
   cls.forEach(c=>{
     const nm=norm(w.t.name);
@@ -19218,6 +19219,36 @@ function renderSet(){
     <button class="btn" id="impBtn">데이터 가져오기</button><input type="file" id="imp" accept=".json" style="display:none"></div></div>`;
   return `<div class="setgrid">${h}</div>`+(adv?`<details class="setadv" data-fold="setAdv" ${state.fold.setAdv===true?'open':''}><summary>🛠 고급 · 복구 도구 <span style="font-weight:400;font-size:.76rem;color:var(--sub)">저장 용량 · 자료 초기화 · 수동 배포 파일 — 자료가 꼬였을 때만 쓰세요</span></summary><div class="setgrid">${adv}</div></details>`:'')+`<div style="font-size:.7rem;color:#c7cbd6;text-align:right;margin-top:6px">build: MONTHFORK-2</div>`;
 }
+// 월별(마스터) 엑셀을 올릴 때 그 달 자료를 통째로 갈아끼우지 않고, 같은 이름의 반에 엑셀 내용만 합쳐 넣는다.
+// 엑셀엔 합반 정보·반 고유 id가 없어서, 예전처럼 통째로 바꾸면 합반이 끊기고, 엑셀을 받은 뒤 대시보드에서 옮긴 학생이 옛 반으로 돌아갔다.
+//  · 반의 부서·요일·시간·과목(교재·담당·과제·진도·특이사항 포함)·단어시험 담당은 엑셀 내용으로 바꾼다
+//  · 합반 연결·반 id·그 밖의 반 설정은 그대로 둔다
+//  · 학생 명단은 keepRoster면 대시보드 명단을 그대로 두고(대시보드 명단이 비어 있는 반만 엑셀 명단을 넣음), 아니면 엑셀 명단으로 바꾼다
+//  · 엑셀에 없는 반은 지우지 않고 그대로 둔다(반 삭제는 [반·교재]에서)
+function mergeUploadedMonth(key, incoming, keepRoster){
+  const clean=c=>{ const o=Object.assign({}, c); delete o._deptRaw; return o; };
+  const old=Array.isArray(store.uploads[key])?store.uploads[key]:null;
+  if(!old || !old.some(c=>c && !c._deleted)){
+    store.uploads[key]=incoming.map(c=>Object.assign({_id:genClassId(), updatedAt:Date.now()}, clean(c)));
+    return {updated:0, added:incoming.length, kept:0};
+  }
+  const live=old.filter(c=>c && !c._deleted && !c.examOnly);
+  const used=new Set(); let updated=0, added=0;
+  incoming.forEach(nc=>{
+    const oc=live.find(c=>!used.has(c) && norm(c.name)===norm(nc.name));
+    if(!oc){ old.push(Object.assign({_id:genClassId(), updatedAt:Date.now()}, clean(nc))); added++; return; }
+    used.add(oc);
+    if(nc._deptRaw) oc.dept=nc.dept;
+    if(nc.days) oc.days=nc.days;
+    if(nc.time) oc.time=nc.time;
+    oc.subjects=nc.subjects;
+    if(nc.wordDuty!=null) oc.wordDuty=nc.wordDuty;
+    const nStu=(nc.students||[]).length;
+    if(nStu && (!keepRoster || !(oc.students||[]).length)){ oc.students=nc.students.slice(); oc.count=nStu; }
+    oc.updatedAt=Date.now(); updated++;
+  });
+  return {updated, added, kept:live.length-updated};
+}
 function parseWorkbook(wb){
   const found={}; const skipped=[]; const yearly={};
   wb.SheetNames.forEach(sn=>{
@@ -19289,7 +19320,7 @@ function parseWorkbook(wb){
       if(name){
         if(cur&&cur.subjects.length) classes.push(cur);
         const stu=g(row,'학생 명단')||g(row,'학생명단')||g(row,'명단');
-        cur={academy:a,name,dept:g(row,'부서')||'중등',days:g(row,'요일'),time:g(row,'시간'),
+        cur={academy:a,name,dept:g(row,'부서')||'중등',_deptRaw:g(row,'부서'),days:g(row,'요일'),time:g(row,'시간'),
              students:stu?stu.split(/[,、]/).map(s=>s.trim()).filter(Boolean):[],count:null,subjects:[]};
         cur.count=cur.students.length||null;
         const cnt=g(row,'학생수'); if(cnt&&!cur.count){const n=parseInt(cnt); if(n) cur.count=n;}
@@ -19533,7 +19564,12 @@ function bindSet(){
       // 이 기기가 아직 못 받아온 더 최신 서버 학생 명단(예: 다른 기기에서 방금 처리한 퇴원)이 있으면 먼저 받아와서,
       // 아래에서 학생 명단을 만질 때 오래된 내용으로 덮어쓰지 않도록 한다.
       await refreshReplaceFieldsFromServer(['students','uploads']);
-      ks.forEach(k=>{ store.uploads[k]=found[k]; delete store.uploadTombstones[k]; });
+      let keepRoster=true;
+      if(ks.some(k=>Array.isArray(store.uploads[k]) && store.uploads[k].some(c=>c && !c._deleted && (c.students||[]).length))){
+        keepRoster=confirm('학생 명단은 지금 대시보드에 있는 명단을 그대로 둘까요?\n\n[확인] 대시보드 명단 그대로 두기 (추천 — 반 이동·합반이 유지됩니다)\n[취소] 엑셀에 적힌 학생 명단으로 바꾸기\n\n※ 어느 쪽이든 합반 연결은 유지되고, 과목·시간·교재 등은 엑셀 내용으로 바뀝니다.');
+      }
+      const mres={};
+      ks.forEach(k=>{ mres[k]=mergeUploadedMonth(k, found[k], keepRoster); delete store.uploadTombstones[k]; });
       yks.forEach(k=>{ if(k!=='_calendar') store.bookedit[k]=yearly[k]; });
       if(yearly['_calendar']){
         if(UPFILTER){
@@ -19544,7 +19580,8 @@ function bindSet(){
       const backfill=backfillStudentsFromRosters(); // 반 명단에만 있고 학생명단엔 없는 이름을 자동으로 채워준다
       save(); refreshMonthSel(); render();
       let msg='업로드 완료!\n';
-      msg+=ks.map(k=>{const[m,a]=k.split('|');return `· ${mLabel(m)} ${AC[a].label}: ${found[k].length}개 반`;}).join('\n');
+      msg+=ks.map(k=>{const[m,a]=k.split('|'); const r=mres[k]||{}; return `· ${mLabel(m)} ${AC[a].label}: 엑셀 ${found[k].length}개 반 (기존 반 갱신 ${r.updated||0} · 새 반 ${r.added||0}${r.kept?` · 엑셀에 없어 그대로 둔 반 ${r.kept}`:''})`;}).join('\n');
+      if(ks.length) msg+='\n· 학생 명단: '+(keepRoster?'대시보드 명단 유지':'엑셀 명단으로 교체')+' · 합반 연결 유지';
       if(yks.length) msg+='\n· 연간교재 '+yks.length+'칸 반영';
       if(calN) msg+='\n· 학사일정 '+calN+'건 반영';
       if(backfill.created) msg+='\n· 학생 명단에 없던 학생 '+backfill.created+'명을 반 명단 기준으로 자동 추가';
