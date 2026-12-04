@@ -6932,6 +6932,29 @@ const BG_CATS=[['wb','📖 단어장'],['tp','📝 시험책'],['book','📘 일
 function bgGroupCat(g){ const k=g.rows[0].col.key; if(k.startsWith('wb:')) return 'wb'; if(k.startsWith('tp:')) return 'tp';
   const it=bkFindItem(g.academy,g.name); if(it) return it.cat==='단어장'?'wb':it.cat==='시험책'?'tp':(it.sub==='제본'?'bind':'book');
   return /제본|RC\s*노트|자체/i.test(g.name)?'bind':'book'; }
+function bgAddClassCands(sel,list){
+  const lt=loginTeacher(); const have=new Set(sel.rows.map(r=>r.k));
+  let cls=(list||[]).filter(c=>!c._deleted && c.academy===sel.academy && effStudentsForGive(c).length && !have.has(ckey(c)));
+  if(lt && state.myOnly) cls=cls.filter(c=>teacherTeaches(c,lt));
+  return sortClassesByDept(cls);
+}
+function bgAddClassHTML(sel,list){
+  if(sel.cat!=='wb' && sel.cat!=='tp') return '';
+  const cls=bgAddClassCands(sel,list), lt=loginTeacher();
+  const hint=(lt&&state.myOnly)?' <span style="font-size:.74rem;color:var(--sub)">(다른 선생님 반은 \'내 수업만 보기\'를 끄면 나와요)</span>':'';
+  if(!cls.length) return `<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:6px;font-size:.8rem;color:var(--sub)">더 고를 반이 없어요${hint}</div>`;
+  return `<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <b style="font-size:.84rem">➕ 다른 반에도 주기</b>
+    <select id="bgbAddCls" style="padding:6px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-weight:700"><option value="">반 고르기 ▾</option>${cls.map(c=>`<option value="${esc(ckey(c))}">${esc(c.name)} (${effStudentsForGive(c).length}명)</option>`).join('')}</select>${hint}</div>`;
+}
+function bgAddBookToClass(k, cat, name){
+  const g0=(store.giveSel=store.giveSel||{})[k]=(store.giveSel[k]||{});
+  const main=cat==='wb'?'wordbook':'testpaper', more=cat==='wb'?'wbMore':'tpMore';
+  const cur=[g0[main]].concat(g0[more]||[]).filter(Boolean).map(x=>bkNorm(x));
+  if(cur.includes(bkNorm(name))) return false;
+  if(!g0[main]) g0[main]=name; else g0[more]=[...(g0[more]||[]).filter(Boolean), name];
+  return true;
+}
 function bgNoBookCount(list){ let n=0; (list||[]).filter(c=>!c._deleted&&effStudentsForGive(c).length).forEach(c=>{ bgSubjectsFor(c).forEach(s=>{ if(!String(s.book||'').trim()) n++; }); }); return n; }
 function renderBookGiveByBook(list){
   const lt=loginTeacher(); const G=bgBookGroups(list); window.__bgb=G;
@@ -6980,6 +7003,7 @@ function renderBookGiveByBook(list){
     ${sel.rows.map((r,ri)=>`<div style="border-top:1px solid var(--line);padding:10px 0 4px">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px"><b>${esc(r.c.name)}</b> ${bdg(r.c.academy)}<span style="font-size:.74rem;color:var(--sub)">${esc(r.col.label)} · ${r.done.length}/${r.stus.length}</span>${r.miss.length?`<button class="btn small" data-bgball="${ri}" style="margin-left:auto">반 전체 받음</button>`:'<span style="margin-left:auto;color:var(--ok);font-size:.8rem;font-weight:800">✓ 반 완료</span>'}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${r.stus.map(s=>{ const d=bgGivenMap(r.k,r.col.key)[s]; return `<button data-bgbst="${ri}" data-stu="${esc(s)}" style="font-family:inherit;font-size:.92rem;font-weight:700;padding:9px 13px;border-radius:10px;cursor:pointer;min-width:84px;border:2px solid ${d?'#34d399':'var(--line)'};background:${d?'#ecfdf5':'#fff'};color:${d?'#047857':'var(--ink)'}">${d?'✓ ':''}${esc(studentDisplayName(r.c.academy,s,r.c.name))}${d&&md(d)?`<small style="font-weight:400;margin-left:4px;opacity:.75">${md(d)}</small>`:''}</button>`; }).join('')}</div></div>`).join('')}
+    ${bgAddClassHTML(sel,list)}
     ${nextI>=0?`<div style="text-align:right;margin-top:10px"><button class="btn primary" data-bgbk="${nextI}">다음 교재 → ${esc(G[nextI].name)}</button></div>`:''}
   </div>`;
   return h;
@@ -6996,6 +7020,9 @@ function bindBookGiveByBook(v){
   if(sel){
     v.querySelectorAll('[data-bgbst]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgbst]; if(!r) return; const s=b.dataset.stu, on=!bgGivenMap(r.k,r.col.key)[s], d=dt();
       if(bgSetGiven(r.k,r.col,s,on,d)){ bgJournal(r.k,r.col,d); save(); if(!on) toast('배부 취소했어요'); render(true); } });
+    const ac=v.querySelector('#bgbAddCls'); if(ac) ac.onchange=()=>{ const k=ac.value; if(!k) return;
+      if(bgAddBookToClass(k, sel.cat, sel.name)){ save(); toast(k.split('|').slice(1).join('|')+' 반에 "'+sel.name+'" 추가했어요 — 받은 학생을 눌러주세요'); }
+      render(true); setTimeout(()=>{ const sec=document.querySelector('#bgbAddCls'); if(sec) sec.scrollIntoView({behavior:'smooth',block:'center'}); },30); };
     v.querySelectorAll('[data-bgball]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgball]; if(!r) return; const d=dt(); let n=0; r.stus.forEach(s=>{ if(bgSetGiven(r.k,r.col,s,true,d)) n++; }); if(n){ bgJournal(r.k,r.col,d); save(); toast(r.c.name+' '+n+'명 배부 기록'); } render(true); });
   }
   // 바코드: 그 교재(재고 품목에 연결된 이름)를 바로 고른다
