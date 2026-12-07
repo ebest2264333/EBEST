@@ -18737,7 +18737,7 @@ async function handleTtGridImage(file, academy){
 }
 /* ---------- 그리드 시간표 엑셀 다운로드 (현재 반·교재 자료 기준으로 업로드와 같은 형식으로 내보내기) ---------- */
 // 선생님 목록이 초기화돼 시간표 코드·색이 비어 있어도 엑셀 다운로드·업로드가 되도록, 이베스트 기본 선생님은 이름으로 기본 코드·색을 보충한다(저장된 값이 있으면 그걸 우선)
-const TTG_DEFAULT_TT={alice:['AL','#0000FF'], sunny:['SU','#FFFF00'], joy:['JY','#00FFFF'], may:['MA','#00FF00'], matilda:['MAT','#8328A8'], daniel:['DN','#ED7E23'], raina:['RN','#00B0F0']};
+const TTG_DEFAULT_TT={alice:['AL','#0000FF'], sunny:['SU','#FFFF00'], joy:['JY','#00FFFF'], may:['MA','#00FF00'], matilda:['MAT','#8328A8'], daniel:['DN','#ED7E23'], raina:['RN','#00B0F0'], ellie:['EL','']};
 function ttgDefaultTt(academy, t){
   const d=(academy==='ebest' && t && t.name) ? TTG_DEFAULT_TT[String(t.name).trim().toLowerCase()] : null;
   return d ? {code:d[0], color:d[1]} : {code:'', color:''};
