@@ -2398,7 +2398,7 @@ var ROUTE_SUBS={
   wordrange:{prop:'wrMode',def:'range',map:{range:'range',make:'make',manage:'manage'}},
   hwrange:{prop:'hwMode',def:'hw',map:{check:'hw',paper:'pc'}},
   timetable:{prop:'ttView',def:'day',map:{week:'week',card:'weekcard',day:'day',bulk:'bulk'}},
-  roster:{prop:'rosterView',def:'all',map:{all:'all',class:'class',school:'school',stats:'stats',classes:'clsinfo'}},
+  roster:{prop:'rosterView',def:'all',map:{all:'all',class:'class',school:'school',stats:'stats',classes:'clsinfo',month:'month'}},
   books:{prop:'bsub',def:'give',map:{give:'give',status:'status',stock:'stock',bill:'bill',lists:'stock',book:'give',next:'stock'}},
   yearsched:{prop:'ysView',def:'cal',map:{calendar:'cal',list:'table'}}
 };
@@ -5778,10 +5778,117 @@ function rosterViewChipsHTML(){
     <button class="chip ${state.rosterView==='clsinfo'?'on':''}" data-rosterview="clsinfo">🏷 반 정보</button>
     <button class="chip ${state.rosterView==='school'?'on':''}" data-rosterview="school">🏫 학교별</button>
     <button class="chip ${state.rosterView==='stats'?'on':''}" data-rosterview="stats">📊 학생 통계</button>
+    <button class="chip ${state.rosterView==='month'?'on':''}" data-rosterview="month">🗓 월별 명단표</button>
   </div>`;
+}
+/* ---------- 🗓 월별 명단표 — 엑셀 '월별 학생명단'과 같은 모양(부서 › 반 한 줄에 학생 이름). 보고 있는 달의 반 명단을 그대로 읽어 보여주기만 하고,
+   반 이동은 관리자·실장이 [이동 한 번에 적용]을 눌렀을 때만 저장한다(화면을 여는 것만으로는 명단을 절대 고치지 않는다). ---------- */
+const RMO_COL={new:'#17773f',back:'#1d5fc4',lvl:'#8a5a00',hold:'#5b6478',out:'#b3261e'};
+function rmoLabel(st,sname){ if(!st) return String(sname||''); const ko=st.nameKo||''; const g=ko.length>=3?ko.slice(1):ko; return st.nameEn?st.nameEn+'('+g+')':ko; }
+function rmoSpan(c){ let lo=null, hi=null; (c.subjects||[]).forEach(x=>{ const m=String(x.time||'').match(/(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/); if(!m) return; if(lo===null||tsMin(m[1])<tsMin(lo)) lo=m[1]; if(hi===null||tsMin(m[2])>tsMin(hi)) hi=m[2]; });
+  const d=String(cdays(c)||'').replace(/[,\s]/g,''); const t=lo?lo+'~'+hi:String(c.time||''); return [d,t].filter(Boolean).join(' '); }
+function rmoState(){ const m=state.month; if(!state.rmo||state.rmo.month!==m) state.rmo={month:m,moves:{},sel:null,date:''}; return state.rmo; }
+function rmoBuild(){
+  const m=state.month, R=rmoState(); const stus=[], rows=[], acs=[];
+  academies().filter(a=>state.ac==='all'||a===state.ac).forEach(a=>{
+    const newIds=new Set((store.newStudents||[]).filter(n=>n&&!n._deleted&&n.academy===a&&n.studentId&&String(n.createdAt||'').slice(0,7)===m).map(n=>n.studentId));
+    const mvBy={}; (store.classMoves||[]).filter(x=>x&&!x.deleted&&x.a===a&&x.from&&x.to&&String(x.date||'').slice(0,7)===m).sort((p,q)=>String(p.date).localeCompare(String(q.date))||(p.updatedAt||0)-(q.updatedAt||0)).forEach(x=>{ mvBy[x.name]=x; });
+    const cls=sortClassesByDept(classesFor(m).filter(c=>c.academy===a&&!c._deleted&&!c.examOnly));
+    const rowOf={}; const mine=[];
+    cls.forEach(c=>{ const row={i:rows.length,a,c,name:c.name,dept:c.dept||'기타',base:[],hold:[],out:[]}; rows.push(row); mine.push(row); rowOf[c.name]=row;
+      activeStudents(c).forEach(sname=>{ const st=matchStudentByRosterName(a,sname,c.name); if(st && st.status==='휴원') return;
+        let kind=''; let tip=st?(st.nameKo+(st.nameEn?' · '+st.nameEn:'')):String(sname);
+        const mv=st?mvBy[st.nameKo]:null;
+        if(st && newIds.has(st.id)){ kind='new'; tip+=' — 신입'; }
+        else if(st && (st.sl||[]).some(e=>e&&e.m===m&&e.s==='재원')){ kind='back'; tip+=' — 재등원'; }
+        else if(mv && mv.to===c.name){ kind='lvl'; tip+=' — '+mv.from+' 반에서 옮김 ('+String(mv.date).slice(5)+')'; }
+        const o={i:stus.length,a,sname,home:c.name,label:rmoLabel(st,sname),tip,kind,ok:!!st}; stus.push(o); row.base.push(o); }); });
+    const findRow=n=>{ if(!n) return null; if(rowOf[n]) return rowOf[n]; return mine.find(r=>classNameCompatible(n,r.name))||null; };
+    const restHold=[], restOut=[];
+    (store.students||[]).filter(st=>!st._deleted&&st.academy===a&&st.status==='휴원').forEach(st=>{ const r=findRow(st.className); const lb=rmoLabel(st,''); if(r) r.hold.push(lb); else restHold.push(lb); });
+    (store.dropouts||[]).filter(d=>d&&!d._deleted&&d.academy===a&&d.kind==='out'&&String(d.outDate||d.createdAt||'').slice(0,7)===m).forEach(d=>{ const st=store.students.find(x=>x.id===d.studentId&&!x._deleted); const lb=st?rmoLabel(st,''):String(d.name||''); const r=findRow(d.className); if(r) r.out.push(lb); else restOut.push(lb); });
+    let ch={nw:[],back:[],hold:[],out:[]}; try{ ch=statChanges(a,m); }catch(e){}
+    acs.push({a,rows:mine,ch,restHold,restOut,moved:Object.values(mvBy)});
+  });
+  // 아직 적용 안 한 이동을 화면에만 반영
+  const now=o=>{ const mv=R.moves[o.i]; return mv?mv.to:o.home; };
+  rows.forEach(r=>{ r.stus=stus.filter(o=>o.a===r.a && now(o)===r.name); });
+  return {stus,rows,acs,R};
+}
+function renderRosterMonth(){
+  const admin=isAdminRole(); const B=rmoBuild(), R=B.R; window.__rmo=B;
+  const sel=R.sel!=null?B.stus[R.sel]:null; const pend=Object.keys(R.moves).map(i=>({o:B.stus[i],to:R.moves[i].to})).filter(x=>x.o);
+  const td=todayISO(); const date=R.date||(td.slice(0,7)===state.month?td:state.month+'-01');
+  const cell='padding:6px 10px;display:flex;flex-wrap:wrap;align-items:center;min-width:0';
+  const nm=(o,row)=>{ const mv=R.moves[o.i]; const isSel=sel&&sel.i===o.i;
+    const st=isSel?'background:var(--pri);color:#fff;font-weight:800':mv?'color:var(--pri);font-weight:800;text-decoration:underline dashed;text-underline-offset:3px':o.kind?'color:'+RMO_COL[o.kind]+';font-weight:800':'color:var(--ink);font-weight:600';
+    const base='width:124px;box-sizing:border-box;padding:5px 8px;font-size:.84rem;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;background:transparent;font-family:inherit;border-radius:0;';
+    const tip=esc(mv?o.tip+' — '+o.home+' → '+mv.to+' 옮기는 중':o.tip);
+    return admin?`<button data-rmostu="${o.i}" draggable="true" title="${tip}" style="${base}cursor:pointer;${st}">${esc(o.label)}</button>`:`<span title="${tip}" style="${base}display:inline-block;${st}">${esc(o.label)}</span>`; };
+  const plain=(t,col)=>`<span style="width:124px;box-sizing:border-box;padding:5px 8px;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${col};font-weight:700">${esc(t)}</span>`;
+  let h='', top='';
+  B.acs.forEach(A=>{
+    const depts=[]; A.rows.forEach(r=>{ let d=depts.find(x=>x.name===r.dept); if(!d){ d={name:r.dept,rows:[]}; depts.push(d); } d.rows.push(r); });
+    const shown=r=>r.stus.length||r.hold.length||r.out.length||(sel&&admin);
+    const cnt=n=>A.rows.filter(r=>r.dept===n).reduce((x,r)=>x+r.stus.length,0); const total=A.rows.reduce((x,r)=>x+r.stus.length,0);
+    const box=(l,n,hi)=>`<div style="padding:0 16px;border-right:1px solid var(--line)"><div style="font-size:.72rem;color:var(--sub)">${l}</div><div style="font-size:1.2rem;font-weight:800;color:${hi?'var(--pri)':'var(--ink)'}">${n}</div></div>`;
+    const chip=(l,n,col)=>`<span style="font-size:.82rem;font-weight:800;color:${col}">${l} ${n}</span>`;
+    top+=`<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin-bottom:8px">
+      <div style="display:flex;background:#fff;border:1px solid var(--line);padding:9px 4px">${academies().length>1?`<div style="padding:0 14px;align-self:center;font-weight:800">${esc(AC[A.a].label)}</div>`:''}${['초등','중등','고등'].map(n=>box(n,cnt(n))).join('')}<div style="padding:0 16px"><div style="font-size:.72rem;color:var(--sub)">총 재원</div><div style="font-size:1.2rem;font-weight:800;color:var(--pri)">${total}</div></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);padding:8px 14px;flex:1 1 380px"><span style="font-size:.78rem;font-weight:700;color:var(--sub)">${esc(mLabel(state.month))} 변동</span>${chip('신입',A.ch.nw.length,RMO_COL.new)}${chip('재등원',A.ch.back.length,RMO_COL.back)}${chip('반 이동',A.moved.length,RMO_COL.lvl)}${chip('휴원',A.ch.hold.length,RMO_COL.hold)}${chip('Out',A.ch.out.length,RMO_COL.out)}</div></div>`;
+    if(A.moved.length) top+=`<details class="rmoMoved" ${state.rmoMovedFold?'':'open'} style="background:#fff;border:1px solid var(--line);padding:8px 14px;font-size:.84rem;margin-bottom:8px"><summary style="cursor:pointer;font-weight:800;color:${RMO_COL.lvl}">이번 달 반 이동 ${A.moved.length}명</summary><div style="margin-top:6px;line-height:1.7;max-height:5.4em;overflow:auto">${A.moved.map(x=>esc(x.name)+'&nbsp; '+esc(x.from)+' → '+esc(x.to)).join(' &nbsp;·&nbsp; ')}</div></details>`;
+    depts.forEach(d=>{ const rs=d.rows.filter(shown); if(!rs.length) return;
+      h+=`<div style="background:#fff;border:1px solid var(--line);margin-bottom:12px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--pri-bg)"><b style="font-size:.98rem">${esc(d.name)}부</b><span style="font-size:.8rem;font-weight:700;color:var(--sub)">${rs.reduce((x,r)=>x+r.stus.length,0)}명 · ${rs.filter(r=>r.stus.length).length}개 반</span></div>
+        <div style="overflow-x:auto"><div style="min-width:940px">
+          <div style="display:grid;grid-template-columns:110px minmax(0,1fr) 150px 140px 150px 54px;font-size:.72rem;font-weight:700;color:var(--sub);background:#f8f9fc"><div style="${cell}">반</div><div style="${cell}">재원생</div><div style="${cell}">휴원</div><div style="${cell}">Out</div><div style="${cell}">수업 시간</div><div style="${cell};justify-content:flex-end">인원</div></div>
+          ${rs.map(r=>{ const can=admin&&sel&&sel.a===r.a&&(R.moves[sel.i]?R.moves[sel.i].to:sel.home)!==r.name;
+            return `<div data-rmorow="${r.i}" style="display:grid;grid-template-columns:110px minmax(0,1fr) 150px 140px 150px 54px;border-top:1px solid var(--line);${can?'background:#fff9dc;cursor:pointer':''}">
+              <div style="${cell};font-weight:800;font-size:.92rem">${esc(r.name)}</div>
+              <div style="${cell}">${r.stus.map(o=>nm(o,r)).join('')}${can?'<span style="padding:5px 10px;font-size:.8rem;font-weight:800;background:var(--pri);color:#fff">여기로 이동</span>':''}</div>
+              <div style="${cell}">${r.hold.map(t=>plain(t,RMO_COL.hold)).join('')}</div>
+              <div style="${cell}">${r.out.map(t=>plain(t,RMO_COL.out)).join('')}</div>
+              <div style="${cell};font-size:.8rem">${esc(rmoSpan(r.c))}</div>
+              <div style="${cell};justify-content:flex-end;font-weight:800">${r.stus.length||''}</div></div>`; }).join('')}
+        </div></div></div>`; });
+    if(A.restHold.length||A.restOut.length) h+=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:12px">${A.restHold.length?'반이 안 적힌 휴원: '+A.restHold.map(esc).join(', '):''}${A.restHold.length&&A.restOut.length?' · ':''}${A.restOut.length?'반이 안 적힌 Out: '+A.restOut.map(esc).join(', '):''}</div>`;
+  });
+  if(!B.rows.some(r=>r.stus.length)) h+='<div class="empty">이 달 반 명단이 아직 없어요.</div>';
+  const bar=admin?`<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:${pend.length?'#fff7d1':'#fff'};border:1.5px solid ${pend.length?'#e2b400':'var(--line)'};padding:9px 14px;margin-bottom:4px">
+      <b style="font-size:.86rem">${pend.length?'아직 적용 안 한 이동 '+pend.length+'건':'반 이동'}</b>
+      <span style="font-size:.8rem;flex:1 1 260px;color:var(--sub)">${pend.length?pend.map(x=>esc(x.o.label)+' '+esc(x.o.home)+' → '+esc(x.to)).join(' &nbsp;·&nbsp; '):(sel?'<b style="color:var(--pri)">'+esc(sel.label)+'</b> 선택됨 — 옮길 반 줄을 누르세요':'학생 이름을 누른 뒤 옮길 반 줄을 누르세요 (끌어다 놓아도 돼요). [이동 한 번에 적용]을 눌러야 실제로 바뀌어요.')}</span>
+      ${pend.length?`<label style="font-size:.8rem;font-weight:700;display:inline-flex;gap:6px;align-items:center">이동 날짜 <input type="date" id="rmoDate" value="${esc(date)}" style="padding:5px 8px;border:1.5px solid var(--line);font-family:inherit"></label>
+      <button class="btn small" id="rmoReset" style="align-self:auto;border-radius:0">되돌리기</button><button class="btn primary" id="rmoApply" style="align-self:auto;border-radius:0">이동 한 번에 적용</button>`:''}</div>`:'';
+  const leg=`<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:.78rem;color:var(--sub);margin-top:4px"><b>글자색</b>${[['신입','new'],['재등원','back'],['이번 달 반 이동','lvl'],['휴원','hold'],['Out','out']].map(([l,k])=>`<span style="font-weight:800;color:${RMO_COL[k]}">${l}</span>`).join('')}${admin?'<span style="font-weight:800;color:var(--pri);text-decoration:underline dashed;text-underline-offset:3px">옮기는 중(적용 전)</span>':''}</div>`;
+  // 위쪽(요약 · 적용 안 한 이동 · 이번 달 반 이동)은 아래로 내려도 화면 위에 붙어 있게 한다
+  return `<div style="position:sticky;top:0;z-index:20;background:var(--bg);padding:6px 0 2px;margin-bottom:6px">${top}${bar}</div>`+h+leg;
+}
+function bindRosterMonth(v){
+  v.querySelectorAll('details.rmoMoved').forEach(d=>d.ontoggle=()=>{ state.rmoMovedFold=!d.open; v.querySelectorAll('details.rmoMoved').forEach(x=>{ if(x!==d && x.open!==d.open) x.open=d.open; }); });
+  if(!isAdminRole()) return; const B=window.__rmo; if(!B) return; const R=rmoState();
+  const put=(o,row)=>{ if(!o||!row||o.a!==row.a) return; if(row.name===o.home) delete R.moves[o.i]; else R.moves[o.i]={to:row.name}; R.sel=null; render(true); };
+  v.querySelectorAll('[data-rmostu]').forEach(b=>{ const i=+b.dataset.rmostu;
+    b.onclick=e=>{ e.stopPropagation(); const o=B.stus[i]; if(o && !o.ok){ alert(o.label+' — 학생 명단에 등록되지 않은 이름이라 여기서는 옮길 수 없어요. [전체] 보기에서 학생을 먼저 등록해 주세요.'); return; } R.sel=(R.sel===i?null:i); render(true); };
+    b.ondragstart=e=>{ window.__rmoDrag=i; try{ e.dataTransfer.setData('text/plain',String(i)); e.dataTransfer.effectAllowed='move'; }catch(_){} }; });
+  v.querySelectorAll('[data-rmorow]').forEach(d=>{ const row=B.rows[+d.dataset.rmorow];
+    d.onclick=()=>{ if(R.sel==null) return; const o=B.stus[R.sel]; const cur=R.moves[o.i]?R.moves[o.i].to:o.home; if(cur===row.name||o.a!==row.a) return; put(o,row); };
+    d.ondragover=e=>{ e.preventDefault(); };
+    d.ondrop=e=>{ e.preventDefault(); const i=window.__rmoDrag; window.__rmoDrag=null; const o=i!=null?B.stus[i]:null; if(!o||!o.ok) return; const cur=R.moves[o.i]?R.moves[o.i].to:o.home; if(cur===row.name) return; put(o,row); }; });
+  const dt=v.querySelector('#rmoDate'); if(dt) dt.onchange=()=>{ R.date=dt.value; };
+  const rs=v.querySelector('#rmoReset'); if(rs) rs.onclick=()=>{ R.moves={}; R.sel=null; render(true); };
+  const ap=v.querySelector('#rmoApply'); if(ap) ap.onclick=async()=>{
+    const L=Object.keys(R.moves).map(i=>({o:B.stus[i],to:R.moves[i].to})).filter(x=>x.o); if(!L.length) return;
+    const date=(dt&&dt.value)||todayISO(); const month=state.month;
+    if(!confirm(L.length+'명의 반을 '+date+'부터 옮길까요?\n\n'+L.map(x=>x.o.label+'  '+x.o.home+' → '+x.to).join('\n')+'\n\n출석부·숙제 체크·교재 배부 명단도 이 날짜부터 새 반으로 바뀌어요.')) return;
+    ap.disabled=true; try{ await refreshReplaceFieldsFromServer(['uploads','students']); }catch(e){}
+    let ok=0; const fail=[]; L.forEach(x=>{ let r=false; try{ r=ttMoveStudent(x.o.a,x.o.sname,x.o.home,x.to,date,month); }catch(e){ console.error(e); } if(r) ok++; else fail.push(x.o.label); });
+    R.moves={}; R.sel=null; save(); render(true);
+    if(fail.length) alert(ok+'명을 옮겼어요.\n옮기지 못한 학생: '+fail.join(', ')); else toast(ok+'명 반 이동을 적용했어요');
+  };
 }
 function renderRoster(list){
   const admin=isAdminRole();
+  if(state.rosterView==='month') return rosterViewChipsHTML()+renderRosterMonth();
   const q=state.q.trim().toLowerCase();
   state.rosterStatus=state.rosterStatus||'재원';
 
@@ -5929,6 +6036,7 @@ function bindRoster(){
   const rsSel=v.querySelector('[data-rosterstatus]');
   if(rsSel) rsSel.onchange=()=>{ state.rosterStatus=rsSel.value; state.rosterClass=null; render(true); };
   v.querySelectorAll('[data-rosterview]').forEach(b=>b.onclick=()=>{ state.rosterView=b.dataset.rosterview; render(true); });
+  if(state.rosterView==='month'){ bindRosterMonth(v); return; }
   if(state.rosterView==='stats'){ bindStats(); return; }
   const rcSel=v.querySelector('[data-rosterclass]');
   if(rcSel) rcSel.onchange=()=>{ state.rosterClass=rcSel.value; render(true); };
