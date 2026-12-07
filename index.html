@@ -1474,6 +1474,7 @@ async function fetchSharedDelta(up, tmo, full){
   store.syncHash=store.syncHash||{};
   const r=await Promise.all([fbGet('/shared/fieldVer',tmo), fbGet('/shared/fieldStamps',tmo)]);
   const fv=r[0], fs=r[1];
+  try{ appBuildSeen(fv&&fv.__build); }catch(e){}
   const fields=syncFields();
   const need=fields.filter(f=> full || !fv || seen[f]===undefined || (fv[f]||0)!==seen[f]);
   const pack={updatedAt:up, fieldStamps:fs||{}};
@@ -1536,6 +1537,89 @@ function cellDiff(b,l,pre,out){
     return;
   }
   out[pre]=(l===undefined)?null:l;
+}
+/* ---------- 동기화: 반 자료(uploads)·학생 명단(students) 합치기 ----------
+   이 두 항목은 예전엔 "더 나중에 고친 기기의 것으로 통째로 교체"했다. 그런데 반 자료 한 덩어리 안에 명단·합반·시간표·교재·진도가
+   전부 들어 있어서, 서버 최신본을 아직 못 받은 기기에서 교재 메모 하나만 고쳐도 그 기기의 옛 명단이 통째로 올라가
+   다른 기기에서 해 둔 반 이동·합반이 전부 되돌아갔다. 이제는 마지막으로 서버와 같았던 내용(기준점)을 기억해 두고,
+   "내가 바꾼 부분"과 "서버에서 바뀐 부분"을 반(_id)·학생(id)·명단 이름 단위로 합친다. 같은 칸을 양쪽에서 바꿨을 때만 더 나중 것을 쓴다. */
+const REP_MERGE=['uploads','students'];
+const repBase={};
+function repB(){ const c=syncBase(); if(repBase.__ctx!==c){ for(const k in repBase) delete repBase[k]; repBase.__ctx=c; } return repBase; }
+function repBaseSet(f, v){ if(REP_MERGE.includes(f)) repB()[f]=(v==null)?null:JSON.parse(JSON.stringify(v)); }
+// 켠 직후: 이 기기 내용이 마지막으로 본 서버 내용과 똑같으면(안 올린 수정이 없으면) 그걸 기준점으로 삼는다
+function repBaseInit(){ try{ if(!syncOn()) return; const sh=store.syncHash||{}, B=repB();
+  REP_MERGE.forEach(f=>{ if(B[f]===undefined && sh[f] && sh[f]===localHash(f)) B[f]=JSON.parse(JSON.stringify(sanitizeKeysForFirebase(store[f]))); }); }catch(e){} }
+setTimeout(repBaseInit,0);
+function repArrKey(l,r){ const it=l.concat(r).filter(x=>x!=null); if(!it.length || !it.every(isPlainObj)) return null;
+  return it.every(x=>x._id!=null)?'_id':(it.every(x=>x.id!=null)?'id':null); }
+function repPrim(a){ return a.every(x=>x==null || typeof x==='string' || typeof x==='number'); }
+// b=기준점, l=이 기기, r=서버, pr=같은 칸을 양쪽에서 바꿨을 때 서버 쪽을 쓸지
+function repMerge3(b,l,r,pr){
+  if(nEq(l,r)) return l;
+  if(nEq(l,b)) return r;
+  if(nEq(r,b)) return l;
+  if(Array.isArray(l) && Array.isArray(r)){
+    const key=repArrKey(l,r);
+    if(key){
+      const km=a=>{ const m=new Map(); (Array.isArray(a)?a:[]).forEach(x=>{ if(x && x[key]!=null) m.set(String(x[key]),x); }); return m; };
+      const B=km(b), L=km(l), R=km(r), out=[];
+      r.forEach(x=>{ if(!x || x[key]==null) return; const id=String(x[key]), bx=B.get(id), lx=L.get(id);
+        if(lx===undefined){ if(bx!==undefined && nEq(x,bx)) return; out.push(x); return; } // 이 기기에서 지운 것(서버가 그대로면 지운 채로)
+        const m=repMerge3(bx,lx,x,pr);
+        if(m && Array.isArray(m.students) && typeof m.count==='number' && Array.isArray(lx.students) && lx.count===lx.students.length) m.count=m.students.length;
+        out.push(m); });
+      l.forEach(x=>{ if(!x || x[key]==null) return; const id=String(x[key]); if(R.has(id)) return; const bx=B.get(id);
+        if(bx!==undefined && nEq(x,bx)) return; out.push(x); }); // 서버에서 지워진 것(내가 안 고쳤으면 지운 채로) · 내가 새로 만든 것
+      return out;
+    }
+    if(repPrim(l) && repPrim(r)){ // 이름 목록(반 명단 등): 내가 뺀 이름은 빼고, 내가 넣은 이름은 넣는다
+      const bs=Array.isArray(b)?b:[]; const rem=bs.filter(x=>!l.includes(x)), add=l.filter(x=>!bs.includes(x));
+      const out=r.filter(x=>x!=null && !rem.includes(x)); add.forEach(x=>{ if(x!=null && !out.includes(x)) out.push(x); });
+      return out;
+    }
+    return pr?r:l;
+  }
+  if(isPlainObj(l) && isPlainObj(r)){
+    if(typeof l.updatedAt==='number' && typeof r.updatedAt==='number' && l.updatedAt!==r.updatedAt) pr=r.updatedAt>l.updatedAt;
+    const bb=isPlainObj(b)?b:{}, out={};
+    new Set([...Object.keys(l),...Object.keys(r)]).forEach(k=>{ const v=repMerge3(bb[k], l[k], r[k], pr); if(v!==undefined && v!==null) out[k]=v; });
+    return out;
+  }
+  return pr?r:l;
+}
+// 서버 값 rv(도장 rStamp)를 받아 합친다. 기준점이 없으면 false(예전 방식으로 처리). needPush: 합친 결과가 서버와 달라 다시 올려야 하면 호출
+function repApplyRemote(f, rv, rStamp, needPush){
+  if(!REP_MERGE.includes(f)) return false;
+  const b=repB()[f]; if(b===undefined) return false;
+  store.fieldStamps=store.fieldStamps||{}; syncSnap=syncSnap||{};
+  if(nEq(rv,b)) return true; // 서버는 그대로 — 이 기기 내용 유지
+  const loc=sanitizeKeysForFirebase(store[f]);
+  if(nEq(loc,b)){ store[f]=rv; store.fieldStamps[f]=rStamp||0; syncSnap[f]=JSON.stringify(rv); repBaseSet(f,rv); return true; } // 이 기기는 안 고쳤다 → 서버 것 그대로
+  const m=repMerge3(b, loc, rv, (rStamp||0)>(store.fieldStamps[f]||0));
+  store[f]=m; repBaseSet(f,rv);
+  if(nEq(m,rv)) store.fieldStamps[f]=rStamp||0; else { store.fieldStamps[f]=Date.now(); if(needPush) needPush(); }
+  syncSnap[f]=JSON.stringify(store[f]);
+  return true;
+}
+/* ---------- 새 버전 알림 ----------
+   화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
+   그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
+const APP_BUILD=2026120701;
+let srvBuildSeen=0;
+function appBuildSeen(n){
+  n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
+  try{
+    if(!document.getElementById('appUpdBar')){
+      const d=document.createElement('div'); d.id='appUpdBar';
+      d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#1f2a44;color:#fff;padding:10px 16px;font-size:.9rem;font-weight:700;display:flex;gap:12px;align-items:center;justify-content:center';
+      d.innerHTML='🔄 프로그램이 새로 바뀌었어요 — 새로고침해야 다른 선생님 자료와 어긋나지 않아요 <button style="padding:6px 14px;font-weight:800;border:0;border-radius:6px;background:#ffd400;color:#111;cursor:pointer">지금 새로고침</button>';
+      d.querySelector('button').onclick=()=>location.reload();
+      document.body.appendChild(d);
+    }
+    const last=+(sessionStorage.getItem('appUpdReloadAt')||0);
+    if(document.hidden && !isEditingNow() && Date.now()-last>30*60000){ sessionStorage.setItem('appUpdReloadAt', String(Date.now())); location.reload(); }
+  }catch(e){}
 }
 // 서버에서 받은 값 rv를 store[f]에 합친다(받을 때·올리기 직전 둘 다 이 함수 사용)
 function syncMergeIn(f, rv){
@@ -1601,8 +1685,10 @@ async function pushShared(){
               return;
             }
           }
+          if(repApplyRemote(f, remotePack[f], rStamps[f]||0)) return; // 반 자료·학생 명단은 통째 교체 대신 합친다
           // 교체 방식: 서버 쪽이 더 나중에 편집된 경우에만 받아온다(아니면 내 것을 그대로 올려 덮어씀)
           if((rStamps[f]||0) > (lStamps[f]||0)){
+            repBaseSet(f, remotePack[f]);
             store[f]=remotePack[f];
             store.fieldStamps=store.fieldStamps||{}; store.fieldStamps[f]=rStamps[f];
             syncSnap=syncSnap||{}; syncSnap[f]=JSON.stringify(remotePack[f]); // 방금 서버에서 받아온 내용이니, 다음 저장 때 '내가 방금 고쳤다'고 착각해 다시 찍어누르지 않도록 기준점도 같이 맞춰둔다
@@ -1632,7 +1718,8 @@ async function pushShared(){
     });
     if(changed.length){
       const newUp=Math.max(Date.now(), (remoteUp||0)+1);
-      const body={updatedAt:newUp}; const cellSent=[];
+      const body={updatedAt:newUp}; const cellSent=[]; const repSent={};
+      if(srvBuildSeen<APP_BUILD) body['fieldVer/__build']=APP_BUILD;
       changed.forEach(f=>{
         const loc=sanitizeKeysForFirebase(store[f]);
         // 출결·숙제 같은 표 항목은 기준점과 달라진 칸만 올린다(다른 선생님이 바꾼 칸을 덮어쓰지 않도록). 기준점이 없거나 너무 많이 바뀌었으면 예전처럼 통째로.
@@ -1640,11 +1727,14 @@ async function pushShared(){
         if(isPlainObj(b)){ const out={}; cellDiff(b, loc, f, out); const n=Object.keys(out).length; if(n<=1500){ Object.assign(body, out); done=true; } }
         if(!done) body[f]=loc;
         if(isCellField(f)) cellSent.push([f,loc]);
+        if(REP_MERGE.includes(f)) repSent[f]=JSON.stringify(loc);
         body['fieldVer/'+f]=newUp;
         if(isReplaceField(f)) body['fieldStamps/'+f]=(store.fieldStamps&&store.fieldStamps[f])||newUp;
       });
       await fbPatch('/shared', body); pingHomepage(changed);
       changed.forEach(f=>{ sh[f]=hashes[f]; seen[f]=newUp; });
+      for(const f in repSent) repBaseSet(f, JSON.parse(repSent[f])); // 서버가 이제 이 내용 — 다음 합치기의 기준점
+      if(srvBuildSeen<APP_BUILD) srvBuildSeen=APP_BUILD;
       cellSent.forEach(([f,loc])=>sbSet(f, loc)); // 서버가 이제 이 내용을 갖고 있으니 기준점도 맞춘다(그 사이 다른 기기가 바꾼 칸은 다음 수신 때 서버 값으로 들어옴)
       store.sharedAt=newUp;
       toast('☁ 학원 자료 전송됨 ✓');
@@ -1747,7 +1837,7 @@ async function pullShared(silent, force){
   if(!syncOn()) return;
   if(pullBusy) return; // 이전 수신이 아직 안 끝났으면 겹쳐서 또 요청하지 않는다 — 느린 회선에서 5초마다 계속 겹쳐 쌓이면 그때마다 실패해서 오류가 끊임없이 뜨는 원인이 됨
   pullBusy=true;
-  let healNeeded=false;
+  let healNeeded=false, healNeeded2=false;
   try{
     syncCtxCheck();
     // 먼저 "서버가 바뀌었나"만 숫자 하나로 확인 — 바뀐 게 없으면 여기서 끝(거의 0바이트). 바뀌었을 때만 바뀐 항목만 받는다.
@@ -1770,8 +1860,10 @@ async function pullShared(silent, force){
             store.fieldStamps=store.fieldStamps||{}; store.fieldStamps[f]=Date.now(); healNeeded=true;
             return;
           }
+          if(repApplyRemote(f, pack[f], rStamps[f]||0, ()=>{ healNeeded2=true; })) return; // 반 자료·학생 명단은 통째 교체 대신 합친다
           // 서버가 더 최신일 때만 통째로 받아온다 — 그래야 다른 기기에서 삭제한 내용이 제대로 반영된다
           if((rStamps[f]||0) > (lStamps[f]||0)){
+            repBaseSet(f, pack[f]);
             store[f]=pack[f];
             store.fieldStamps=store.fieldStamps||{}; store.fieldStamps[f]=rStamps[f];
             syncSnap=syncSnap||{}; syncSnap[f]=JSON.stringify(pack[f]); // 방금 서버에서 받아온 내용이니, 다음 저장 때 '내가 방금 고쳤다'고 착각해 다시 찍어누르지 않도록 기준점도 같이 맞춰둔다
@@ -1786,6 +1878,7 @@ async function pullShared(silent, force){
       store.sharedAt=Math.max(pack.updatedAt, prevShared);
       persistStoreLocal();
       if(healNeeded){ try{ toast('🛟 서버 자료가 비어있어 이 기기 자료로 복구합니다'); schedulePushShared(); }catch(e){} }
+      if(healNeeded2){ try{ schedulePushShared(); }catch(e){} } // 합친 결과(내 수정 + 서버 수정)를 서버에도 올린다
       if(!(pack.updatedAt>prevShared) && !force){
         // 90분 안전 확인만 했고 새로 바뀐 건 없다 — 화면은 다시 그리지 않는다
       } else if(isEditingNow()){
@@ -1938,6 +2031,8 @@ async function refreshReplaceFieldsFromServer(fields){
     const vals=await Promise.all(need.map(f=>fbGet('/shared/'+f, 12000))); // 필요한 항목만 받아온다
     need.forEach((f,i)=>{
       if(vals[i]==null) return;
+      if(repApplyRemote(f, vals[i], fs[f])){ store.syncHash=store.syncHash||{}; store.syncHash[f]=remoteHash(vals[i]); return; } // 안 올린 내 수정이 있으면 합친다
+      repBaseSet(f, vals[i]);
       store[f]=vals[i];
       store.fieldStamps=store.fieldStamps||{}; store.fieldStamps[f]=fs[f];
       syncSnap=syncSnap||{}; syncSnap[f]=JSON.stringify(vals[i]);
