@@ -18279,8 +18279,17 @@ function ttgResolveColorTeacher(ck, colorMap){
     Object.keys(colorMap).forEach(k=>{ if(colorMap[k]!==best){ const d=ttgColorDist(ck,k); if(d<second) second=d; } });
     if(second>=bestDist*1.6) return best;
   }
+  // 그래도 못 정했으면 '색상(빨강·주황·보라 같은 색 종류)'으로 한 번 더 본다 — 밝기·진하기만 다른 같은 계열 색(예: 진한 보라 #8328A8 ↔ 밝은 보라 #9900FF)은
+  // RGB 값 차이는 커도 사람 눈에는 같은 색이다. 색상 차이가 15도 이내이고, 다른 선생님 색보다 15도 이상 더 가까울 때만 인정한다(회색·흰색 계열은 제외).
+  const hs=ttgHueSat(ck); if(hs.s>=0.35){
+    const hd=(a,b)=>{ const d=Math.abs(a-b)%360; return d>180?360-d:d; }; let hb=null, hbd=Infinity, h2=Infinity;
+    Object.keys(colorMap).forEach(k=>{ const o=ttgHueSat(k); if(o.s<0.35) return; const d=hd(hs.h,o.h); if(d<hbd){ if(hb!==null && colorMap[k]!==hb) h2=hbd; hbd=d; hb=colorMap[k]; } else if(colorMap[k]!==hb && d<h2) h2=d; });
+    if(hb!==null && hbd<=15 && h2>=hbd+15) return hb;
+  }
   return null;
 }
+function ttgHueSat(argb){ const r=parseInt(argb.substr(2,2),16)/255, g=parseInt(argb.substr(4,2),16)/255, b=parseInt(argb.substr(6,2),16)/255; const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn;
+  if(!d) return {h:0,s:0}; const h=mx===r?((g-b)/d+(g<b?6:0)):(mx===g?(b-r)/d+2:(r-g)/d+4); return {h:h*60, s:d/mx}; }
 // 못 찾은 색이 어느 선생님 색과 얼마나 가까운지(진단용) — 목록에 같이 보여준다
 function ttgNearestInfo(ck, colorMap){
   let best=null, bd=Infinity;
