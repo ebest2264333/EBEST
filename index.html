@@ -1131,11 +1131,11 @@ store.syllabusSeeded=true; // 예전에 기본으로 들어있던 'Spider Phonic
 if(!store.examAnalysis) store.examAnalysis=[]; // 내신 분석 — {id, academy, school, grade, examTitle, examRange, examDate, prepStart, prepEnd, teacherLecture, teacherIBT, note, categories:[{name,count,questions:[{id,no,question,points,difficulty}]}], updatedAt, updatedBy} · 월 상관없이 항상 보임, 모든 선생님 열람·수정 가능(Syllabus처럼 보관용)
 if(!store.absentNotes) store.absentNotes={}; // 날짜별 결석생 요약의 '특이사항' 자유 메모 {YYYY-MM-DD: text}
 if(!store.examTrends) store.examTrends=[]; // 동향 분석 리포트 — {id, academy, school, grade, title, memo, source:'ai'|'upload', entryIds, snaps, files, report:{headline,strategy,metrics,changes,teaching}, aiModel, createdAt, updatedAt, createdBy, _deleted} · 내신 분석 탭 안의 두 번째 탭, AI로 만든 리포트는 자동 저장
-const SHARE_FIELDS=['timeSlots','logos','walletLog','walletTokens','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves'];
+const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves'];
 // syllabus(실러버스)는 PDF/한글/워드 첨부가 커서 별도 경로(/syllabus)로, 낮은 빈도로만 동기화합니다 — 그래야 매 5초/매 입력마다 전체를 전송하지 않습니다.
 // 반 자료·학생 명단처럼 "삭제"가 중요한 항목은 병합하지 않고 통째로 교체한다(마지막 저장이 우선).
 // 병합 방식(mergeById)에는 삭제라는 개념이 없어서, 지운 반·학생이 다른 기기 자료와 합쳐지며 계속 되살아나기 때문.
-const REPLACE_FIELDS=['timeSlots','bookCfg','wordBooks','papercheckEnabled','papercheckCols','papercheckData','yearSched','ttVersions','ttVerAuto','compSeats','classOrder','uploads','students','teachers','bookedit','bookdone','daysedit','timeedit','wordbookOptions','wordbookPerDay','testPaperOptions','handoverGrid'];
+const REPLACE_FIELDS=['timeSlots','rmoColors','bookCfg','wordBooks','papercheckEnabled','papercheckCols','papercheckData','yearSched','ttVersions','ttVerAuto','compSeats','classOrder','uploads','students','teachers','bookedit','bookdone','daysedit','timeedit','wordbookOptions','wordbookPerDay','testPaperOptions','handoverGrid'];
 // 출결·숙제 등은 여러 선생님이 동시에 서로 다른 학생을 입력하므로 기존처럼 병합해야 안전하다.
 function isReplaceField(f){ return REPLACE_FIELDS.includes(f); }
 // 각 항목을 마지막으로 편집한 시각 — 교체 방식에서 "누가 더 최신인지" 판단에 사용
@@ -5784,9 +5784,13 @@ function rosterViewChipsHTML(){
 /* ---------- 🗓 월별 명단표 — 엑셀 '월별 학생명단'과 같은 모양(부서 › 반 한 줄에 학생 이름). 보고 있는 달의 반 명단을 그대로 읽어 보여주기만 하고,
    반 이동은 관리자·실장이 [이동 한 번에 적용]을 눌렀을 때만 저장한다(화면을 여는 것만으로는 명단을 절대 고치지 않는다). ---------- */
 const RMO_COL={new:'#17773f',back:'#1d5fc4',lvl:'#8a5a00',hold:'#5b6478',out:'#b3261e'};
-function rmoLabel(st,sname){ if(!st) return String(sname||''); const ko=st.nameKo||''; const g=ko.length>=3?ko.slice(1):ko; return st.nameEn?st.nameEn+'('+g+')':ko; }
+function rmoLabel(st,sname){ if(!st) return String(sname||''); const ko=st.nameKo||''; const gr=(String(st.grade||'').match(/d+/)||[''])[0]; const g=(ko.length>=3?ko.slice(1):ko)+gr; return st.nameEn?st.nameEn+'('+g+')':ko+gr; } // 엑셀처럼 이름 뒤에 학년 숫자(학년이 적힌 학생만)
 function rmoSpan(c){ let lo=null, hi=null; (c.subjects||[]).forEach(x=>{ const m=String(x.time||'').match(/(\d{1,2}:\d{2})\s*[-~]\s*(\d{1,2}:\d{2})/); if(!m) return; if(lo===null||tsMin(m[1])<tsMin(lo)) lo=m[1]; if(hi===null||tsMin(m[2])>tsMin(hi)) hi=m[2]; });
   const d=String(cdays(c)||'').replace(/[,\s]/g,''); const t=lo?lo+'~'+hi:String(c.time||''); return [d,t].filter(Boolean).join(' '); }
+// 🎨 칸 색 — 엑셀처럼 반 이름 칸·부서 띠에 색을 칠해 구분한다(store.rmoColors: {'cls:학원|반':'#hex','dept:학원|부서':'#hex'})
+const RMO_PALETTE=['#96B3D7','#D9D2E9','#FCE5CD','#D9EAD3','#E6B8AF','#FFFF00','#F79646','#60C062','#8E7CC3','#A64D79','#984807','#6711FF'];
+function rmoColor(k){ const c=(store.rmoColors||{})[k]; return /^#[0-9a-f]{6}$/i.test(String(c||''))?c:''; }
+function rmoPaintCss(k,def){ const c=rmoColor(k); return c?'background:'+c+';color:'+(ttgIsDarkColor(c)?'#fff':'#111'):(def||''); }
 function rmoState(){ const m=state.month; if(!state.rmo||state.rmo.month!==m) state.rmo={month:m,moves:{},sel:null,date:''}; return state.rmo; }
 function rmoBuild(){
   const m=state.month, R=rmoState(); const stus=[], rows=[], acs=[];
@@ -5826,7 +5830,7 @@ function renderRosterMonth(){
     const tip=esc(mv?o.tip+' — '+o.home+' → '+mv.to+' 옮기는 중':o.tip);
     return admin?`<button data-rmostu="${o.i}" draggable="true" title="${tip}" style="${base}cursor:pointer;${st}">${esc(o.label)}</button>`:`<span title="${tip}" style="${base}display:inline-block;${st}">${esc(o.label)}</span>`; };
   const plain=(t,col)=>`<span style="width:124px;box-sizing:border-box;padding:5px 8px;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${col};font-weight:700">${esc(t)}</span>`;
-  let h='', top='';
+  let h='', top=''; const paint=admin?(state.rmoPaint!=null?state.rmoPaint:null):null;
   B.acs.forEach(A=>{
     const depts=[]; A.rows.forEach(r=>{ let d=depts.find(x=>x.name===r.dept); if(!d){ d={name:r.dept,rows:[]}; depts.push(d); } d.rows.push(r); });
     const shown=r=>r.stus.length||r.hold.length||r.out.length||(sel&&admin);
@@ -5839,12 +5843,12 @@ function renderRosterMonth(){
     if(A.moved.length) top+=`<details class="rmoMoved" ${state.rmoMovedFold?'':'open'} style="background:#fff;border:1px solid var(--line);padding:8px 14px;font-size:.84rem;margin-bottom:8px"><summary style="cursor:pointer;font-weight:800;color:${RMO_COL.lvl}">이번 달 반 이동 ${A.moved.length}명</summary><div style="margin-top:6px;line-height:1.7;max-height:5.4em;overflow:auto">${A.moved.map(x=>esc(x.name)+'&nbsp; '+esc(x.from)+' → '+esc(x.to)).join(' &nbsp;·&nbsp; ')}</div></details>`;
     depts.forEach(d=>{ const rs=d.rows.filter(shown); if(!rs.length) return;
       h+=`<div style="background:#fff;border:1px solid var(--line);margin-bottom:12px;overflow:hidden">
-        <div style="display:flex;align-items:center;gap:10px;padding:9px 14px;background:var(--pri-bg)"><b style="font-size:.98rem">${esc(d.name)}부</b><span style="font-size:.8rem;font-weight:700;color:var(--sub)">${rs.reduce((x,r)=>x+r.stus.length,0)}명 · ${rs.filter(r=>r.stus.length).length}개 반</span></div>
+        <div data-rmopaint="dept:${esc(A.a)}|${esc(d.name)}" style="display:flex;align-items:center;gap:10px;padding:9px 14px;${rmoPaintCss('dept:'+A.a+'|'+d.name,'background:var(--pri-bg)')}${paint!=null?';cursor:pointer':''}"><b style="font-size:.98rem">${esc(d.name)}부</b><span style="font-size:.8rem;font-weight:700;opacity:.75">${rs.reduce((x,r)=>x+r.stus.length,0)}명 · ${rs.filter(r=>r.stus.length).length}개 반</span></div>
         <div style="overflow-x:auto"><div style="min-width:940px">
           <div style="display:grid;grid-template-columns:110px minmax(0,1fr) 150px 140px 150px 54px;font-size:.72rem;font-weight:700;color:var(--sub);background:#f8f9fc"><div style="${cell}">반</div><div style="${cell}">재원생</div><div style="${cell}">휴원</div><div style="${cell}">Out</div><div style="${cell}">수업 시간</div><div style="${cell};justify-content:flex-end">인원</div></div>
           ${rs.map(r=>{ const can=admin&&sel&&sel.a===r.a&&(R.moves[sel.i]?R.moves[sel.i].to:sel.home)!==r.name;
             return `<div data-rmorow="${r.i}" style="display:grid;grid-template-columns:110px minmax(0,1fr) 150px 140px 150px 54px;border-top:1px solid var(--line);${can?'background:#fff9dc;cursor:pointer':''}">
-              <div style="${cell};font-weight:800;font-size:.92rem">${esc(r.name)}</div>
+              <div data-rmopaint="cls:${esc(r.a)}|${esc(r.name)}" style="${cell};font-weight:800;font-size:.92rem;${rmoPaintCss('cls:'+r.a+'|'+r.name)}${paint!=null?';cursor:pointer':''}">${esc(r.name)}</div>
               <div style="${cell}">${r.stus.map(o=>nm(o,r)).join('')}${can?'<span style="padding:5px 10px;font-size:.8rem;font-weight:800;background:var(--pri);color:#fff">여기로 이동</span>':''}</div>
               <div style="${cell}">${r.hold.map(t=>plain(t,RMO_COL.hold)).join('')}</div>
               <div style="${cell}">${r.out.map(t=>plain(t,RMO_COL.out)).join('')}</div>
@@ -5861,11 +5865,22 @@ function renderRosterMonth(){
       <button class="btn small" id="rmoReset" style="align-self:auto;border-radius:0">되돌리기</button><button class="btn primary" id="rmoApply" style="align-self:auto;border-radius:0">이동 한 번에 적용</button>`:''}</div>`:'';
   const leg=`<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:.78rem;color:var(--sub);margin-top:4px"><b>글자색</b>${[['신입','new'],['재등원','back'],['이번 달 반 이동','lvl'],['휴원','hold'],['Out','out']].map(([l,k])=>`<span style="font-weight:800;color:${RMO_COL[k]}">${l}</span>`).join('')}${admin?'<span style="font-weight:800;color:var(--pri);text-decoration:underline dashed;text-underline-offset:3px">옮기는 중(적용 전)</span>':''}</div>`;
   // 위쪽(요약 · 적용 안 한 이동 · 이번 달 반 이동)은 아래로 내려도 화면 위에 붙어 있게 한다
-  return `<div style="position:sticky;top:0;z-index:20;background:var(--bg);padding:6px 0 2px;margin-bottom:6px">${top}${bar}</div>`+h+leg;
+  const sw=(c,lab)=>`<button data-rmosw="${c}" title="${lab||c}" style="width:24px;height:24px;padding:0;cursor:pointer;border:${paint===c?'3px solid var(--ink)':'1px solid #9aa3b5'};background:${c||'#fff'};font-size:.7rem;font-weight:800;color:#b3261e;line-height:1">${c?'':'✕'}</button>`;
+  const paintBar=admin?`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:${paint!=null?'#eef6ff':'#fff'};border:1.5px solid ${paint!=null?'#2f6fd0':'var(--line)'};padding:6px 14px;margin-top:4px">
+      <b style="font-size:.82rem">🎨 칸 색</b>${RMO_PALETTE.map(c=>sw(c)).join('')}${sw('','색 지우기')}
+      <label title="다른 색 고르기" style="display:inline-flex;align-items:center;gap:4px;font-size:.76rem;font-weight:700;color:var(--sub)">다른 색 <input type="color" id="rmoPick" value="${/^#[0-9a-f]{6}$/i.test(paint||'')?paint:'#96b3d7'}" style="width:28px;height:24px;padding:0;border:1px solid #9aa3b5;cursor:pointer"></label>
+      <span style="font-size:.78rem;color:var(--sub);flex:1 1 200px">${paint!=null?(paint?'색을 골랐어요 — 칠할 <b>반 이름 칸</b>이나 <b>초등부·중등부 띠</b>를 누르세요':'지우개 — 색을 지울 칸을 누르세요'):'색을 고른 뒤 반 이름 칸이나 초등부·중등부 띠를 누르면 칠해져요'}</span>
+      ${paint!=null?'<button class="btn small" id="rmoPaintEnd" style="align-self:auto;border-radius:0">칠하기 끝</button>':''}</div>`:'';
+  return `<div style="position:sticky;top:0;z-index:20;background:var(--bg);padding:6px 0 2px;margin-bottom:6px">${top}${bar}${paintBar}</div>`+h+leg;
 }
 function bindRosterMonth(v){
   v.querySelectorAll('details.rmoMoved').forEach(d=>d.ontoggle=()=>{ state.rmoMovedFold=!d.open; v.querySelectorAll('details.rmoMoved').forEach(x=>{ if(x!==d && x.open!==d.open) x.open=d.open; }); });
   if(!isAdminRole()) return; const B=window.__rmo; if(!B) return; const R=rmoState();
+  v.querySelectorAll('[data-rmosw]').forEach(b=>b.onclick=()=>{ const c=b.dataset.rmosw; state.rmoPaint=(state.rmoPaint===c?null:c); R.sel=null; render(true); });
+  const pk=v.querySelector('#rmoPick'); if(pk) pk.onchange=()=>{ state.rmoPaint=pk.value; R.sel=null; render(true); };
+  const pe=v.querySelector('#rmoPaintEnd'); if(pe) pe.onclick=()=>{ state.rmoPaint=null; render(true); };
+  v.querySelectorAll('[data-rmopaint]').forEach(d=>d.addEventListener('click',e=>{ if(state.rmoPaint==null) return; e.stopPropagation();
+    store.rmoColors=Object.assign({},store.rmoColors||{}); if(state.rmoPaint) store.rmoColors[d.dataset.rmopaint]=state.rmoPaint; else delete store.rmoColors[d.dataset.rmopaint]; save(); render(true); }));
   const put=(o,row)=>{ if(!o||!row||o.a!==row.a) return; if(row.name===o.home) delete R.moves[o.i]; else R.moves[o.i]={to:row.name}; R.sel=null; render(true); };
   v.querySelectorAll('[data-rmostu]').forEach(b=>{ const i=+b.dataset.rmostu;
     b.onclick=e=>{ e.stopPropagation(); const o=B.stus[i]; if(o && !o.ok){ alert(o.label+' — 학생 명단에 등록되지 않은 이름이라 여기서는 옮길 수 없어요. [전체] 보기에서 학생을 먼저 등록해 주세요.'); return; } R.sel=(R.sel===i?null:i); render(true); };
