@@ -1131,11 +1131,11 @@ store.syllabusSeeded=true; // 예전에 기본으로 들어있던 'Spider Phonic
 if(!store.examAnalysis) store.examAnalysis=[]; // 내신 분석 — {id, academy, school, grade, examTitle, examRange, examDate, prepStart, prepEnd, teacherLecture, teacherIBT, note, categories:[{name,count,questions:[{id,no,question,points,difficulty}]}], updatedAt, updatedBy} · 월 상관없이 항상 보임, 모든 선생님 열람·수정 가능(Syllabus처럼 보관용)
 if(!store.absentNotes) store.absentNotes={}; // 날짜별 결석생 요약의 '특이사항' 자유 메모 {YYYY-MM-DD: text}
 if(!store.examTrends) store.examTrends=[]; // 동향 분석 리포트 — {id, academy, school, grade, title, memo, source:'ai'|'upload', entryIds, snaps, files, report:{headline,strategy,metrics,changes,teaching}, aiModel, createdAt, updatedAt, createdBy, _deleted} · 내신 분석 탭 안의 두 번째 탭, AI로 만든 리포트는 자동 저장
-const SHARE_FIELDS=['logos','walletLog','walletTokens','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves'];
+const SHARE_FIELDS=['timeSlots','logos','walletLog','walletTokens','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves'];
 // syllabus(실러버스)는 PDF/한글/워드 첨부가 커서 별도 경로(/syllabus)로, 낮은 빈도로만 동기화합니다 — 그래야 매 5초/매 입력마다 전체를 전송하지 않습니다.
 // 반 자료·학생 명단처럼 "삭제"가 중요한 항목은 병합하지 않고 통째로 교체한다(마지막 저장이 우선).
 // 병합 방식(mergeById)에는 삭제라는 개념이 없어서, 지운 반·학생이 다른 기기 자료와 합쳐지며 계속 되살아나기 때문.
-const REPLACE_FIELDS=['bookCfg','wordBooks','papercheckEnabled','papercheckCols','papercheckData','yearSched','ttVersions','ttVerAuto','compSeats','classOrder','uploads','students','teachers','bookedit','bookdone','daysedit','timeedit','wordbookOptions','wordbookPerDay','testPaperOptions','handoverGrid'];
+const REPLACE_FIELDS=['timeSlots','bookCfg','wordBooks','papercheckEnabled','papercheckCols','papercheckData','yearSched','ttVersions','ttVerAuto','compSeats','classOrder','uploads','students','teachers','bookedit','bookdone','daysedit','timeedit','wordbookOptions','wordbookPerDay','testPaperOptions','handoverGrid'];
 // 출결·숙제 등은 여러 선생님이 동시에 서로 다른 학생을 입력하므로 기존처럼 병합해야 안전하다.
 function isReplaceField(f){ return REPLACE_FIELDS.includes(f); }
 // 각 항목을 마지막으로 편집한 시각 — 교체 방식에서 "누가 더 최신인지" 판단에 사용
@@ -2550,7 +2550,12 @@ function bookGiveBadge(c, s){
   if(!done) return '';
   return ` <span style="font-size:.66rem;font-weight:800;color:${done===total?'var(--ok)':'var(--warn)'};background:${done===total?'#e6f6ef':'#fdf3e3'};border-radius:6px;padding:1px 5px;margin-left:3px">\uD83D\uDCE6 ${done}/${total}</span>`;
 }
-const TIME_SLOTS=['1:40','2:20','3:00','3:40','4:20','4:25','5:05','5:20','6:00','6:05','6:45','7:25','7:40','8:20','9:00','9:40','10:00'];
+const TIME_SLOTS=['1:40','2:20','3:00','3:40','4:20','4:25','5:05','5:20','6:00','6:05','6:45','7:25','7:40','8:20','9:00','9:40','10:00']; // 기본값
+// 수업 시간 드롭다운에 나오는 시간들 — [환경설정 › 수업 시간 목록]에서 고친 값(store.timeSlots)이 있으면 그걸 쓴다
+function tsNorm(v){ const m=String(v||'').trim().replace(/[：.]/g,':').match(/^(\d{1,2}):?(\d{2})$/); if(!m) return ''; const h=+m[1], mi=+m[2]; if(h<1||h>23||mi>59) return ''; return h+':'+String(mi).padStart(2,'0'); }
+function tsMin(t){ const [h,m]=t.split(':').map(Number); return (h<=11&&h>=1?h+12:h)*60+m; } // 1~11시는 오후로 보고 정렬(학원 수업은 오후)
+function tsSort(arr){ return [...new Set(arr.map(tsNorm).filter(Boolean))].sort((a,b)=>tsMin(a)-tsMin(b)); }
+function timeSlotList(){ const L=Array.isArray(store.timeSlots)?tsSort(store.timeSlots):[]; return L.length?L:TIME_SLOTS; }
 
 function timeSlotOptions(val){
   // 혹시 데이터에 공백이 있거나 "03:00" 처럼 0이 붙어있을 경우를 대비한 방어 로직
@@ -2559,7 +2564,8 @@ function timeSlotOptions(val){
       safeVal = safeVal.substring(1); // "03:00" -> "3:00"
   }
 
-  return `<option value="">--</option>` + TIME_SLOTS.map(t => {
+  const L=timeSlotList(); const list=(safeVal && !L.includes(safeVal))?[safeVal].concat(L):L; // 목록에서 지운 시간이라도 이미 입력돼 있으면 그대로 보여준다
+  return `<option value="">--</option>` + list.map(t => {
     // 텍스트가 정확히 일치할 때만 selected 처리
     return `<option value="${t}" ${safeVal === t ? 'selected' : ''}>${t}</option>`;
   }).join('');
@@ -19212,9 +19218,9 @@ function renderSet(){
           <input type="text" value="${esc(t.name)}" data-a="${a}" data-i="${i}" class="tname">
           <input type="password" value="${esc(t.pw||'')}" placeholder="비밀번호" data-a="${a}" data-i="${i}" class="tpw" style="width:110px;padding:8px 11px;border:1.5px solid var(--line);border-radius:9px;font-family:inherit">
           <input type="email" value="${esc(t.email||'')}" placeholder="구글 이메일" title="이 선생님이 구글로 로그인할 때 쓰는 구글 계정 이메일" data-a="${a}" data-i="${i}" class="temail" style="width:200px;padding:8px 11px;border:1.5px solid ${t.email?'var(--pri)':'var(--line)'};border-radius:9px;font-family:inherit;font-size:.82rem">
-          <select class="trolesel" data-a="${a}" data-i="${i}" title="원장: 관리자 권한 전부 (학원당 한 명) · 실장·팀장: 관리자 권한 · 선생님: 아래 '관리자 권한'을 켜면 관리자" style="border:1.5px solid ${t.role?'var(--pri)':'var(--line)'};background:${t.role?'var(--pri-bg)':'#fff'};color:${t.role?'var(--pri)':'var(--sub)'};border-radius:6px;padding:6px 8px;font-size:.78rem;font-weight:800;cursor:pointer;font-family:inherit">
+          <select class="trolesel" data-a="${a}" data-i="${i}" title="원장: 관리자 권한 전부 (학원당 한 명) · 실장·팀장: 관리자 권한 · 선생님: 아래 '관리자 권한'을 켜면 관리자" style="border:1.5px solid ${t.role?'var(--pri)':'var(--line)'};background:${t.role?'var(--pri-bg)':'#fff'};color:${t.role?'var(--pri)':'var(--sub)'};border-radius:6px;padding:6px 8px;font-size:.78rem;font-weight:800;cursor:pointer;font-family:inherit;width:124px;box-sizing:border-box">
             <option value="" ${!t.role?'selected':''}>선생님</option><option value="팀장" ${t.role==='팀장'?'selected':''}>🧭 팀장</option><option value="실장" ${t.role==='실장'?'selected':''}>👑 실장</option><option value="원장" ${t.role==='원장'?'selected':''}>🎓 원장 (관리자)</option></select>
-          ${t.role?'<span style="font-size:.72rem;font-weight:800;color:var(--pri);white-space:nowrap" title="팀장·실장·원장은 자동으로 관리자예요">관리자</span>':`<label style="display:flex;align-items:center;gap:4px;font-size:.76rem;font-weight:800;color:var(--sub);white-space:nowrap;cursor:pointer" title="선생님 직책이어도 관리자 화면·설정을 쓰게 해요"><input type="checkbox" class="tadminchk" data-a="${a}" data-i="${i}" ${t.admin?'checked':''}>관리자 권한</label>`}
+          ${t.role?'<span style="display:inline-block;width:92px;box-sizing:border-box;font-size:.72rem;font-weight:800;color:var(--pri);white-space:nowrap" title="팀장·실장·원장은 자동으로 관리자예요">관리자</span>':`<label style="display:flex;align-items:center;gap:4px;width:92px;box-sizing:border-box;font-size:.76rem;font-weight:800;color:var(--sub);white-space:nowrap;cursor:pointer" title="선생님 직책이어도 관리자 화면·설정을 쓰게 해요"><input type="checkbox" class="tadminchk" data-a="${a}" data-i="${i}" ${t.admin?'checked':''}>관리자 권한</label>`}
           <label class="tcolwrap" title="담당색 — 아무 색이나 고를 수 있어요 (이 선생님이 로그인하면 화면 주 색이 돼요)"><input type="color" class="tcolorpick" value="${esc(/^#[0-9a-f]{6}$/i.test(String(t.color||''))?t.color:'#2563eb')}" data-a="${a}" data-i="${i}"><span>담당색</span></label>
           <input type="text" value="${esc(t.ttCode||'')}" placeholder="시간표 코드" title="시간표 엑셀 괄호 안에 쓰는 축약코드 (예: MAT)" data-a="${a}" data-i="${i}" class="tttcode" style="width:84px;padding:8px 9px;border:1.5px solid var(--line);border-radius:9px;font-family:inherit;font-size:.8rem">
           <input type="color" value="${t.ttColor||'#cccccc'}" title="시간표 엑셀 셀 색상" data-a="${a}" data-i="${i}" class="tttcolor" style="width:34px;height:34px;padding:0;border:1.5px solid var(--line);border-radius:8px;cursor:pointer">
@@ -19266,6 +19272,11 @@ function renderSet(){
     같은 컴퓨터·같은 브라우저에서 여는 파일들끼리는 자동으로 공유됩니다.</div>
     <div class="cbtns"><button class="btn primary" id="shareExp">📦 학원 자료 배포 파일 내보내기</button>
     <button class="btn" id="shareImpBtn">📥 학원 자료 가져오기</button><input type="file" id="shareImp" accept=".json" style="display:none"></div></div>`;
+  if(isAdminRole()){ const tsL=timeSlotList();
+    h+=`<div class="setsec"><h3>🕒 수업 시간 목록</h3>
+    <div class="desc">반·과목의 수업 시간을 고를 때 드롭다운에 나오는 시간이에요. 여기서 바꾸면 모든 선생님 화면에 같이 반영돼요. 목록에서 지워도 이미 그 시간으로 입력된 수업은 그대로 남아요.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${tsL.map(t=>`<span style="display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;font-size:.83rem;font-weight:700;background:#fff">${esc(t)}<button class="tsDel" data-t="${esc(t)}" title="${esc(t)} 지우기" style="border:0;background:transparent;color:var(--sub);font-weight:800;cursor:pointer;padding:0 4px;font-size:.9rem">×</button></span>`).join('')}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input type="text" id="tsNew" placeholder="추가할 시간 (예: 4:45)" style="padding:8px 11px;border:1.5px solid var(--line);border-radius:9px;font-family:inherit;width:180px"><button class="btn" id="tsAdd" style="align-self:auto">+ 시간 추가</button>${Array.isArray(store.timeSlots)?'<button class="btn small" id="tsReset" style="align-self:auto">기본값으로 되돌리기</button>':''}</div></div>`; }
   if(!isTeacher) h+=`<div class="setsec"><h3>관리자(원장) 비밀번호</h3>
     <div class="desc">로그인 화면에서 관리자로 들어올 때 사용합니다. 간편 잠금 용도입니다.</div>
     <input type="password" id="adminPw" value="${esc(store.adminPw||'')}" placeholder="관리자 비밀번호" style="padding:9px 12px;border:1.5px solid var(--line);border-radius:9px;font-family:inherit;width:200px"></div>`;
@@ -19728,6 +19739,11 @@ function bindSet(){
     if(lt && lt.a===a && lt.i===i && !v2 && !t.admin && !confirm('본인 계정의 관리자 권한을 해제하면 설정을 더 이상 바꿀 수 없어요. 계속할까요?')){ render(true); return; }
     t.role=v2; t.updatedAt=Date.now(); save(); render(true);
   });
+  { const tsAdd=v.querySelector('#tsAdd'), tsNew=v.querySelector('#tsNew');
+    const addT=()=>{ const raw=(tsNew.value||'').split(/[\s,]+/).filter(Boolean); if(!raw.length) return; const bad=raw.filter(x=>!tsNorm(x)); if(bad.length){ alert('시간 형식을 확인해 주세요: '+bad.join(', ')+'\n(예: 4:45)'); return; } store.timeSlots=tsSort(timeSlotList().concat(raw)); save(); render(true); };
+    if(tsAdd && isAdminRole()){ tsAdd.onclick=addT; tsNew.onkeydown=e=>{ if(e.key==='Enter') addT(); }; }
+    v.querySelectorAll('.tsDel').forEach(b=>b.onclick=()=>{ if(!isAdminRole()) return; const L=timeSlotList().filter(t=>t!==b.dataset.t); if(!L.length){ alert('시간은 하나 이상 있어야 해요.'); return; } store.timeSlots=L; save(); render(true); });
+    const tsReset=v.querySelector('#tsReset'); if(tsReset) tsReset.onclick=()=>{ if(!isAdminRole()||!confirm('수업 시간 목록을 기본값으로 되돌릴까요?')) return; store.timeSlots=null; save(); render(true); }; }
   v.querySelectorAll('.tadminchk').forEach(ck=>ck.onchange=()=>{
     if(!isAdminRole()) return;
     const t=store.teachers[ck.dataset.a][ck.dataset.i]; const lt=loginTeacher();
