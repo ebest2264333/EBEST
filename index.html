@@ -4477,6 +4477,33 @@ function ttVerApply(id){
   if(miss||made||mv) alert((made?`새 반 ${made}개를 만들었어요.\n`:'')+(mv?`학생 ${mv}명의 반을 옮겼어요.\n`:'')+(miss?`${miss}개 반은 지금 목록에 없어서 건너뛰었어요.`:''));
 }
 // ⏰ 기간 자동 전환: 오늘이 버전의 기간(·요일)에 들어오면 그 버전을 현재 시간표에 자동으로 적용하고, 기간이 끝나면 원래 시간표로 되돌린다 (관리자·실장 화면이 열려 있을 때 확인)
+// ── 기간 자동 전환이 직접 고친 시간표를 옛것으로 되돌리던 문제 ──
+// 자동 전환은 '기본 시간표(자동전환 전 백업)' 위에 기간 버전을 덮어 현재 시간표를 다시 쓰고, 기간이 끝나면 기본 시간표로 되돌린다.
+// 그런데 그 사이에 현재 시간표를 직접 고치면(엑셀 업로드·칸 수정) 기본 시간표에는 반영이 안 돼서, 다음 전환 때 옛 내용으로 돌아갔다.
+// 그래서 전환 직전에, 자동 전환이 마지막으로 써 둔 내용(au.wrote)과 지금 시간표를 요일별로 견줘 달라진 요일은 '직접 고친 것'으로 보고
+// 기본 시간표(와 그 요일을 덮는 진행 중인 기간 버전)에 먼저 옮겨 적는다 → 지금 보이는 시간표가 그대로 유지된다.
+function ttDaySig(cls,d){ const cd=_ttDl(cls.days); return (cls.subjects||[]).filter(x=>(_ttDl(x.day).length?_ttDl(x.day):cd).includes(d)).map(x=>[_ttNrm(x.subject),x.time||'',x.room||'',x.teacher||''].join('|')).sort().join('§'); }
+function ttVerExpected(base,vers){ const res={}; base.classes.forEach(c=>{ res[c.a+'|'+c._id]={days:c.days,subjects:c.subjects||[]}; });
+  vers.forEach(v=>{ const ds=(v.days&&v.days.length)?new Set(v.days):null; v.classes.forEach(sn=>{ const k=sn.a+'|'+sn._id; res[k]=ttOverlay(res[k]||{days:'',subjects:[]},sn,ds); }); }); return res; }
+function ttVerFoldEdits(au,month,act){
+  const base=au.baseId?(store.ttVersions||[]).find(x=>x.id===au.baseId):null; if(!base) return 0;
+  let wrote=null;
+  if(au.wrote){ if(au.wroteMonth!==month) return 0; wrote=au.wrote; } // 달이 바뀌었으면 견주지 않는다(새 달 자료는 직접 고친 게 아니다)
+  else { // 이 기능이 생기기 전에 전환된 상태: 그때 켜져 있던 버전들이 그 뒤로 안 바뀌었을 때만, 그때 써졌을 내용을 다시 계산해 견준다
+    const prev=String(au.key||'').split(',').filter(Boolean).map(p=>{ const i=p.lastIndexOf(':'); return {id:p.slice(0,i),u:+p.slice(i+1)}; }); if(!prev.length) return 0;
+    const vers=prev.map(p=>(store.ttVersions||[]).find(x=>x.id===p.id && (x.updatedAt||0)===p.u)); if(vers.some(v=>!v)) return 0;
+    wrote=ttVerExpected(base,vers);
+  }
+  const cp=o=>JSON.parse(JSON.stringify(o)); let n=0;
+  Object.keys(wrote).forEach(k=>{ const i=k.indexOf('|'); const a=k.slice(0,i), id=k.slice(i+1); const oc=findClassById(a,month,id); if(!oc||oc._deleted) return;
+    const live={days:cdays(oc),subjects:oc.subjects||[]}; const drift=TTG_DAYS.filter(d=>ttDaySig(live,d)!==ttDaySig(wrote[k],d)); if(!drift.length) return;
+    const bc=base.classes.find(c=>c.a===a&&c._id===id); if(!bc) return;
+    const r=ttOverlay({days:bc.days,subjects:bc.subjects||[]},live,new Set(drift)); bc.days=r.days; bc.subjects=cp(r.subjects);
+    act.forEach(v=>{ const sn=v.classes.find(c=>c.a===a&&c._id===id); if(!sn) return; const cov=(v.days&&v.days.length)?drift.filter(d=>v.days.includes(d)):drift; if(!cov.length) return;
+      const r2=ttOverlay({days:sn.days,subjects:sn.subjects||[]},live,new Set(cov)); sn.days=r2.days; sn.subjects=cp(r2.subjects); });
+    n++; });
+  return n;
+}
 let _ttAutoBusy=false;
 function ttVerKeep(v){ return !!(v&&v.end&&ysAdd(v.end,1).slice(0,7)!==String(v.end).slice(0,7)); } // 종료일이 그 달 마지막 날이면 기간이 끝나도 되돌리지 않고 다음 달로 그대로 넘어간다
 function ttVerAutoCheck(){
@@ -4487,6 +4514,7 @@ function ttVerAutoCheck(){
   if(key===(au.key||'')) return;
   _ttAutoBusy=true;
   try{
+    try{ ttVerFoldEdits(au,month,act); }catch(e){ console.error('시간표 직접 수정 보존 오류', e); }
     if(act.length){
       if(!au.baseId || !(store.ttVersions||[]).some(x=>x.id===au.baseId)){ const bk=ttVerSnapshot('자동전환 전 기본 시간표 '+td.slice(5),'','',month); store.ttVersions.push(bk); au.baseId=bk.id; }
       const base=store.ttVersions.find(x=>x.id===au.baseId); const res={};
@@ -4498,6 +4526,7 @@ function ttVerAutoCheck(){
         if(!oc && newSn[k]){ const r=ttVerEnsureClass(newSn[k],month); oc=r.oc; if(r.created&&!au.created.includes(oc._id)) au.created.push(oc._id); }
         if(oc) ttVerWrite(oc,res[k]); });
       ttVerRosterSync(act,month,td);
+      au.wrote={}; Object.keys(res).forEach(k=>{ au.wrote[k]={days:res[k].days,subjects:(res[k].subjects||[]).map(x=>({subject:x.subject,time:x.time||'',day:x.day||'',room:x.room||'',teacher:x.teacher||''}))}; }); au.wroteMonth=month;
     } else if(au.baseId && (()=>{ const ended=String(au.key||'').split(',').map(x=>x.split(':')[0]).filter(Boolean).map(id=>(store.ttVersions||[]).find(x=>x.id===id)).filter(Boolean); return ended.length&&ended.every(ttVerKeep); })()){
       // 월말에 끝난 기간: 학생 이동·새 반·시간표를 되돌리지 않고 그대로 다음 달로 이어간다
       au.rosterMap={}; store.ttVersions=store.ttVersions.filter(x=>x.id!==au.baseId); au.baseId=''; au.created=[];
@@ -4510,6 +4539,7 @@ function ttVerAutoCheck(){
         if((oc.students||[]).length){ oc.subjects=[]; oc.updatedAt=Date.now(); } else { oc._deleted=true; oc.updatedAt=Date.now(); } }); });
       au.created=[];
     }
+    if(!act.length){ delete au.wrote; delete au.wroteMonth; }
     au.key=key; au.at=Date.now(); save(); render(true);
   } finally { _ttAutoBusy=false; }
 }
