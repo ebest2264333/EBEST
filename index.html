@@ -4512,7 +4512,23 @@ function ttVerFoldEdits(au,month,act){
 }
 let _ttAutoBusy=false;
 function ttVerKeep(v){ return !!(v&&v.end&&ysAdd(v.end,1).slice(0,7)!==String(v.end).slice(0,7)); } // 종료일이 그 달 마지막 날이면 기간이 끝나도 되돌리지 않고 다음 달로 그대로 넘어간다
+// [중요] 자동 전환은 반 자료(uploads)를 통째로 다시 쓰고 저장한다. 그런데 이 기기가 아직 서버의 최신 자료를 못 받은 상태(방금 연 화면 등)에서
+// 실행되면, 이 기기에 남아 있던 옛 자료 + 자동 전환 결과가 "방금 고친 최신본"으로 서버에 올라가 다른 기기에서 해 둔 합반·반 이동·시간표 수정을
+// 통째로 옛 내용으로 되돌려 버린다. 그래서 전환이 필요해 보이면 먼저 서버 최신본을 받아온 뒤 다시 판단하고, 서버에 닿지 못하면 이번에는 하지 않는다.
+async function ttAutoFresh(){
+  if(!syncOn()) return true;
+  try{ syncCtxCheck(); await fbGet('/shared/fieldStamps', 12000); }catch(e){ return false; }
+  await refreshReplaceFieldsFromServer(['uploads','students','ttVersions','ttVerAuto','daysedit','timeedit']);
+  return true;
+}
 function ttVerAutoCheck(){
+  if(_ttAutoBusy || !isAdminRole()) return; const au0=store.ttVerAuto; if(!au0||!au0.on) return;
+  const td0=todayISO(); const key0=(store.ttVersions||[]).filter(v=>ttVerActive(v,td0)).sort((x,y)=>String(x.start).localeCompare(String(y.start))||(x.updatedAt||0)-(y.updatedAt||0)).map(v=>v.id+':'+(v.updatedAt||0)).join(',');
+  if(key0===(au0.key||'')) return;
+  _ttAutoBusy=true;
+  ttAutoFresh().then(ok=>{ _ttAutoBusy=false; if(ok) ttVerAutoRun(); }).catch(e=>{ _ttAutoBusy=false; console.error('자동 전환 확인 오류', e); });
+}
+function ttVerAutoRun(){
   if(_ttAutoBusy || !isAdminRole()) return; const au=store.ttVerAuto; if(!au||!au.on) return;
   const td=todayISO(); const month=td.slice(0,7);
   const act=(store.ttVersions||[]).filter(v=>ttVerActive(v,td)).sort((x,y)=>String(x.start).localeCompare(String(y.start))||(x.updatedAt||0)-(y.updatedAt||0));
