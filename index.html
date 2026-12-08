@@ -13029,15 +13029,23 @@ function migrateWorklogPeriodStores(){
   store.worklogPeriodMigrated_v1=true;
   if(changed) save(); else persistStoreLocal();
 }
+// 이전 일지의 '내일 계획'을 오늘 할 일로 이어받을 내용. 바로 앞 날짜가 아무것도 안 적힌 빈 초안이면 건너뛰고,
+// 실제로 적은(또는 Tomorrow가 있는) 가장 가까운 이전 일지를 쓴다.
+function wlCarry(who, date){
+  const W=store.worklog[who]||{};
+  const ds=Object.keys(W).filter(d=>d<date).sort().reverse();
+  for(const d of ds){ const p=W[d]; if(!p) continue; const tm=(p.tomorrow||[]).filter(x=>x&&x.t);
+    if(tm.length || p.updatedAt) return {from:d, items:tm.map(x=>({t:x.t,d:x.d||'',r:''}))}; }
+  return {from:'', items:[]};
+}
 function wlGet(who, date){
   store.worklog[who]=store.worklog[who]||{};
   if(!store.worklog[who][date]){
     // 이전 일지에서 '내일 계획'을 이어받기 (월간·주간은 더 이상 날짜별로 복사하지 않고 아래에서 항상 그 기간의
     // 공유 목록을 다시 연결한다 — 그래야 며칠 전에 미리 열어봤던 날짜도 최신 내용을 그대로 따라간다)
-    const prevDates=Object.keys(store.worklog[who]).filter(d=>d<date).sort();
-    const prev=prevDates.length?store.worklog[who][prevDates[prevDates.length-1]]:null;
+    const cy=wlCarry(who,date);
     store.worklog[who][date]={
-      today:   prev? prev.tomorrow.filter(x=>x.t).map(x=>({t:x.t,d:x.d,r:''})) : [],
+      today:   cy.items, cf: cy.items.length?cy.from:'',
       tomorrow: [],
       lessons: autoLessonsFilled(who, date),
       updatedAt: 0 // 아직 아무것도 안 적은 빈 초안 표시 — 다른 기기의 실제 제출 내용이 이 값에 덮이지 않게 함
@@ -13045,6 +13053,20 @@ function wlGet(who, date){
     save();
   }
   const e=store.worklog[who][date];
+  // [수정] 예전엔 이 날짜 일지가 "처음 만들어지는 순간"에만 전날 Tomorrow를 이어받았다. 그래서 화면을 켜자마자(서버 자료를 받기 전에)
+  // 오늘 일지가 먼저 만들어지거나, 오늘 날짜를 미리 열어 본 뒤에 전날 Tomorrow를 적으면 끝내 넘어오지 않았다.
+  // 이제는 오늘 일지를 아직 직접 고치지 않았거나(초안), Today가 비어 있고 한 번도 이어받은 적이 없으면 열 때마다 다시 이어받는다.
+  {
+    const empty=!(e.today||[]).some(x=>x&&(x.t||x.d));
+    if(!e.updatedAt || (empty && !e.cf)){
+      const cy=wlCarry(who,date);
+      if(cy.items.length){
+        const cur=JSON.stringify((e.today||[]).filter(x=>x&&(x.t||x.d)).map(x=>[x.t,x.d||'']));
+        if(cur!==JSON.stringify(cy.items.map(x=>[x.t,x.d]))){ e.today=cy.items; }
+        e.cf=cy.from;
+      } else if(!e.updatedAt && !empty && e.cf){ e.today=[]; e.cf=''; } // 이어받았던 전날 계획이 지워졌으면 초안에서도 뺀다
+    }
+  }
   // [수정] 월간·주간은 이제 그 기간 전체가 공유하는 배열이라, 이 날짜가 예전에 만들어진 초안이었더라도 매번
   // 최신 기간 자료를 다시 연결해준다 — 그래야 다른 날짜에서 고친 내용·체크가 이 날짜에도 즉시 그대로 보인다.
   e.monthly=wlMonthlyRec(who,date).items;
