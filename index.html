@@ -16904,7 +16904,35 @@ function eaSnapFromAi(d, r){
 function eaTrendEntryText(en){
   const s=eaSnapOfEntry(en);
   const qs=(en.categories||[]).filter(c=>(c.questions||[]).length).map(c=>'['+c.name+'] '+c.questions.map(q=>(q.no||'?')+'번 '+(q.points||0)+'점 '+(q.difficulty||'-')+' '+String(q.question||'').replace(/\s+/g,' ').slice(0,80)).join(' / ')).join('\n');
-  return '■ '+s.school+' '+s.grade+' '+s.examTitle+' ('+(s.examDate||'날짜 미상')+') — 총 '+s.total+'문항 '+s.points+'점\n'+qs;
+  return '■ '+s.school+' '+s.grade+' '+s.examTitle+' ('+(s.examDate||'날짜 미상')+') — 총 '+s.total+'문항 '+s.points+'점\n'+qs+eaTrendCmpText(en);
+}
+// 원문 대조 결과를 동향 리포트 AI에게 글자로 넘긴다 — 비중·변형 숫자는 코드로 센 값이라 AI가 다시 추정하지 않게 한다
+function eaTrendCmpText(en){
+  const c=en&&en.srcCompare; if(!c || !(c.questions||[]).length) return '';
+  const sh=eaCmpShare(c), usePts=sh.pts>0, tot=usePts?sh.pts:sh.n;
+  const pc=t=>{ const v=usePts?sh.by[t].pts:sh.by[t].n; return t+' '+sh.by[t].n+'문항'+(usePts?' '+(Math.round(sh.by[t].pts*10)/10)+'점':'')+' ('+(tot?Math.round(v/tot*100):0)+'%)'; };
+  return '\n[원문 대조 결과 — 지문 저장소 원문과 문항별로 대조해 확정한 값. 출처별 배점·변형 판단에는 이 값을 그대로 쓰고 다시 추정하지 마세요]\n'
+    +'출처별: '+EA_CMP_TYPES.map(pc).join(' / ')+'\n변형: 그대로 '+sh.chg['그대로']+' · 일부 '+sh.chg['일부']+' · 많이 '+sh.chg['많이']+' · 원문 있는 문항 평균 일치율 '+sh.avgMatch+'%\n'
+    +'문항별: '+c.questions.map(q=>q.no+'번 '+q.type+(q.sourceLabel?'('+q.sourceLabel.replace(/^(교과서|프린트·부교재|외부) · /,'')+')':'')+(q.passageKey?' '+q.match+'% '+(q.change||''):'')).join(' / ');
+}
+// 동향 리포트: 시험별 출처 비중·변형 추이 표(원문 대조 결과가 있는 시험만, 코드로 계산)
+function eaTrendSrcHTML(snaps){
+  const rows=(snaps||[]).map(s=>{ const c=(s&&s.src) ? null : ((eaFindActive(s&&s.id)||{}).srcCompare); return {label:s.label||s.examTitle||'', sh:s.src||(c&&(c.questions||[]).length?eaCmpShare(c):null)}; }).filter(x=>x.sh);
+  if(!rows.length) return '';
+  const th='padding:7px 8px;font-size:.74rem;color:var(--sub);background:#f7f9fc;border-bottom:1.5px solid var(--line);text-align:center';
+  const td='padding:7px 8px;font-size:.82rem;border-bottom:1px solid var(--line);text-align:center';
+  const usePts=rows.every(r=>r.sh.pts>0);
+  const pct=(sh,t)=>{ const tot=usePts?sh.pts:sh.n, v=usePts?sh.by[t].pts:sh.by[t].n; return tot?Math.round(v/tot*100):0; };
+  let h=`<div style="border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px;overflow-x:auto;page-break-inside:avoid;break-inside:avoid">
+    <div style="background:#1f2a44;color:#fff;padding:8px 14px;font-weight:800;font-size:.84rem">🔎 원문 대조로 본 출처 비중 · 변형 추이 <span style="font-weight:400;font-size:.74rem">(${usePts?'배점':'문항 수'} 기준 · 지문 저장소와 문항별 대조)</span></div>
+    <table style="border-collapse:collapse;width:100%"><thead><tr><th style="${th};text-align:left">항목</th>${rows.map(r=>`<th style="${th}">${esc(r.label)}</th>`).join('')}</tr></thead><tbody>`;
+  EA_CMP_TYPES.forEach(t=>{
+    h+=`<tr><td style="${td};text-align:left;font-weight:700"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${EA_CMP_TYPE_COLOR[t]};margin-right:5px"></span>${t}</td>${rows.map((r,i)=>{ const p=pct(r.sh,t), prev=i?pct(rows[i-1].sh,t):null, d=prev==null?'':(p-prev);
+      return `<td style="${td}"><b>${p}%</b> <span style="font-size:.72rem;color:var(--sub)">${r.sh.by[t].n}문항</span>${d!==''&&d!==0?` <span style="font-size:.7rem;font-weight:700;color:${d>0?'#15803d':'#b91c1c'}">${d>0?'▲':'▼'}${Math.abs(d)}</span>`:''}</td>`; }).join('')}</tr>`;
+  });
+  h+=`<tr><td style="${td};text-align:left;font-weight:700">변형 (그대로·일부·많이)</td>${rows.map(r=>`<td style="${td};font-size:.78rem">${r.sh.chg['그대로']} · ${r.sh.chg['일부']} · ${r.sh.chg['많이']}</td>`).join('')}</tr>
+    <tr style="background:#fafbfd"><td style="${td};text-align:left;font-weight:700">평균 일치율</td>${rows.map(r=>`<td style="${td};font-weight:800">${r.sh.avgMatch}%</td>`).join('')}</tr></tbody></table></div>`;
+  return h;
 }
 // 공통 AI 호출 — 문서·이미지 블록과 지시문을 보내고 JSON 한 덩어리를 돌려받는다
 // 공통 AI 호출(글자 그대로) — 문서·이미지 블록과 지시문을 보내고 응답 글자를 돌려받는다
@@ -17069,6 +17097,7 @@ function eaTrendCleanReport(r){
 }
 function eaTrendBuildRecord(d, r, entries){
   const snaps=entries.map(eaSnapOfEntry);
+  snaps.forEach((s,i)=>{ const c=entries[i]&&entries[i].srcCompare; if(c && (c.questions||[]).length) s.src=eaCmpShare(c); });
   const school=(d.school||'').trim()||(entries[0]&&entries[0].school)||'';
   const grade=(d.grade||'').trim()||(entries[0]&&entries[0].grade)||'';
   const title=([school,grade].filter(Boolean).join(' ')+' '+(entries.length?entries.map(e=>e.examTitle||'').filter(Boolean).join(' → '):'')+' 동향 분석').replace(/\s+/g,' ').trim();
@@ -17244,6 +17273,7 @@ function eaTrendReportBodyV2(t, ac, r){
   }
   if((r.charts||[]).length) h+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:16px">${r.charts.map((c,ci)=>`<div style="border:1.5px solid var(--line);border-radius:10px;border-top:3px solid ${c.kind==='donut'?'#c9573e':EA_TREND_ACCENTS[ci%EA_TREND_ACCENTS.length]};padding:12px 14px;page-break-inside:avoid;break-inside:avoid"><div style="font-weight:800;font-size:.86rem;margin-bottom:4px;color:${c.kind==='donut'?'#c9573e':EA_TREND_ACCENTS[ci%EA_TREND_ACCENTS.length]}">${'①②③④⑤'[ci]} ${esc(String(c.title||'').replace(/^\s*[①②③④⑤⑥⑦⑧⑨1-9][.)]?\s*/,''))}</div>${c.kind==='donut'?eaTrendDonutHTML(c):eaTrendBarChartHTML(c, ac, EA_TREND_ACCENTS[ci%EA_TREND_ACCENTS.length])}</div>`).join('')}</div>`;
   h+=eaTrendDifficultyBarsHTML(r);
+  h+=eaTrendSrcHTML(t.snaps);
   // (v2는 AI가 만든 비교표·차트를 쓰므로 입력 데이터 기반 구성 비교표는 넣지 않음)
   if((r.changes||[]).length) h+=`<div style="${card}">${sec('🔍 무엇이 달라졌나요','#3b6fd1')}<ol style="margin:0;padding:12px 16px 12px 36px;font-size:.88rem;line-height:1.7">${r.changes.map(c=>`<li style="margin-bottom:8px"><b>${esc(c.title)}</b>${c.detail?`<div style="font-size:.84rem;color:#475069;margin-top:2px">${esc(c.detail)}</div>`:''}</li>`).join('')}</ol></div>`;
   const SEC_COL=['#2b3648','#1f9d8a','#3b6fd1','#e08a2c','#7c5cc8','#2b3648'];
@@ -17293,6 +17323,7 @@ function eaTrendReportBody(t){
       ${m.note?`<div style="font-size:.74rem;color:var(--sub);line-height:1.5">${esc(m.note)}</div>`:''}</div>`).join('')}</div>`;
   }
   h+=eaTrendCompareHTML(t.snaps);
+  h+=eaTrendSrcHTML(t.snaps);
   if(r && (r.changes||[]).length){
     h+=`<div style="border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:18px;page-break-inside:avoid;break-inside:avoid">${sec('🔍 무엇이 달라졌나')}
       <ol style="margin:0;padding:12px 14px 12px 34px;font-size:.86rem;line-height:1.7">${r.changes.map(c=>`<li style="margin-bottom:6px"><b>${esc(c.title)}</b>${c.detail?`<div style="font-size:.82rem;color:var(--sub)">${esc(c.detail)}</div>`:''}</li>`).join('')}</ol></div>`;
@@ -17339,7 +17370,7 @@ function renderEaTrendForm(){
       <span style="font-size:.72rem;color:var(--sub)">문항 ${eaTotalQuestions(en)}개${(en.papers||[]).length?' · 📎'+en.papers.length:''}</span></label>`;
   });
   h+=`</div>
-    <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;margin-bottom:16px"><input type="checkbox" id="etUsePapers" ${d.usePapers!==false?'checked':''}> 선택한 시험에 올려둔 시험지(PDF·사진)도 함께 읽기</label>
+    <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;margin-bottom:16px"><input type="checkbox" id="etUsePapers" ${d.usePapers!==false?'checked':''}> 선택한 시험에 올려둔 시험지(PDF·사진)도 함께 읽기 <span style="color:var(--sub);font-size:.74rem">— 고른 시험에 모두 🔎 원문 대조 결과가 있으면 꺼도 돼요(시험지를 다시 보내지 않아 비용이 훨씬 적어요)</span></label>
     <div style="border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:16px;background:#fafbfd">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
         <span style="font-size:.82rem;font-weight:800;color:var(--sub)">📚 교과서·부교재 (선택 · 출처별 배점 분류 기준)</span>
