@@ -1130,8 +1130,9 @@ store.syllabusSeeded=true; // 예전에 기본으로 들어있던 'Spider Phonic
 (function(){ const e=(store.syllabus||[]).find(x=>x.id==='seedsyl001'); if(e && !e._deleted){ e._deleted=true; delete e.sheets; e.updatedAt=Date.now(); try{ persistStoreLocal(); }catch(err){} setTimeout(()=>{ try{ schedulePushSyllabus(); }catch(err){} }, 3000); } })();
 if(!store.examAnalysis) store.examAnalysis=[]; // 내신 분석 — {id, academy, school, grade, examTitle, examRange, examDate, prepStart, prepEnd, teacherLecture, teacherIBT, note, categories:[{name,count,questions:[{id,no,question,points,difficulty}]}], updatedAt, updatedBy} · 월 상관없이 항상 보임, 모든 선생님 열람·수정 가능(Syllabus처럼 보관용)
 if(!store.absentNotes) store.absentNotes={}; // 날짜별 결석생 요약의 '특이사항' 자유 메모 {YYYY-MM-DD: text}
+if(!store.passages || typeof store.passages!=='object' || Array.isArray(store.passages)) store.passages={}; // 지문 저장소 — {id:{id, kind:'tb'|'print'|'ext', grade, book, lesson, part, school, title, text, src, createdAt, updatedAt, updatedBy, _deleted}} · 원문 대조용 원문. id를 키로 쓰는 맵이라 바뀐 지문만 동기화됨
 if(!store.examTrends) store.examTrends=[]; // 동향 분석 리포트 — {id, academy, school, grade, title, memo, source:'ai'|'upload', entryIds, snaps, files, report:{headline,strategy,metrics,changes,teaching}, aiModel, createdAt, updatedAt, createdBy, _deleted} · 내신 분석 탭 안의 두 번째 탭, AI로 만든 리포트는 자동 저장
-const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves'];
+const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
 // syllabus(실러버스)는 PDF/한글/워드 첨부가 커서 별도 경로(/syllabus)로, 낮은 빈도로만 동기화합니다 — 그래야 매 5초/매 입력마다 전체를 전송하지 않습니다.
 // 반 자료·학생 명단처럼 "삭제"가 중요한 항목은 병합하지 않고 통째로 교체한다(마지막 저장이 우선).
 // 병합 방식(mergeById)에는 삭제라는 개념이 없어서, 지운 반·학생이 다른 기기 자료와 합쳐지며 계속 되살아나기 때문.
@@ -1425,8 +1426,8 @@ function syncEmptyGuardOn(){ return Date.now()>syncAllowEmptyUntil; }
    · 서버가 바뀌었는지는 /shared/updatedAt(숫자 하나)만 먼저 확인한다 — 바뀐 게 없으면 거기서 끝(거의 0바이트).
    · 서버에는 항목별 버전표(fieldVer)를 같이 두고, 바뀐 항목만 골라서 받는다.
    · 올릴 때도 서버에 있는 내용과 달라진 항목만 PATCH로 올린다(전체를 통째로 PUT 하지 않음).
-   · 내신분석(examAnalysis·examTrends)은 해당 메뉴를 열 때 처음 한 번만 불러온다. */
-const LAZY_FIELDS=['examAnalysis','examTrends'];
+   · 내신분석(examAnalysis·examTrends)과 지문 저장소(passages)는 해당 메뉴를 열 때 처음 한 번만 불러온다. */
+const LAZY_FIELDS=['examAnalysis','examTrends','passages'];
 const lazyLoaded={};
 let lazyBusy=false;
 function syncFields(){ return SHARE_FIELDS.filter(f=>LAZY_FIELDS.indexOf(f)<0 || lazyLoaded[f]); }
@@ -1605,7 +1606,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026120701;
+const APP_BUILD=2026120901;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -1641,7 +1642,10 @@ async function ensureLazy(fields){
     const fv=await fbGet('/shared/fieldVer',8000);
     need.forEach((f,i)=>{
       const rv=vals[i];
-      if(rv!=null) store[f]=mergeField(store[f], rv);
+      if(rv!=null){
+        if(isPlainObj(rv) && (store[f]==null || isPlainObj(store[f]))) syncMergeIn(f, rv);
+        else store[f]=mergeField(store[f], rv);
+      }
       store.syncHash[f]=remoteHash(rv);
       store.fieldVerSeen[f]=(fv&&fv[f])||0;
       lazyLoaded[f]=true;
@@ -16847,9 +16851,9 @@ function eaTrendBlank(){ return {id:eaNewId('et'), academy:academies()[0], schoo
 
 /* --- 화면 --- */
 function eaSubTabsHTML(){
-  const sub=state.eaSub==='trend'?'trend':'analysis';
+  const sub=(state.eaSub==='trend'||state.eaSub==='passages')?state.eaSub:'analysis';
   const btn=(k,l)=>`<button type="button" class="btn small eaSubBtn" data-sub="${k}" style="${sub===k?'background:#2b3648;color:#fff;border-color:#2b3648':''}">${l}</button>`;
-  return `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">${btn('analysis','📊 내신 분석')}${btn('trend','📈 동향 분석 리포트')}</div>`;
+  return `<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">${btn('analysis','📊 내신 분석')}${btn('trend','📈 동향 분석 리포트')}${btn('passages','📚 지문 저장소')}</div>`;
 }
 function renderEaTrend(){
   state.etMode=state.etMode||'list';
@@ -17230,7 +17234,497 @@ function bindEaTrendForm(){
     state.etMode='list'; state.etDraft=null; render(true);
   };
 }
+/* ---------- 지문 저장소 (교과서 · 학교 프린트·부교재 · 외부지문) ----------
+   내신 분석에서 시험 문항이 어디서 나왔는지(원문 대조) 비교할 "원문"을 모아 두는 곳. 저장소는 하나이고, 종류(kind)로만 나눈다.
+   store.passages = { id: {id, kind:'tb'|'print'|'ext', grade, book, lesson, part, school, title, text, src, createdAt, updatedAt, updatedBy, _deleted} }
+   · 배열이 아니라 id를 키로 쓰는 맵이라, 동기화 때 바뀐 지문 하나만 서버로 올라간다(칸 단위 동기화).
+   · 지울 때는 기록을 없애지 않고 _deleted 표시만 남긴다(다른 기기의 옛 사본이 지운 지문을 되살리지 않게). 원문 글자는 비워서 용량을 아낀다.
+   · 내신 분석 메뉴를 열 때만 불러온다(LAZY_FIELDS). */
+const PS_KINDS={tb:'📘 교과서', print:'📄 학교 프린트·부교재', ext:'🌐 외부지문'};
+const PS_KIND_SHORT={tb:'교과서', print:'프린트·부교재', ext:'외부지문'};
+const PS_GRADES=['중1','중2','중3','고1','고2','고3'];
+const PS_TB_COLS=['본문','대화문','기타'];
+const PS_OCR_MODEL='claude-haiku-5-5';
+const PS_OCR_PRICE={in:0.10, out:0.50}; // 100만 토큰당 달러 (Haiku 5.5)
+const PS_WON_PER_USD=1450;
+function psStore(){ if(!isPlainObj(store.passages)) store.passages={}; return store.passages; }
+function psAll(){ return Object.values(psStore()).filter(p=>p && p.id && !p._deleted); }
+function psFind(id){ const p=psStore()[id]; return (p && !p._deleted) ? p : null; }
+function psWho(){ const lt=loginTeacher(); return lt ? lt.t.name : (store.login==='admin' ? '관리자' : ''); }
+function psKindNorm(s){
+  const t=String(s||'').trim().toLowerCase();
+  if(!t) return '';
+  if(/^(tb|교과서|교과|textbook)/.test(t)) return 'tb';
+  if(/(프린트|부교재|print|handout|학교)/.test(t)) return 'print';
+  if(/(외부|모의|ebs|듣기|수능|ext|기출|학평)/.test(t)) return 'ext';
+  return '';
+}
+function psGradeNorm(s){
+  const t=String(s==null?'':s).trim();
+  let m=t.match(/(중|고)\D{0,4}([1-3])/); if(m) return m[1]+m[2];
+  m=t.match(/^(m|h)\s*([1-3])$/i); if(m) return (m[1].toLowerCase()==='m'?'중':'고')+m[2];
+  return t;
+}
+function psLessonNorm(s){
+  const t=String(s==null?'':s).trim();
+  const m=t.match(/^(?:lesson|unit|les\.?|l|u)?\s*0*(\d{1,2})\s*(?:과|단원)?$/i);
+  return m ? m[1] : t;
+}
+function psPartNorm(s, kind){
+  const t=String(s==null?'':s).trim();
+  if(!t) return kind==='tb' ? '본문' : '';
+  if(/^(본문|reading|read|읽기)/i.test(t)) return '본문';
+  if(/(대화|dialog|listen|speak|communicat|듣기\s*[·&]?\s*말하기)/i.test(t)) return '대화문';
+  return t;
+}
+function psTbCol(part){ return (part==='본문'||part==='대화문') ? part : '기타'; }
+function psKey(p){ return [p.kind, norm(p.grade), norm(p.book), norm(p.lesson), norm(p.part)].join('|'); }
+function psBookKey(grade, book){ return norm(grade)+'|'+norm(book); }
+function psLessonCmp(a,b){
+  const na=/^\d+$/.test(a)?+a:NaN, nb=/^\d+$/.test(b)?+b:NaN;
+  if(!isNaN(na) && !isNaN(nb)) return na-nb;
+  if(!isNaN(na)) return -1; if(!isNaN(nb)) return 1;
+  return String(a).localeCompare(String(b),'ko');
+}
+function psGradeIdx(g){ const i=PS_GRADES.indexOf(g); return i<0 ? 99 : i; }
+function psSortCmp(a,b){
+  return (psGradeIdx(a.grade)-psGradeIdx(b.grade)) || String(a.book||'').localeCompare(String(b.book||''),'ko')
+    || psLessonCmp(String(a.lesson||''), String(b.lesson||'')) || String(a.part||'').localeCompare(String(b.part||''),'ko')
+    || String(a.title||'').localeCompare(String(b.title||''),'ko');
+}
+// 교과서 목록: 학년+교재명 한 쌍이 한 권
+function psBooks(){
+  const m={};
+  psAll().filter(p=>p.kind==='tb').forEach(p=>{
+    const k=psBookKey(p.grade,p.book);
+    if(!m[k]) m[k]={key:k, grade:p.grade||'', book:p.book||'', n:0};
+    m[k].n++;
+  });
+  return Object.values(m).sort((a,b)=>(psGradeIdx(a.grade)-psGradeIdx(b.grade)) || a.book.localeCompare(b.book,'ko'));
+}
+function psLabel(p){
+  const bits=[p.grade, p.book, p.lesson?(/^\d+$/.test(p.lesson)?p.lesson+'과':p.lesson):'', p.part].filter(Boolean);
+  return bits.join(' · ')+(p.title?' — '+p.title:'');
+}
+function psPut(p){
+  const now=Date.now();
+  p.updatedAt=now; p.updatedBy=psWho(); if(!p.createdAt) p.createdAt=now;
+  psStore()[p.id]=p;
+}
+function psRemove(id){
+  const p=psStore()[id]; if(!p) return;
+  psStore()[id]={id, _deleted:true, kind:p.kind||'', updatedAt:Date.now(), updatedBy:psWho()};
+}
+function psFmtN(n){ return Number(n||0).toLocaleString('ko-KR'); }
+function psSearchKey(p){ return [PS_KIND_SHORT[p.kind]||'', p.grade, p.book, p.lesson, p.part, p.school, p.title, p.text].join(' ').toLowerCase().replace(/\s+/g,' '); }
+
+/* --- 화면 --- */
+function renderPassages(){
+  const view=state.psView||'book';
+  const loading=syncOn() && !lazyLoaded.passages;
+  const all=psAll();
+  const cnt=k=>all.filter(p=>p.kind===k).length;
+  const tab=(k,l)=>`<button type="button" class="btn small psViewBtn" data-v="${k}" style="${view===k?'background:#1f2a44;color:#fff;border-color:#1f2a44':''}">${l}</button>`;
+  let h=`<div class="ysec"><h3 style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%">📚 지문 저장소
+      <span style="font-size:.74rem;font-weight:400;color:var(--sub)">원문 대조에 쓸 교과서·프린트·외부지문 원문을 모아 두는 곳 · 모든 선생님이 같이 써요</span>
+      <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn small" id="psNewBtn">➕ 지문 직접 추가</button>
+        <button type="button" class="btn small" id="psXlsxBtn" title="한 줄 = 지문 하나 · AI 비용 없음">📗 엑셀로 한꺼번에 올리기</button>
+        <button type="button" class="btn small" id="psTplBtn">⬇ 빈 양식</button>
+        <button type="button" class="btn small" id="psExportBtn">⬇ 지금 목록 엑셀로</button>
+        <button type="button" class="btn small" id="psKeyBtn" title="사진·PDF 글자 읽기에 쓰는 키(이 기기에만 저장)">🔑 AI 키</button>
+      </span></h3>
+    <input type="file" id="psXlsxFile" accept=".xlsx,.xls,.csv" style="display:none">
+    <div style="padding:0 16px 16px">`;
+  if(loading) h+=`<div class="empty" style="text-align:left;margin-bottom:10px">☁ 서버에서 지문 저장소를 불러오는 중이에요… 잠시 후 자동으로 보여요.</div>`;
+  if(state.psImport) h+=psImportHTML(state.psImport);
+  if(state.psEdit) h+=psEditorHTML(state.psEdit);
+  h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+      ${tab('book','📘 교과서별 보기')}${tab('print','📄 학교 프린트·부교재 ('+cnt('print')+')')}${tab('ext','🌐 외부지문 ('+cnt('ext')+')')}${tab('all','📋 전체 목록 ('+all.length+')')}
+      <input type="text" id="psQ" value="${esc(state.psQ||'')}" placeholder="🔍 문장·교재명·학교로 찾기" style="flex:1;min-width:200px;margin-left:auto;padding:7px 12px;border:1.5px solid var(--line);border-radius:9px;font-family:inherit;font-size:.85rem">
+    </div>`;
+  const q=String(state.psQ||'').trim().toLowerCase().replace(/\s+/g,' ');
+  if(q) h+=psListHTML(all.filter(p=>psSearchKey(p).includes(q)), '"'+(state.psQ||'').trim()+'" 찾은 결과', q);
+  else if(view==='book') h+=psBookViewHTML();
+  else if(view==='all') h+=psListHTML(all, '전체 지문');
+  else h+=psListHTML(all.filter(p=>p.kind===view), PS_KINDS[view]);
+  return h+'</div></div>';
+}
+function psBookViewHTML(){
+  const books=psBooks();
+  let h='';
+  if(!books.length){
+    return `<div class="empty" style="text-align:left">아직 교과서 지문이 없어요. <b>📗 엑셀로 한꺼번에 올리기</b>(빈 양식에 본문을 붙여 넣기)나 <b>➕ 지문 직접 추가</b>로 시작해 보세요.
+      <div style="margin-top:10px"><button type="button" class="btn small primary psAddBook">➕ 교과서 추가</button></div></div>`;
+  }
+  let cur=books.find(b=>b.key===state.psBook) || books[0];
+  state.psBook=cur.key;
+  h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${books.map(b=>`<button type="button" class="btn small psBookBtn" data-k="${esc(b.key)}" style="${b.key===cur.key?'background:#ffd400;border-color:#e0b800;font-weight:800':''}">${esc(b.grade)} ${esc(b.book)} <span style="color:var(--sub);font-weight:400">(${b.n})</span></button>`).join('')}
+    <button type="button" class="btn small psAddBook" style="border-style:dashed">➕ 교과서 추가</button></div>`;
+  const items=psAll().filter(p=>p.kind==='tb' && psBookKey(p.grade,p.book)===cur.key);
+  const lessons=[...new Set(['1','2','3','4','5','6','7','8'].concat(items.map(p=>String(p.lesson||''))))].filter(Boolean).sort(psLessonCmp);
+  const noLesson=items.filter(p=>!String(p.lesson||'').trim());
+  const th='padding:8px;font-size:.78rem;color:var(--sub);background:#f7f9fc;border-bottom:1.5px solid var(--line);text-align:center';
+  const td='padding:6px 8px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle';
+  let filled=0, total=0;
+  let rows='';
+  const cellBtns=(lesson,col)=>{
+    const ps=items.filter(p=>String(p.lesson||'')===lesson && psTbCol(p.part)===col).sort(psSortCmp);
+    let c='';
+    ps.forEach(p=>{ c+=`<button type="button" class="btn small psOpen" data-id="${esc(p.id)}" title="${esc(String(p.text||'').slice(0,160))}" style="background:#e8f6ee;border-color:#9fd7b5;color:#14632f;margin:2px">✓ ${col==='기타'?esc(p.part||'기타')+' · ':''}${psFmtN((p.text||'').length)}자</button>`; });
+    if(!ps.length || col==='기타'){
+      c+=`<button type="button" class="btn small psCellAdd" data-lesson="${esc(lesson)}" data-part="${col==='기타'?'':esc(col)}" style="border-style:dashed;color:#8b93a7;margin:2px">${ps.length?'+':'+ 올리기'}</button>`;
+    }
+    return {html:c, has:ps.length>0};
+  };
+  lessons.forEach(l=>{
+    rows+=`<tr><td style="${td};font-weight:800;white-space:nowrap">${/^\d+$/.test(l)?esc(l)+'과':esc(l)}</td>`;
+    PS_TB_COLS.forEach(col=>{ const c=cellBtns(l,col); if(col!=='기타'){ total++; if(c.has) filled++; } rows+=`<td style="${td}">${c.html}</td>`; });
+    rows+='</tr>';
+  });
+  h+=`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <b style="font-size:.95rem">${esc(cur.grade)} ${esc(cur.book)}</b>
+      <span style="font-size:.78rem;color:var(--sub)">본문·대화문 ${filled}/${total}칸 채움 · 빈칸을 누르면 그 과로 바로 올려요</span>
+      <button type="button" class="btn small psAddLesson" style="margin-left:auto">➕ 과 추가 (Special 등)</button></div>
+    <div style="border:1.5px solid var(--line);border-radius:10px;overflow:auto">
+    <table style="border-collapse:collapse;width:100%;min-width:520px"><thead><tr><th style="${th};width:80px">과</th>${PS_TB_COLS.map(c=>`<th style="${th}">${c}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  if(noLesson.length) h+=`<div style="margin-top:8px;font-size:.8rem;color:var(--sub)">과가 비어 있는 지문: ${noLesson.map(p=>`<button type="button" class="btn small psOpen" data-id="${esc(p.id)}">${esc(p.part||'지문')} · ${psFmtN((p.text||'').length)}자</button>`).join(' ')}</div>`;
+  return h;
+}
+function psHi(s, q){
+  s=String(s||'');
+  if(!q) return esc(s);
+  const i=s.toLowerCase().replace(/\s+/g,' ').indexOf(q);
+  if(i<0) return esc(s);
+  return esc(s.slice(0,i))+'<mark>'+esc(s.slice(i,i+q.length))+'</mark>'+esc(s.slice(i+q.length));
+}
+function psListHTML(list, title, q){
+  list=list.slice().sort((a,b)=>(a.kind===b.kind?0:(['tb','print','ext'].indexOf(a.kind)-['tb','print','ext'].indexOf(b.kind))) || psSortCmp(a,b));
+  let h=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:8px">${esc(title||'')} · ${list.length}개</div>`;
+  if(!list.length) return h+'<div class="empty" style="text-align:left">해당하는 지문이 없어요.</div>';
+  const shown=list.slice(0,300);
+  shown.forEach(p=>{
+    const text=String(p.text||'').replace(/\s+/g,' ');
+    let snip=text.slice(0,160);
+    if(q){ const i=text.toLowerCase().indexOf(q); if(i>60) snip='…'+text.slice(i-50, i+110); }
+    const color=p.kind==='tb'?'#2e5fb7':(p.kind==='print'?'#c27c0e':'#7c3aed');
+    h+=`<div class="ccard" style="border-left-color:${color};margin-bottom:8px;padding:10px 14px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+      <div style="flex:1;min-width:240px">
+        <div style="font-weight:800;font-size:.88rem"><span style="font-size:.68rem;font-weight:800;border-radius:6px;padding:1px 7px;background:${color};color:#fff;margin-right:6px">${esc(PS_KIND_SHORT[p.kind]||'?')}</span>${esc(psLabel(p))}${p.school?` <span style="font-weight:400;color:var(--sub)">· ${esc(p.school)}</span>`:''}</div>
+        <div style="font-size:.8rem;color:#4a5468;margin-top:4px;line-height:1.5">${psHi(snip,q)}${text.length>snip.length?'…':''}</div>
+        <div style="font-size:.72rem;color:#8b93a7;margin-top:4px">${psFmtN(text.length)}자${p.src==='ai'?' · 📷 AI로 읽음':(p.src==='excel'?' · 📗 엑셀':'')}${p.updatedBy?' · '+esc(p.updatedBy):''} · ${new Date(p.updatedAt||p.createdAt||Date.now()).toLocaleDateString('ko-KR')}</div>
+      </div>
+      <div style="display:flex;gap:6px"><button type="button" class="btn small psOpen" data-id="${esc(p.id)}">보기·고치기</button><button type="button" class="del psDel" data-id="${esc(p.id)}">삭제</button></div>
+    </div>`;
+  });
+  if(list.length>shown.length) h+=`<div style="font-size:.8rem;color:var(--sub)">… 그 외 ${list.length-shown.length}개 (검색으로 좁혀 보세요)</div>`;
+  return h;
+}
+function psEditorHTML(d){
+  const books=[...new Set(psAll().map(p=>p.book).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const schools=[...new Set(psAll().map(p=>p.school).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
+  const inp='padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.85rem;width:100%;box-sizing:border-box';
+  const lab=(t,inner,w)=>`<label style="display:flex;flex-direction:column;gap:3px;font-size:.74rem;font-weight:700;color:var(--sub);flex:${w||1};min-width:110px">${t}${inner}</label>`;
+  return `<div id="psEditor" style="border:2px solid #1f2a44;border-radius:12px;padding:14px 16px;margin-bottom:14px;background:#fbfcfe">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b>${d.id?'✏ 지문 보기·고치기':'➕ 새 지문'}</b>
+      ${d.id&&d.updatedBy?`<span style="font-size:.74rem;color:var(--sub)">마지막 수정 ${esc(d.updatedBy)} · ${new Date(d.updatedAt||Date.now()).toLocaleString('ko-KR')}</span>`:''}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      ${lab('종류',`<select id="psKind" style="${inp}">${Object.keys(PS_KINDS).map(k=>`<option value="${k}"${d.kind===k?' selected':''}>${PS_KINDS[k]}</option>`).join('')}</select>`,1.4)}
+      ${lab('학년',`<input id="psGrade" list="psGradeList" value="${esc(d.grade||'')}" placeholder="중2" style="${inp}"><datalist id="psGradeList">${PS_GRADES.map(g=>`<option value="${g}">`).join('')}</datalist>`,.7)}
+      ${lab('교재 / 출처',`<input id="psBook" list="psBookList" value="${esc(d.book||'')}" placeholder="예) 천재(이재영) · 2025 3월 모의고사" style="${inp}"><datalist id="psBookList">${books.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>`,2)}
+      ${lab('과',`<input id="psLesson" value="${esc(d.lesson||'')}" placeholder="1" style="${inp}">`,.6)}
+      ${lab('구분',`<input id="psPart" list="psPartList" value="${esc(d.part||'')}" placeholder="본문" style="${inp}"><datalist id="psPartList">${['본문','대화문','기타','듣기평가','18번','Special'].map(x=>`<option value="${x}">`).join('')}</datalist>`,.9)}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      ${lab('학교 (프린트·부교재일 때)',`<input id="psSchool" list="psSchoolList" value="${esc(d.school||'')}" placeholder="예) 가나중" style="${inp}"><datalist id="psSchoolList">${schools.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>`,1)}
+      ${lab('제목 · 메모 (선택)',`<input id="psTitle" value="${esc(d.title||'')}" style="${inp}">`,2)}
+    </div>
+    <label style="display:flex;flex-direction:column;gap:3px;font-size:.74rem;font-weight:700;color:var(--sub)">원문 <span id="psLen" style="font-weight:400">${psFmtN((d.text||'').length)}자</span>
+      <textarea id="psText" rows="14" style="${inp};font-size:.88rem;line-height:1.55;resize:vertical" placeholder="영어 원문을 붙여 넣거나, 아래 📷 버튼으로 사진·PDF에서 글자를 읽어 오세요.">${esc(d.text||'')}</textarea></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+      <button type="button" class="btn primary small" id="psSaveBtn">💾 저장</button>
+      <button type="button" class="btn small" id="psOcrBtn" title="AI가 한 번만 읽어서 글자로 저장 (Haiku 5.5 · 쪽당 약 1원)">📷 파일·사진에서 글자 읽기</button>
+      <input type="file" id="psOcrFile" accept=".pdf,image/png,image/jpeg,image/webp" multiple style="display:none">
+      <span id="psOcrMsg" style="font-size:.76rem;color:var(--sub)">읽어 온 글자는 원문 칸 끝에 붙어요. 저장 전에 고칠 수 있어요.</span>
+      <span style="margin-left:auto;display:flex;gap:6px">
+        ${d.id?'<button type="button" class="del" id="psDelBtn">삭제</button>':''}
+        <button type="button" class="btn small" id="psCancelBtn">닫기</button></span>
+    </div></div>`;
+}
+function psImportHTML(imp){
+  const n=s=>imp.rows.filter(r=>r.status===s).length;
+  const badge={new:['새로','#15803d'],changed:['바뀜','#c27c0e'],same:['같음','#94a3b8'],empty:['빈 원문','#dc2626'],dup:['파일 안 중복','#dc2626'],bad:['종류 모름','#dc2626']};
+  const th='padding:6px 8px;font-size:.74rem;color:var(--sub);background:#f7f9fc;border-bottom:1.5px solid var(--line);text-align:left;white-space:nowrap';
+  const td='padding:5px 8px;font-size:.78rem;border-bottom:1px solid var(--line);vertical-align:top';
+  const apply=n('new')+n('changed');
+  let h=`<div id="psImport" style="border:2px solid #15803d;border-radius:12px;padding:14px 16px;margin-bottom:14px;background:#f7fdf9">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>📗 올리기 전 미리보기</b> <span style="font-size:.78rem;color:var(--sub)">${esc(imp.fileName||'')}</span></div>
+    <div style="font-size:.84rem;margin-bottom:8px">새로 <b style="color:#15803d">${n('new')}</b> · 바뀜 <b style="color:#c27c0e">${n('changed')}</b> · 같음 ${n('same')}${n('empty')?` · <span style="color:#dc2626">빈 원문 ${n('empty')}</span>`:''}${n('dup')?` · <span style="color:#dc2626">파일 안 중복 ${n('dup')}</span>`:''}${n('bad')?` · <span style="color:#dc2626">종류 모름 ${n('bad')}</span>`:''}
+      <span style="color:var(--sub);font-size:.76rem"> — 빨간 줄은 건너뛰어요. 바뀜은 같은 칸(종류·학년·교재·과·구분)의 원문을 새 글로 바꿔요.</span></div>
+    <div style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff">
+    <table style="border-collapse:collapse;width:100%"><thead><tr><th style="${th}">줄</th><th style="${th}">상태</th><th style="${th}">종류</th><th style="${th}">학년</th><th style="${th}">교재/출처</th><th style="${th}">과</th><th style="${th}">구분</th><th style="${th}">원문</th></tr></thead><tbody>`;
+  imp.rows.slice(0,500).forEach(r=>{
+    const b=badge[r.status]||['?','#94a3b8'];
+    h+=`<tr style="${r.status==='same'?'color:#94a3b8':''}"><td style="${td}">${r.line}</td><td style="${td}"><span style="font-size:.68rem;font-weight:800;border-radius:6px;padding:1px 7px;background:${b[1]};color:#fff;white-space:nowrap">${b[0]}</span></td>
+      <td style="${td}">${esc(PS_KIND_SHORT[r.p.kind]||r.rawKind||'')}</td><td style="${td}">${esc(r.p.grade)}</td><td style="${td}">${esc(r.p.book)}</td><td style="${td}">${esc(r.p.lesson)}</td><td style="${td}">${esc(r.p.part)}</td>
+      <td style="${td};max-width:340px">${esc(String(r.p.text||'').replace(/\s+/g,' ').slice(0,70))}${(r.p.text||'').length>70?'…':''} <span style="color:#8b93a7">(${psFmtN((r.p.text||'').length)}자)</span></td></tr>`;
+  });
+  h+=`</tbody></table></div>${imp.rows.length>500?`<div style="font-size:.76rem;color:var(--sub);margin-top:4px">… 미리보기는 500줄까지만 보여요(적용은 전부).</div>`:''}
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button type="button" class="btn primary small" id="psImpApply"${apply?'':' disabled'}>✅ ${apply}개 적용</button>
+      <button type="button" class="btn small" id="psImpCancel">취소</button></div></div>`;
+  return h;
+}
+
+/* --- 엑셀 --- */
+const PS_XLSX_HEAD=['종류','학년','교재/출처','과','구분','원문','학교(선택)','제목(선택)'];
+function psXlsxGuide(){
+  return [['지문 저장소 — 엑셀 양식 쓰는 법'],[''],
+    ['· "지문" 시트의 한 줄 = 지문 하나. 첫 줄(머리글)은 지우지 마세요.'],
+    ['· 종류: 교과서 / 프린트(학교 프린트·부교재) / 외부(모의고사·EBS·듣기평가 등)'],
+    ['· 학년: 중1~고3 (예: 중2)   · 교재/출처: 교과서는 출판사(저자), 외부지문은 시험 이름 (예: 2025 3월 고1 모의고사)'],
+    ['· 과: 숫자만 (1, 2, …) 또는 Special 처럼 글자   · 구분: 본문 / 대화문 / 기타 (외부지문은 18번처럼 문항 번호도 좋아요)'],
+    ['· 원문: 영어 원문을 그대로 붙여 넣기. 한 칸에 여러 문단 가능(Alt+Enter로 줄 바꿈).'],
+    ['· 같은 종류·학년·교재/출처·과·구분이 이미 저장소에 있으면, 올릴 때 원문을 새 글로 바꿔요(미리보기에서 "바뀜"으로 보여요).'],
+    ['· "⬇ 지금 목록 엑셀로"로 받은 파일을 고쳐서 다시 올려도 돼요.'],
+    [''],['예시 (지문 시트에는 넣지 마세요)'],
+    ['교과서 | 중2 | 가나출판(홍길동) | 1 | 본문 | Hello, everyone. My name is ...'],
+    ['교과서 | 중2 | 가나출판(홍길동) | 1 | 대화문 | A: How was your weekend? B: ...'],
+    ['프린트 | 중2 | 다라중 2학기 프린트 | 3 | 기타 | ...'],
+    ['외부 | 고1 | 2025 3월 고1 모의고사 |  | 18번 | Dear Residents, ...']];
+}
+function psDownloadTemplate(withData){
+  const wb=XLSX.utils.book_new();
+  const aoa=[PS_XLSX_HEAD.slice()];
+  if(withData){
+    psAll().slice().sort((a,b)=>(['tb','print','ext'].indexOf(a.kind)-['tb','print','ext'].indexOf(b.kind)) || psSortCmp(a,b))
+      .forEach(p=>aoa.push([PS_KIND_SHORT[p.kind]==='프린트·부교재'?'프린트':(PS_KIND_SHORT[p.kind]==='외부지문'?'외부':'교과서'), p.grade||'', p.book||'', p.lesson||'', p.part||'', p.text||'', p.school||'', p.title||'']));
+  }
+  const ws=XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols']=[{wch:9},{wch:6},{wch:26},{wch:6},{wch:9},{wch:80},{wch:14},{wch:20}];
+  XLSX.utils.book_append_sheet(wb, ws, '지문');
+  const wsG=XLSX.utils.aoa_to_sheet(psXlsxGuide()); wsG['!cols']=[{wch:110}];
+  XLSX.utils.book_append_sheet(wb, wsG, '작성 방법');
+  XLSX.writeFile(wb, (withData?'지문저장소_':'지문저장소_빈양식_')+todayISO()+'.xlsx');
+}
+// 엑셀 시트(2차원 배열) → 미리보기용 줄 목록
+function psParseSheetRows(aoa){
+  aoa=(aoa||[]).map(r=>(r||[]).map(v=>v==null?'':String(v)));
+  let hi=aoa.slice(0,6).findIndex(r=>r.some(c=>/원문/.test(c)) && r.some(c=>/종류/.test(c)));
+  if(hi<0) throw new Error('머리글 줄을 찾지 못했어요. 첫 줄에 "종류 | 학년 | 교재/출처 | 과 | 구분 | 원문"이 있어야 해요(⬇ 빈 양식 참고).');
+  const head=aoa[hi].map(c=>c.replace(/\s+/g,''));
+  const col=re=>head.findIndex(c=>re.test(c));
+  const C={kind:col(/^종류/), grade:col(/^학년/), book:col(/(교재|출처)/), lesson:col(/^(과|단원|lesson)/i), part:col(/^구분/), text:col(/^원문/), school:col(/^학교/), title:col(/^(제목|메모)/)};
+  if(C.text<0 || C.kind<0) throw new Error('"종류"와 "원문" 열이 꼭 있어야 해요.');
+  const get=(r,k)=>C[k]>=0 ? String(r[C[k]]||'').trim() : '';
+  const out=[];
+  for(let i=hi+1;i<aoa.length;i++){
+    const r=aoa[i]; if(!r || !r.some(c=>String(c).trim())) continue;
+    const rawKind=get(r,'kind'); const kind=psKindNorm(rawKind);
+    const p={kind, grade:psGradeNorm(get(r,'grade')), book:get(r,'book'), lesson:psLessonNorm(get(r,'lesson')), part:psPartNorm(get(r,'part'),kind),
+      text:String(C.text>=0?(r[C.text]||''):'').replace(/\r\n?/g,'\n').trim(), school:get(r,'school'), title:get(r,'title')};
+    out.push({line:i+1, rawKind, p});
+  }
+  return out;
+}
+// 저장소와 비교해서 새로/바뀜/같음/빈 원문/중복 표시
+function psClassifyRows(rows){
+  const byKey={}; psAll().forEach(p=>{ const k=psKey(p); if(!byKey[k]) byKey[k]=p; });
+  const seen={};
+  rows.forEach(r=>{
+    if(!r.p.kind){ r.status='bad'; return; }
+    if(!r.p.text){ r.status='empty'; return; }
+    const k=psKey(r.p);
+    if(seen[k]){ r.status='dup'; return; }
+    seen[k]=1;
+    const ex=byKey[k];
+    if(!ex){ r.status='new'; return; }
+    r.id=ex.id;
+    const same=String(ex.text||'').trim()===r.p.text && (!r.p.school || r.p.school===(ex.school||'')) && (!r.p.title || r.p.title===(ex.title||''));
+    r.status=same?'same':'changed';
+  });
+  return rows;
+}
+function psApplyImport(imp){
+  let added=0, changed=0;
+  imp.rows.forEach(r=>{
+    if(r.status==='new'){
+      psPut({id:eaNewId('psg'), kind:r.p.kind, grade:r.p.grade, book:r.p.book, lesson:r.p.lesson, part:r.p.part, school:r.p.school, title:r.p.title, text:r.p.text, src:'excel'});
+      added++;
+    } else if(r.status==='changed' && r.id && psFind(r.id)){
+      const p=Object.assign({}, psFind(r.id));
+      p.text=r.p.text; if(r.p.school) p.school=r.p.school; if(r.p.title) p.title=r.p.title; p.src='excel';
+      psPut(p); changed++;
+    }
+  });
+  return {added, changed};
+}
+
+/* --- 사진·PDF → 글자 (AI가 한 번만 읽어 저장) --- */
+async function psAiCall(model, content, maxTokens){
+  const key=eaAiKey(); if(!key) throw new Error('AI 키가 없습니다(🔑 AI 키 버튼으로 입력해주세요)');
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model, max_tokens:maxTokens||8000, messages:[{role:'user', content}]})
+  });
+  if(!res.ok){
+    let msg=''; try{ const j=await res.json(); msg=(j.error&&j.error.message)||''; }catch(e){}
+    if(res.status===401) throw new Error('AI 키가 올바르지 않습니다(🔑 AI 키 버튼으로 다시 입력해주세요). '+msg);
+    throw new Error('HTTP '+res.status+(msg?' — '+msg:''));
+  }
+  const j=await res.json();
+  return {text:(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim(), usage:j.usage||{}, stop:j.stop_reason};
+}
+function psOcrPrompt(){
+  return `첨부한 영어 교재·학교 프린트·시험지에서 영어 지문을 원문 그대로 글자로 옮겨 적으세요.
+규칙:
+- 지문 본문만 옮기세요. 문제 번호, 발문(다음 글을 읽고…), 선택지, 한국어 해설, 쪽 번호, 머리글·바닥글은 빼세요.
+- 철자·문장부호·대소문자를 고치지 말고 보이는 그대로 적으세요. 빈칸이나 밑줄 표시는 ____ 로 적으세요.
+- 문단은 빈 줄 하나로 구분하세요. 대화문은 화자 표시(A:, B:, 이름:)를 그대로 두고 한 줄에 한 사람씩 적으세요.
+- 글이 여러 개면 글 사이에 빈 줄 두 개를 넣으세요.
+- 설명이나 머리말 없이 옮긴 글자만 출력하세요.`;
+}
+async function psOcrFile(file){
+  const isPdf=/pdf/i.test(file.type||'') || /\.pdf$/i.test(file.name||'');
+  if(isPdf && file.size>EA_PAPER_MAX_BYTES) throw new Error(file.name+': PDF가 너무 커요(30MB 이하)');
+  if(!isPdf && file.size>5*1024*1024) throw new Error(file.name+': 사진이 너무 커요(5MB 이하로 줄여 주세요)');
+  const b64=(await stoBlobToDataURL(file)).split(',')[1];
+  const block=isPdf
+    ? {type:'document', source:{type:'base64', media_type:'application/pdf', data:b64}}
+    : {type:'image', source:{type:'base64', media_type:(/png|webp/i.test(file.type||'')?file.type:'image/jpeg'), data:b64}};
+  const r=await psAiCall(PS_OCR_MODEL, [block, {type:'text', text:psOcrPrompt()}], 8000);
+  const u=r.usage||{};
+  const won=((u.input_tokens||0)*PS_OCR_PRICE.in + (u.output_tokens||0)*PS_OCR_PRICE.out)/1e6*PS_WON_PER_USD;
+  return {text:r.text, won, cut:r.stop==='max_tokens'};
+}
+
+/* --- 편집 --- */
+function psDraftFromDom(){
+  const g=id=>{ const el=document.getElementById(id); return el ? el.value : ''; };
+  const d=state.psEdit||{};
+  const kind=g('psKind')||d.kind||'tb';
+  return Object.assign({}, d, {kind, grade:psGradeNorm(g('psGrade')), book:g('psBook').trim(), lesson:psLessonNorm(g('psLesson')), part:psPartNorm(g('psPart'),kind),
+    school:g('psSchool').trim(), title:g('psTitle').trim(), text:g('psText').replace(/\r\n?/g,'\n').replace(/\s+$/,'')});
+}
+function psOpenEditor(d){ state.psEdit=d; state.psImport=null; render(true); setTimeout(()=>{ const el=document.getElementById('psEditor'); if(el && el.scrollIntoView) el.scrollIntoView({block:'start', behavior:'smooth'}); },30); }
+function bindPassages(){
+  const v=document.getElementById('view'); if(!v) return;
+  const $=id=>v.querySelector('#'+id);
+  v.querySelectorAll('.psViewBtn').forEach(b=>b.onclick=()=>{ state.psView=b.dataset.v; state.psQ=''; render(true); });
+  v.querySelectorAll('.psBookBtn').forEach(b=>b.onclick=()=>{ state.psBook=b.dataset.k; render(true); });
+  const q=$('psQ'); if(q){
+    let t=null;
+    q.oninput=()=>{ clearTimeout(t); t=setTimeout(()=>{ state.psQ=q.value; render(true); const n=document.getElementById('psQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },300); };
+  }
+  const books=psBooks(); const cur=books.find(b=>b.key===state.psBook);
+  v.querySelectorAll('.psAddBook').forEach(b=>b.onclick=()=>psOpenEditor({kind:'tb', grade:'', book:'', lesson:'1', part:'본문', text:''}));
+  v.querySelectorAll('.psCellAdd').forEach(b=>b.onclick=()=>{ if(!cur) return; psOpenEditor({kind:'tb', grade:cur.grade, book:cur.book, lesson:b.dataset.lesson, part:b.dataset.part||'', text:''}); });
+  const al=v.querySelector('.psAddLesson'); if(al) al.onclick=()=>{ if(!cur) return; const l=prompt('추가할 과 이름 (예: Special 1, 9)', ''); if(l==null || !l.trim()) return; psOpenEditor({kind:'tb', grade:cur.grade, book:cur.book, lesson:psLessonNorm(l), part:'본문', text:''}); };
+  v.querySelectorAll('.psOpen').forEach(b=>b.onclick=()=>{ const p=psFind(b.dataset.id); if(p) psOpenEditor(Object.assign({}, p)); });
+  v.querySelectorAll('.psDel').forEach(b=>b.onclick=()=>{ const p=psFind(b.dataset.id); if(!p) return; if(!confirm('이 지문을 지울까요?\n'+psLabel(p))) return; psRemove(p.id); if(state.psEdit && state.psEdit.id===p.id) state.psEdit=null; save(); toast('🗑 지문을 지웠어요'); render(true); });
+  const nb=$('psNewBtn'); if(nb) nb.onclick=()=>{
+    const view=state.psView||'book';
+    psOpenEditor(view==='book' && cur ? {kind:'tb', grade:cur.grade, book:cur.book, lesson:'', part:'본문', text:''} : {kind:(view==='print'||view==='ext')?view:'tb', grade:'', book:'', lesson:'', part:'', text:''});
+  };
+  const kb=$('psKeyBtn'); if(kb) kb.onclick=()=>{ if(eaAiAskKey(true)) toast('🔑 AI 키를 이 기기에 저장했어요'); };
+  const tb=$('psTplBtn'); if(tb) tb.onclick=()=>{ try{ psDownloadTemplate(false); }catch(e){ toast('양식 만들기 실패: '+e.message); } };
+  const xb=$('psExportBtn'); if(xb) xb.onclick=()=>{ if(!psAll().length){ toast('아직 저장된 지문이 없어요'); return; } try{ psDownloadTemplate(true); }catch(e){ toast('엑셀 만들기 실패: '+e.message); } };
+  const xf=$('psXlsxFile'), xu=$('psXlsxBtn');
+  if(xu && xf){
+    xu.onclick=()=>{ if(syncOn() && !lazyLoaded.passages){ toast('☁ 지문 저장소를 아직 불러오는 중이에요. 잠시 후 다시 눌러 주세요.'); return; } xf.value=''; xf.click(); };
+    xf.onchange=async()=>{
+      const f=xf.files && xf.files[0]; if(!f) return;
+      try{
+        const ext=(f.name.split('.').pop()||'').toLowerCase();
+        const wb=ext==='csv' ? XLSX.read(await f.text(),{type:'string'}) : XLSX.read(await f.arrayBuffer(),{type:'array'});
+        const sn=wb.SheetNames.find(n=>/지문/.test(n)) || wb.SheetNames[0];
+        const rows=psClassifyRows(psParseSheetRows(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:false})));
+        if(!rows.length){ toast('엑셀에 지문 줄이 없어요'); return; }
+        state.psImport={fileName:f.name, rows}; state.psEdit=null; render(true);
+      }catch(e){ console.error(e); alert('엑셀을 읽지 못했어요.\n'+e.message); }
+    };
+  }
+  const ia=$('psImpApply'); if(ia) ia.onclick=()=>{
+    const imp=state.psImport; if(!imp) return;
+    psClassifyRows(imp.rows); // 그 사이 다른 선생님이 올린 것까지 다시 비교
+    const r=psApplyImport(imp);
+    state.psImport=null; save(); toast(`📗 지문 ${r.added}개 새로 올림 · ${r.changed}개 바꿈`); render(true);
+  };
+  const ic=$('psImpCancel'); if(ic) ic.onclick=()=>{ state.psImport=null; render(true); };
+  // 편집 창
+  const ta=$('psText'), len=$('psLen');
+  if(ta && len) ta.oninput=()=>{ len.textContent=psFmtN(ta.value.length)+'자'; };
+  const cb=$('psCancelBtn'); if(cb) cb.onclick=()=>{
+    const d=psDraftFromDom(), o=state.psEdit||{};
+    if(String(d.text||'')!==String((o.text||'')).replace(/\s+$/,'') && !confirm('저장하지 않은 원문이 있어요. 닫을까요?')) return;
+    state.psEdit=null; render(true);
+  };
+  const db=$('psDelBtn'); if(db) db.onclick=()=>{ const d=state.psEdit; if(!d||!d.id) return; if(!confirm('이 지문을 지울까요?')) return; psRemove(d.id); state.psEdit=null; save(); toast('🗑 지문을 지웠어요'); render(true); };
+  const sb=$('psSaveBtn'); if(sb) sb.onclick=()=>{
+    const d=psDraftFromDom();
+    if(!d.text.trim()){ alert('원문이 비어 있어요.'); return; }
+    if(!d.book){ alert('교재 / 출처를 적어 주세요.'); return; }
+    if(d.kind==='tb' && !d.grade){ alert('교과서는 학년을 적어 주세요.'); return; }
+    const k=psKey(d);
+    const other=psAll().find(p=>p.id!==d.id && psKey(p)===k);
+    let rec=d;
+    if(other && (d.kind!=='tb' || psTbCol(d.part)!=='기타')){
+      if(!confirm('같은 칸('+psLabel(other)+')에 이미 지문이 있어요.\n[확인] 그 지문을 이 글로 바꾸기 · [취소] 저장하지 않고 돌아가기')) return;
+      rec=Object.assign({}, other, {school:d.school||other.school, title:d.title||other.title, text:d.text, src:d.src||other.src});
+      if(d.id && d.id!==other.id) psRemove(d.id);
+    }
+    if(!rec.id) rec.id=eaNewId('psg');
+    if(!rec.src) rec.src='manual';
+    delete rec._deleted;
+    psPut(rec); save();
+    if(rec.kind==='tb') state.psBook=psBookKey(rec.grade, rec.book);
+    state.psEdit=null; toast('💾 지문을 저장했어요'); render(true);
+  };
+  const ob=$('psOcrBtn'), of=$('psOcrFile');
+  if(ob && of){
+    ob.onclick=()=>{ if(!eaAiKey() && !eaAiAskKey(false)) return; of.value=''; of.click(); };
+    of.onchange=async()=>{
+      const files=[...(of.files||[])]; if(!files.length) return;
+      const msg=$('psOcrMsg'); let won=0, done=0;
+      state.psEdit=psDraftFromDom(); // 읽는 동안 다시 그려져도 적던 내용이 남게
+      ob.disabled=true;
+      try{
+        for(const f of files){
+          if(msg) msg.textContent=`⏳ ${f.name} 읽는 중… (${done+1}/${files.length})`;
+          const r=await psOcrFile(f);
+          won+=r.won; done++;
+          const box=document.getElementById('psText');
+          const add=String(r.text||'').trim();
+          if(add){
+            const curText=box ? box.value.replace(/\s+$/,'') : (state.psEdit.text||'');
+            const nt=(curText?curText+'\n\n':'')+add;
+            if(box){ box.value=nt; const l=document.getElementById('psLen'); if(l) l.textContent=psFmtN(nt.length)+'자'; }
+            state.psEdit.text=nt; state.psEdit.src='ai';
+          }
+          if(r.cut) toast('⚠ '+f.name+': 글이 길어 끝부분이 잘렸을 수 있어요. 나눠서 다시 읽어 주세요.');
+        }
+        const m=document.getElementById('psOcrMsg'); if(m) m.textContent=`✓ ${done}개 파일을 읽었어요 (약 ${Math.max(1,Math.round(won))}원). 틀린 글자를 고친 뒤 💾 저장을 눌러 주세요.`;
+      }catch(e){
+        console.error(e); const m=document.getElementById('psOcrMsg'); if(m) m.textContent='⚠ '+e.message;
+        alert('글자를 읽지 못했어요.\n'+e.message);
+      }finally{ const b=document.getElementById('psOcrBtn'); if(b) b.disabled=false; }
+    };
+  }
+}
+// 인쇄: 지금 보고 있는 교과서(또는 목록·검색 결과)의 원문
+function psPrintBody(){
+  const view=state.psView||'book', q=String(state.psQ||'').trim().toLowerCase().replace(/\s+/g,' ');
+  let list=psAll();
+  if(q) list=list.filter(p=>psSearchKey(p).includes(q));
+  else if(view==='book') list=list.filter(p=>p.kind==='tb' && psBookKey(p.grade,p.book)===state.psBook);
+  else if(view!=='all') list=list.filter(p=>p.kind===view);
+  list.sort(psSortCmp);
+  if(!list.length) return '<div class="empty">인쇄할 지문이 없어요.</div>';
+  return `<h2 style="margin:0 0 12px">📚 지문 저장소</h2>`+list.map(p=>`<div style="break-inside:avoid;margin-bottom:16px"><div style="font-weight:800;border-bottom:1.5px solid #333;padding-bottom:3px;margin-bottom:6px">[${esc(PS_KIND_SHORT[p.kind]||'')}] ${esc(psLabel(p))}${p.school?' · '+esc(p.school):''}</div><div style="white-space:pre-wrap;font-size:11pt;line-height:1.6">${esc(p.text||'')}</div></div>`).join('');
+}
 function renderExamAnalysis(){
+  if(state.eaSub==='passages') return eaSubTabsHTML()+renderPassages();
   if(state.eaSub==='trend') return (state.etMode&&state.etMode!=='list'?'':eaSubTabsHTML())+renderEaTrend();
   state.eaMode=state.eaMode||'list';
   if(state.eaMode==='form') return renderEaForm();
@@ -18198,6 +18692,7 @@ function bindExamAnalysis(){
   const v=document.getElementById('view');
   v.querySelectorAll('.eaSubBtn').forEach(b=>b.onclick=()=>{ state.eaSub=b.dataset.sub; render(true); });
   if(state.eaSub==='trend'){ bindEaTrend(); return; }
+  if(state.eaSub==='passages'){ bindPassages(); return; }
   if(state.eaMode==='form'){ bindEaForm(); return; }
   if(state.eaMode==='view'){
     const back=v.querySelector('#eaBackBtn'); if(back) back.onclick=()=>{ state.eaMode='list'; render(true); };
@@ -20454,6 +20949,7 @@ function reportHTML(){
     const eaSid=state.eaStudentViewId;
     // 학생 한 명만 따로 보고 있으면 그 학생 리포트만 그대로 인쇄하고, 전체 리포트를 보고 있으면 화면에서 고른
     // "인쇄에 포함할 항목"(전체 분석표 여부·어느 학생들) 선택을 반영해서 인쇄・엑셀 결과를 만든다.
+    if(state.eaSub==='passages'){ body=psPrintBody(); } else
     if(state.eaSub==='trend'){
       // 동향 분석 리포트 탭에서는 열려 있는 리포트를 인쇄한다(색이 빠지지 않게 배경색 인쇄 강제)
       const tr=(state.etMode==='view')?eaTrendFind(state.etViewId):null;
@@ -20554,7 +21050,7 @@ function render(keepOpen){
     _lastRenderTab=state.tab;
     // 내신분석 메뉴는 열었을 때 처음 한 번만 서버 자료를 불러온다(그 전엔 동기화에서 제외)
     try{
-      if(state.tab==='examrpt' && syncOn() && !(lazyLoaded.examAnalysis && lazyLoaded.examTrends) && !lazyBusy){
+      if(state.tab==='examrpt' && syncOn() && !LAZY_FIELDS.every(f=>lazyLoaded[f]) && !lazyBusy){
         ensureLazy(LAZY_FIELDS).then(ok=>{ if(ok && state.tab==='examrpt' && !isEditingNow()) render(true); });
       }
     }catch(e){}
