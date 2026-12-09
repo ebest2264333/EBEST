@@ -18597,7 +18597,18 @@ function ttgNormWordSlot(tr, raw){
   const t=String(raw||'').replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')');
   if(/^\d+\([A-Za-z가-힣]{2,}\)$/.test(t)) return {text:t, langWT:false};
   if(t==='어학실') return {text:'어학실', langWT:true};
+  // "어학실 (MT.EL)" — 어학실 단어시험 + 담당 선생님 코드(여럿이면 합반의 반마다 한 분씩: JM 1,2 → JM1은 MT, JM2는 EL)
+  const m=t.match(/^어학실\(([A-Za-z가-힣]{2,}(?:[.,·\/][A-Za-z가-힣]{2,})*)\)$/);
+  if(m) return {text:t, langWT:true, codes:m[1].split(/[.,·\/]/)};
   return null;
+}
+// 선생님 코드 → 이름. 똑같은 코드가 없으면, 글자 순서대로 들어 있는 코드가 딱 하나일 때 그 선생님으로 본다(예: MT → MAT)
+function ttgCodeTeacher(code, codeMap){
+  const c=String(code||'').trim().toUpperCase(); if(!c) return null;
+  if(codeMap[c]) return codeMap[c];
+  const sub=(sh,lo)=>{ if(sh[0]!==lo[0]) return false; let i=0; for(const ch of lo){ if(ch===sh[i]) i++; if(i===sh.length) return true; } return false; };
+  const hits=Object.keys(codeMap).filter(k=>k.length>c.length && sub(c,k));
+  return hits.length===1?codeMap[hits[0]]:null;
 }
 // 등록된 반과 한 글자만 다른 이름(오타·오인식)은 그 반으로 교정한다(후보가 하나일 때만). 교정한 내역을 돌려준다.
 function ttgSnapNames(results, known){
@@ -18656,11 +18667,20 @@ function ttgParseWorkbook(ws, colorMap, codeMap){
             const slot=ttgNormWordSlot(tr, ttgCellText(cell.value)); if(!slot) continue;
             const cellText=slot.text;
             { const dkey=[day,classNameOf[c],tr.start,tr.end,cellText.replace(/\s+/g,'')].join('|'); if(seenCells.has(dkey)) continue; seenCells.add(dkey); }
+            if(slot.langWT && slot.codes && slot.codes.length){
+              // 담당이 여럿이면 각각 한 줄씩 — 적용할 때 합반의 반 순서대로 한 분씩 나눠 넣는다(wtIdx)
+              slot.codes.forEach((cd,i)=>{
+                const t=ttgCodeTeacher(cd,codeMap);
+                if(!t) unresolved.push({day,className:classNameOf[c],reason:'code',code:cd,text:cellText});
+                results.push({day, className:classNameOf[c], subject:'단어시험', room:'어학실', teacher:t, time:tr.start+'-'+tr.end, isWordTest:true, wtIdx:i, wtN:slot.codes.length});
+              });
+              continue;
+            }
             const parsed=slot.langWT ? {subject:'단어시험', room:'어학실', code:null, isWordTest:true} : ttgParseCell(cellText);
             if(!parsed) continue;
             let teacher=null;
             if(parsed.code){
-              teacher=codeMap[parsed.code.toUpperCase()]||null;
+              teacher=ttgCodeTeacher(parsed.code,codeMap);
               if(!teacher) unresolved.push({day,className:classNameOf[c],reason:'code',code:parsed.code,text:cellText});
             } else if(!parsed.isWordTest){
               const ck=ttgColorKey(cell.fill);
@@ -18711,7 +18731,7 @@ function ttgMergedNameCandidates(nm){
   if(!nm.includes(',')) return [nm];
   const parts=nm.split(',').map(s=>s.trim()).filter(Boolean);
   const prefixM=parts[0] && parts[0].match(/^(\D+)/);
-  const prefix=prefixM?prefixM[1]:'';
+  const prefix=prefixM?prefixM[1].trim():''; // "JM 1,2" → JM1, JM2 (띄어쓰기는 빼고)
   return parts.map(p=>/^\d+$/.test(p) && prefix ? prefix+p : p);
 }
 const TTG_KEY_SEP='␟'; // 반이름과 요일을 합쳐 매칭 대상 선택의 단위 키로 쓴다("이름" 하나가 아니라 "이름+요일" 단위로 반영할 반을 따로 고를 수 있도록)
@@ -18750,7 +18770,8 @@ function ttgAutoMatchClasses(nm, existing){
   // 2) 콤마로 나눈 후보들 각각에 대해 정확히 일치하는 반을 찾아 전부 매칭(합반이면 여러 개가 동시에 매칭될 수 있음)
   const candidates=ttgMergedNameCandidates(nm);
   const hits=[];
-  candidates.forEach(cand=>{ const hit=existing.find(c=>c.name.trim()===cand.trim()); if(hit && !hits.includes(hit.name)) hits.push(hit.name); });
+  const ns=x=>String(x||'').replace(/\s+/g,'').toUpperCase(); // 띄어쓰기·대소문자 차이는 무시("JM 1" = "JM1")
+  candidates.forEach(cand=>{ const hit=existing.find(c=>c.name.trim()===cand.trim())||existing.find(c=>ns(c.name)===ns(cand)); if(hit && !hits.includes(hit.name)) hits.push(hit.name); });
   return hits;
 }
 function ttgParseSheet(academy, wb, sheetName, examOnly){
@@ -19178,10 +19199,13 @@ function ttgDiffFor(targetCls, x){
   return {status: changed?'changed':'same', oldTime, oldRoom, oldTeacher};
 }
 // 합반이면 매칭 대상 반이 여러 개일 수 있어서, 그중 대표(첫번째)를 기준으로 미리보기 비교를 보여준다 (실제 적용은 선택된 반 전부에 똑같이 반영됨)
-function ttgDiffForTargets(targetClses, x){ return ttgDiffFor(targetClses[0]||null, x); }
+function ttgDiffForTargets(targetClses, x){
+  if(x.wtN>1){ const i=Math.min(x.wtIdx||0, Math.max(0,targetClses.length-1)); x._tn=targetClses[i]?targetClses[i].name:''; return ttgDiffFor(targetClses[i]||null, x); }
+  return ttgDiffFor(targetClses[0]||null, x);
+}
 function ttgDiffLine(x, diff){
   const newPart=`${esc(x.time)}${x.room?' · 🚪'+esc(x.room):''}${x.teacher?' · 👤'+esc(x.teacher):' · <span style="color:#c0392b">담당 미지정</span>'}`;
-  const head=`${esc(x.day)} · ${esc(x.subject)}`;
+  const head=`${esc(x.day)} · ${esc(x.subject)}${x.wtN>1&&x._tn?' <b style="color:#6366f1">('+esc(x._tn)+')</b>':''}`;
   if(diff.status==='new') return `${head} · <span style="color:#2e7d32;font-weight:700">🆕 신규</span> ${newPart}`;
   if(diff.status==='same') return `<span style="color:#b3b8c4">${head} · 변경없음 ${newPart}</span>`;
   const oldPart=`${esc(diff.oldTime)||'(시간 없음)'}${diff.oldRoom?' · 🚪'+esc(diff.oldRoom):''}${diff.oldTeacher?' · 👤'+esc(diff.oldTeacher):''}`;
@@ -19270,9 +19294,10 @@ function applyTtGridUpdate(){
   const perTarget={};
   Object.keys(byKey).forEach(key=>{
     const targets=g.classMap[key]||[]; if(!targets.length) return;
-    targets.forEach(target=>{
+    targets.forEach((target,ti)=>{
       perTarget[target]=perTarget[target]||[];
       byKey[key].forEach(x=>{
+        if(x.wtN>1 && (x.wtIdx||0)!==Math.min(ti, x.wtN-1)) return; // "어학실 (MT.EL)": 합반의 반 순서대로 한 분씩
         // 과목명은 대소문자·띄어쓰기 차이(예: "Gr" vs "GR")가 있어도 같은 과목으로 보고 묶는다 — 엑셀이 요일 구역마다
         // 따로 입력돼 있어서 같은 과목인데 표기가 살짝 다르게 적히는 경우가 실제로 많았음.
         let group=perTarget[target].find(gr=>norm(gr.subject)===norm(x.subject) && gr.time===x.time && (gr.room||'')===(x.room||'') && (gr.teacher||'')===(x.teacher||''));
@@ -19347,12 +19372,50 @@ function applyTtGridUpdate(){
     if(allDays.size) c.days=[...allDays].sort((a,b)=>TTG_DAYS.indexOf(a)-TTG_DAYS.indexOf(b)).join(',');
     c.updatedAt=Date.now();
   });
+  // 🔗 합반 자동 설정 — 머리글이 "JM 1,2"처럼 적혀 있고 모든 요일에 같은 반들로 연결됐으면, 두 번째 반부터 첫 번째 반의 합반으로 표시한다.
+  // (그 반이 다른 요일엔 따로 수업하면 일부 요일만 합반이라 건드리지 않는다)
+  const mergeDone=[];
+  {
+    const rawDays={}, usedBy={};
+    g.results.forEach(x=>{ (rawDays[x.className]=rawDays[x.className]||new Set()).add(x.day); });
+    Object.keys(byKey).forEach(key=>{ const nm=key.split(TTG_KEY_SEP)[0]; (g.classMap[key]||[]).forEach(t=>{ (usedBy[t]=usedBy[t]||new Set()).add(nm); }); });
+    Object.keys(rawDays).forEach(nm=>{
+      if(!nm.includes(',')) return;
+      const days=[...rawDays[nm]]; const sig=d=>JSON.stringify(g.classMap[ttgKey(nm,d)]||[]);
+      if(days.some(d=>sig(d)!==sig(days[0]))) return;
+      const tg=g.classMap[ttgKey(nm,days[0])]||[]; if(tg.length<2) return;
+      if(tg.some(t=>usedBy[t] && usedBy[t].size>1)) return;
+      const cls=tg.map(t=>{ const c0=existing.find(x=>x.name===t); return c0?(realArr.find(x=>x._id===c0._id)||null):null; });
+      if(cls.some(c=>!c)) return;
+      const ids=new Set(cls.map(c=>c._id));
+      if(cls.filter(c=>c.mergedWith && ids.has(c.mergedWith)).length>=cls.length-1) return; // 이미 서로 합반
+      const head=cls[0];
+      if(ids.has(head.mergedWith)){ head.mergedWith=''; head.updatedAt=Date.now(); }
+      cls.slice(1).forEach(c=>{ if(c.mergedWith!==head._id){ c.mergedWith=head._id; c.updatedAt=Date.now(); } });
+      mergeDone.push(tg.join('+'));
+    });
+  }
+  // 📖 단어시험 담당 자동 설정 — 시간표의 단어시험 칸에 적힌 선생님을 그 반의 단어시험 담당으로(요일마다 다르면 요일별로)
+  const dutyDone=[];
+  Object.keys(perTarget).forEach(target=>{
+    const c0=existing.find(x=>x.name===target); if(!c0) return;
+    const c=realArr.find(x=>x._id===c0._id); if(!c) return;
+    const byDay={}, wtDays=new Set();
+    perTarget[target].forEach(gr=>{ if(gr.subject==='단어시험') gr.days.forEach(d=>wtDays.add(d)); });
+    perTarget[target].forEach(gr=>{ if(gr.subject!=='단어시험' || !gr.teacher) return; const t=(store.teachers[g.academy]||[]).find(tt=>tt.name===gr.teacher); if(!t) return; gr.days.forEach(d=>{ byDay[d]=t.id; }); });
+    const ds=Object.keys(byDay); if(!ds.length) return;
+    const ids=[...new Set(ds.map(d=>byDay[d]))];
+    const before=JSON.stringify([c.wordDuty||'', c.wordDutyByDay||{}]);
+    if(ids.length===1 && ds.length===wtDays.size){ c.wordDuty=ids[0]; /* 담당이 안 적힌 단어시험 요일이 있으면 기본 담당은 건드리지 않고 요일별로만 */ if(c.wordDutyByDay){ ds.forEach(d=>{ delete c.wordDutyByDay[d]; }); } }
+    else { c.wordDutyByDay=Object.assign({}, c.wordDutyByDay||{}); ds.forEach(d=>{ c.wordDutyByDay[d]=byDay[d]; }); }
+    if(JSON.stringify([c.wordDuty||'', c.wordDutyByDay||{}])!==before){ c.updatedAt=Date.now(); dutyDone.push(target); }
+  });
   const clsN=touchedClasses.size;
   if(upV) upV.updatedAt=Date.now();
   save();
   state.ttGrid=null;
   render();
-  alert((upV?`[${upV.name}] 버전에 `:'')+`반영 완료! 반 ${clsN}개, 과목 항목 ${subN}개가 갱신됐습니다.`+(g.replaceAll?`\n(기존 시간표가 있던 반 ${clearedN}개는 먼저 비우고 새로 적용했습니다)`:''));
+  alert((mergeDone.length?'🔗 합반 자동 설정: '+mergeDone.join(', ')+'\n':'')+(dutyDone.length?'📖 단어시험 담당 자동 설정: '+dutyDone.join(', ')+'\n':'')+(upV?`[${upV.name}] 버전에 `:'')+`반영 완료! 반 ${clsN}개, 과목 항목 ${subN}개가 갱신됐습니다.`+(g.replaceAll?`\n(기존 시간표가 있던 반 ${clearedN}개는 먼저 비우고 새로 적용했습니다)`:''));
 }
 // 이 브라우저(기기)에 저장된 store의 항목별 크기를 대략 추정한다 — localStorage 저장 실패(용량 초과)를 진단할 때 사용
 function storeFieldSizes(){
