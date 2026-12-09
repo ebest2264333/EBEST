@@ -16377,7 +16377,7 @@ function eaQuestionHTML(q){ return eaSanitizeNoteHTML(eaNoteInitialHTML(q||''));
 /* ---------- 내신 분석: 시험지 업로드(Firebase Storage) + AI 분석 ---------- */
 const EA_PAPER_MAX_BYTES=30*1024*1024; // Claude 분석 용량 한도(약 32MB)에 맞춤
 function eaAiKey(){ try{ return localStorage.getItem('ebest_ai_key')||''; }catch(e){ return ''; } }
-function eaAiModel(){ try{ return localStorage.getItem('ebest_ai_model')||'claude-haiku-4-5'; }catch(e){ return 'claude-haiku-4-5'; } }
+function eaAiModel(){ try{ return localStorage.getItem('ebest_ai_model')||'claude-haiku-5-5'; }catch(e){ return 'claude-haiku-5-5'; } }
 // API 키는 이 기기 브라우저에만 저장한다(DB·다른 선생님 기기와 공유되지 않음)
 function eaAiAskKey(force){
   const cur=eaAiKey();
@@ -16493,12 +16493,13 @@ function eaPapersFormHTML(d){
       <div style="font-size:.72rem;color:var(--sub);margin-top:8px">※ AI가 읽어낸 추정 결과예요. "문항 입력에 반영"을 누르면 아래 카테고리·문항이 이 결과로 채워지니 확인 후 수정해서 저장하세요.</div>
     </div>`;
   }
+  if(papers.length) h+=eaCmpFormHTML(d);
   return h+'</div>';
 }
 // 리포트(보기) 화면의 시험지·AI 분석 영역
 function eaAiReportHTML(entry){
   const papers=entry.papers||[], a=entry.aiAnalysis;
-  if(!papers.length && !a) return '';
+  if(!papers.length && !a && !entry.srcCompare) return '';
   let h=`<div style="border:1.5px solid var(--line);border-radius:10px;margin-bottom:18px;overflow:hidden;page-break-inside:avoid;break-inside:avoid">
     <div style="background:#2b3648;color:#fff;padding:8px 14px;font-weight:800;font-size:.84rem">🤖 시험지 · AI 분석</div>
     <div style="padding:12px 14px">`;
@@ -16508,7 +16509,253 @@ function eaAiReportHTML(entry){
       ${(a.keyPoints||[]).length?`<ul style="margin:8px 0 0;padding-left:20px;font-size:.84rem;line-height:1.65">${a.keyPoints.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}
       <div style="font-size:.7rem;color:var(--sub);margin-top:8px">AI 추정 분석 · ${esc(a.model||'')} · ${new Date(a.at||Date.now()).toLocaleDateString('ko-KR')}</div>`;
   }
+  if(entry.srcCompare) h+=eaCmpResultHTML(entry.srcCompare, true);
   return h+'</div></div>';
+}
+/* ---------- 내신 분석: 원문 대조 (시험지 여러 장 → 한 시험지로 묶어서, 지문 저장소의 원문과 문항별로 비교) ----------
+   결과는 entry.srcCompare = {at, model, paperIds, passages:[{key,id,kind,label}], meta, summary, keyPoints, questions:[...], usage, won} */
+const EA_CMP_MODELS=[
+  {id:'claude-haiku-5-5', label:'Haiku 5.5 (기본 · 저렴)', in:0.10, out:0.50},
+  {id:'claude-sonnet-5-5', label:'Sonnet 5.5 (변형 문항까지 더 정확)', in:2, out:10},
+  {id:'claude-opus-5-5', label:'Opus 5.5', in:4, out:20}
+];
+const EA_CMP_TYPES=['교과서','프린트·부교재','외부','미확인'];
+const EA_CMP_TYPE_COLOR={'교과서':'#2e5fb7','프린트·부교재':'#c27c0e','외부':'#7c3aed','미확인':'#94a3b8'};
+const EA_CMP_KIND_TYPE={tb:'교과서', print:'프린트·부교재', ext:'외부'};
+function eaCmpModel(){ let m=''; try{ m=localStorage.getItem('ebest_cmp_model')||''; }catch(e){} return EA_CMP_MODELS.some(x=>x.id===m) ? m : EA_CMP_MODELS[0].id; }
+function eaCmpModelInfo(id){ return EA_CMP_MODELS.find(x=>x.id===id) || EA_CMP_MODELS[0]; }
+function eaGradeKey(d){
+  const g=String(d.grade||'').trim(); const n=psGradeNorm(g);
+  if(/^(중|고)[1-3]$/.test(n)) return n;
+  const m=g.match(/([1-3])/); return m ? (eaDept(d)==='고등'?'고':'중')+m[1] : '';
+}
+// 시험범위에서 과 번호 뽑기 — "1~3과", "L1-L3", "Lesson 1, 2", "2과" 등. 못 찾으면 null(모든 과)
+function eaRangeLessons(range){
+  const s=String(range||''); const set=new Set();
+  const add=(a,b)=>{ a=+a; b=+b; if(!(a>0) || !(b>0) || b<a || b-a>12) return; for(let i=a;i<=b;i++) set.add(String(i)); };
+  const hasCtx=/(과|lesson|단원|unit|\bL\s*\d)/i.test(s);
+  if(!hasCtx) return null;
+  let m;
+  const reA=/(?:lesson|les\.?|unit|\bL|\bU)\s*(\d{1,2})\s*[~\-–]\s*(?:lesson|les\.?|unit|L|U)?\s*(\d{1,2})/gi;
+  while((m=reA.exec(s))) add(m[1],m[2]);
+  const reB=/(\d{1,2})\s*(?:과)?\s*[~\-–]\s*(\d{1,2})\s*(?:과|단원)/g;
+  while((m=reB.exec(s))) add(m[1],m[2]);
+  const reC=/(?:lesson|les\.?|unit|\bL|\bU)\s*(\d{1,2}(?:\s*[,·&]\s*(?:L\s*)?\d{1,2})*)(?!\d)(?!\s*[~\-–])/gi;
+  while((m=reC.exec(s))) m[1].split(/[,·&]/).forEach(x=>{ const n=x.replace(/\D/g,''); if(n) set.add(String(+n)); });
+  const reD=/(\d{1,2})\s*(?:과|단원)/g;
+  while((m=reD.exec(s))) set.add(String(+m[1]));
+  const reE=/(\d{1,2})\s*,\s*(?=\d{1,2}\s*(?:,|과))/g;
+  while((m=reE.exec(s))) set.add(String(+m[1]));
+  return set.size ? set : null;
+}
+function eaBookMatch(book, textbook){
+  const a=norm(book).replace(/[()（）]/g,''), b=norm(textbook).replace(/[()（）]/g,'');
+  if(!a || !b) return false;
+  if(b.includes(a) || a.includes(b)) return true;
+  const head=a.split(/[(\[]/)[0].slice(0,4);
+  return head.length>=2 && b.includes(head);
+}
+// 학교·학년·교과서·시험범위로 대조할 원문을 자동으로 고른다
+function eaCmpAuto(d){
+  const g=eaGradeKey(d), lessons=eaRangeLessons(d.examRange), sch=norm(d.school);
+  return psAll().filter(p=>{
+    if(p.kind==='tb') return (!g || p.grade===g) && eaBookMatch(p.book, d.textbook) && (!lessons || !/^\d+$/.test(String(p.lesson||'')) || lessons.has(String(p.lesson)));
+    if(p.kind==='print') return !!sch && (norm(p.school)===sch || norm(p.book).includes(sch)) && (!p.grade || !g || p.grade===g);
+    return false;
+  }).sort(psSortCmp).map(p=>p.id);
+}
+function eaCmpSelIds(d){ return Array.isArray(d.cmpPassageIds) ? d.cmpPassageIds.filter(id=>psFind(id)) : eaCmpAuto(d); }
+function eaCmpPaperIds(d){ const all=(d.papers||[]).map(p=>p.id); return Array.isArray(d.cmpPaperIds) ? d.cmpPaperIds.filter(id=>all.includes(id)) : all; }
+function eaCmpShortLabel(p){ return (EA_CMP_KIND_TYPE[p.kind]||'')+' · '+psLabel(p); }
+function eaCmpEstimate(d){
+  const papers=(d.papers||[]).filter(p=>eaCmpPaperIds(d).includes(p.id));
+  let paperTok=0;
+  papers.forEach(p=>{ const pdf=/pdf/i.test(p.mime||'')||/\.pdf$/i.test(p.fileName||''); paperTok+= pdf ? Math.min(12,Math.max(1,Math.round((p.size||0)/250000)))*2500 : 1700; });
+  const chars=eaCmpSelIds(d).reduce((n,id)=>n+String((psFind(id)||{}).text||'').length,0);
+  const inTok=paperTok+Math.round(chars/4)+2500, outTok=9000;
+  const mi=eaCmpModelInfo(eaCmpModel());
+  return {inTok, outTok, chars, won:(inTok*mi.in+outTok*mi.out)/1e6*PS_WON_PER_USD};
+}
+function eaCmpFormHTML(d){
+  const papers=d.papers||[]; if(!papers.length) return '';
+  const pSel=eaCmpPaperIds(d), sel=eaCmpSelIds(d), auto=!Array.isArray(d.cmpPassageIds);
+  const est=eaCmpEstimate(d), model=eaCmpModel();
+  const chip='display:inline-flex;align-items:center;gap:4px;font-size:.74rem;border:1px solid var(--line);border-radius:14px;padding:2px 4px 2px 9px;margin:2px;background:#fff';
+  // 더하기 목록: 교재 묶음 + 낱개
+  const groups={}; psAll().forEach(p=>{ const k=p.kind+'|'+psBookKey(p.grade,p.book); (groups[k]=groups[k]||{kind:p.kind,grade:p.grade,book:p.book,ids:[]}).ids.push(p.id); });
+  const gList=Object.entries(groups).sort((a,b)=>(['tb','print','ext'].indexOf(a[1].kind)-['tb','print','ext'].indexOf(b[1].kind)) || (psGradeIdx(a[1].grade)-psGradeIdx(b[1].grade)) || String(a[1].book).localeCompare(String(b[1].book),'ko'));
+  const opts=gList.map(([k,g])=>`<option value="g:${esc(k)}">＋ ${esc(PS_KIND_SHORT[g.kind])} · ${esc(g.grade)} ${esc(g.book)} — 전체 ${g.ids.length}개</option>`).join('')
+    + psAll().filter(p=>!sel.includes(p.id)).sort(psSortCmp).slice(0,400).map(p=>`<option value="p:${esc(p.id)}">　${esc(eaCmpShortLabel(p))}</option>`).join('');
+  let h=`<div id="eaCmpBox" style="margin-top:12px;border-top:1.5px solid var(--line);padding-top:10px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+      <span style="font-size:.84rem;font-weight:800">🔎 원문 대조</span>
+      <span style="font-size:.72rem;color:var(--sub)">시험지 여러 장을 한 시험지로 묶어서, 지문 저장소의 원문과 문항별로 비교해요</span></div>
+    <div style="font-size:.76rem;font-weight:700;color:var(--sub);margin:6px 0 2px">① 한 시험지로 묶을 시험지</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 14px">${papers.map(p=>`<label style="font-size:.8rem;display:flex;align-items:center;gap:4px"><input type="checkbox" class="eaCmpPaper" data-pid="${esc(p.id)}"${pSel.includes(p.id)?' checked':''}> ${esc(p.fileName)}</label>`).join('')}</div>
+    <div style="font-size:.76rem;font-weight:700;color:var(--sub);margin:10px 0 2px">② 대조할 원문 <span style="font-weight:400">${sel.length}개 · ${psFmtN(est.chars)}자${auto?' · 학교·학년·교과서·시험범위로 자동 선택':''}</span>
+      ${auto?'':'<button type="button" class="btn small" id="eaCmpAutoBtn" style="margin-left:6px;font-size:.7rem;padding:2px 8px">↺ 자동 선택으로</button>'}
+      ${sel.length?'<button type="button" class="btn small" id="eaCmpClearBtn" style="margin-left:4px;font-size:.7rem;padding:2px 8px">모두 빼기</button>':''}</div>
+    <div style="max-height:150px;overflow:auto">${sel.length?sel.map(id=>{ const p=psFind(id); return `<span style="${chip}">${esc(eaCmpShortLabel(p))}<button type="button" class="eaCmpRm" data-id="${esc(id)}" title="빼기" style="border:0;background:none;cursor:pointer;color:#b91c1c;font-weight:800;padding:0 4px">✕</button></span>`; }).join(''):`<span style="font-size:.78rem;color:#8b93a7">${psAll().length?'고른 원문이 없어요. 아래에서 더해 주세요. (교과서 칸에 출판사명을 적어 두면 자동으로 골라요)':'지문 저장소가 비어 있어요. 📚 지문 저장소 탭에서 먼저 원문을 올려 주세요.'}</span>`}</div>
+    ${psAll().length?`<select id="eaCmpAdd" style="margin-top:4px;max-width:100%;padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.78rem"><option value="">＋ 원문 더하기…</option>${opts}</select>`:''}
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <span style="font-size:.76rem;font-weight:700;color:var(--sub)">③ 모델</span>
+      <select id="eaCmpModel" style="padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.8rem">${EA_CMP_MODELS.map(m=>`<option value="${m.id}"${m.id===model?' selected':''}>${esc(m.label)}</option>`).join('')}</select>
+      <span style="font-size:.74rem;color:var(--sub)">예상 약 ${psFmtN(Math.max(1,Math.round(est.won)))}원 (입력 약 ${psFmtN(Math.round(est.inTok/1000))}천 토큰 · 시험지 쪽수에 따라 달라요)</span>
+      <button type="button" class="btn primary small" id="eaCmpRunBtn" style="margin-left:auto"${pSel.length?'':' disabled'}>🔎 원문 대조 분석</button>
+    </div>`;
+  if(d.srcCompare) h+=eaCmpResultHTML(d.srcCompare, false);
+  return h+'</div>';
+}
+function eaCmpPrompt(d, plist){
+  const catList=(eaDept(d)==='고등'?EA_DEFAULT_CATEGORIES_HS:EA_DEFAULT_CATEGORIES).join(', ');
+  const src=plist.length ? plist.map(x=>`[${x.key}] ${x.label}\n${x.text}`).join('\n\n') : '(제공된 원문 없음)';
+  return `당신은 한국 영어학원의 내신 분석 전문가입니다. 첨부한 파일들은 모두 "한 시험지"의 여러 쪽입니다(순서대로). 아래 [원문 목록]과 시험 문항을 하나씩 비교해서, 각 문항이 어느 원문에서 나왔는지와 얼마나 바꿨는지 판단하세요.
+${d.school||d.grade||d.textbook?`[시험 정보] 학교: ${d.school||'-'} · 학년: ${d.grade||'-'} · 교과서: ${String(d.textbook||'-').slice(0,200)} · 시험범위: ${String(d.examRange||'-').slice(0,200)}\n`:''}
+[원문 목록]
+${src}
+
+아래 JSON 형식으로만 답하세요(설명·마크다운·코드펜스 금지).
+{
+  "school": "학교명(알 수 없으면 빈 문자열)", "grade": "학년", "examTitle": "시험명", "examRange": "시험범위(알 수 있으면)",
+  "summary": "원문을 어떻게 활용해 출제했는지 중심으로 출제 경향 3~5문장",
+  "keyPoints": ["수업·보강에 쓸 핵심 포인트 3~6개"],
+  "questions": [
+    {"no": "문항번호(예: 1, 서술형1)", "points": 배점(숫자, 안 보이면 0), "difficulty": "하|중하|중|중상|상", "category": "유형",
+     "summary": "문항이 묻는 내용 한 줄", "source": "가장 많이 겹치는 원문 번호(예: P3). 목록에 없으면 빈 문자열",
+     "sourceNote": "source가 비었을 때 추정 출처(예: 모의고사 추정, 교과서 밖 지문). 있으면 빈 문자열",
+     "match": 0~100 (문항 지문·보기 문장 중 원문과 같은 비율 추정), "change": "그대로|일부|많이", "changeNote": "어떻게 바꿨는지 짧게(예: 어휘 바꿈·문장 순서 섞음·요약)"}
+  ]
+}
+규칙:
+- 시험지의 모든 문항을 빠짐없이, 번호 순서대로 넣으세요.
+- source는 [원문 목록]의 번호만 쓰세요. 지어내지 마세요. 확실하지 않으면 빈 문자열로 두고 sourceNote에 추정을 적으세요.
+- change: 원문 문장을 거의 그대로 쓰면 "그대로", 일부 문장·어휘·순서를 바꾸면 "일부", 다시 쓰거나 요약·재구성했으면 "많이". 원문이 없으면 빈 문자열.
+- 어휘·문법 단독 문항도 예문이 원문 문장과 겹치면 그 원문을 source로 적으세요.
+- 유형(category)은 가능하면 다음 중에서 고르세요: ${catList}
+- 난도는 추정이므로 보수적으로 판단하세요.`;
+}
+function eaCmpNormalize(r, plist){
+  const byKey={}; plist.forEach(x=>byKey[x.key.toUpperCase()]=x);
+  const qs=(Array.isArray(r.questions)?r.questions:[]).filter(q=>q && typeof q==='object').map(q=>{
+    const k=String(q.source||'').trim().toUpperCase().replace(/^\[|\]$/g,''); const hit=byKey[k];
+    const ch=String(q.change||'').trim();
+    return {no:String(q.no==null?'':q.no), points:(Number(q.points)>0?Number(q.points):0), difficulty:(EA_DIFF_OPTIONS.includes(q.difficulty)?q.difficulty:''),
+      category:String(q.category||'기타').slice(0,40), summary:String(q.summary||'').slice(0,300),
+      type: hit ? (EA_CMP_KIND_TYPE[hit.kind]||'미확인') : '미확인', passageKey: hit?hit.key:'', passageId: hit?hit.id:'', sourceLabel: hit?hit.label:String(q.sourceNote||'').slice(0,80),
+      match: hit ? Math.max(0,Math.min(100,Math.round(Number(q.match)||0))) : 0, change: hit && ['그대로','일부','많이'].includes(ch) ? ch : '', changeNote:String(q.changeNote||'').slice(0,120)};
+  });
+  return qs;
+}
+// 출처별 비중(문항수·배점) — 코드로 계산
+function eaCmpShare(cmp){
+  const qs=(cmp&&cmp.questions)||[]; const out={}; let n=0, pts=0;
+  EA_CMP_TYPES.forEach(t=>out[t]={n:0,pts:0});
+  qs.forEach(q=>{ const t=EA_CMP_TYPES.includes(q.type)?q.type:'미확인'; out[t].n++; out[t].pts+=q.points||0; n++; pts+=q.points||0; });
+  const chg={'그대로':0,'일부':0,'많이':0}; qs.forEach(q=>{ if(chg[q.change]!=null) chg[q.change]++; });
+  const matched=qs.filter(q=>q.passageKey); const avgMatch=matched.length?Math.round(matched.reduce((s,q)=>s+q.match,0)/matched.length):0;
+  return {by:out, n, pts, chg, avgMatch};
+}
+function eaCmpResultHTML(cmp, forReport){
+  const sh=eaCmpShare(cmp), usePts=sh.pts>0;
+  const tot=usePts?sh.pts:sh.n;
+  const bar=EA_CMP_TYPES.filter(t=>sh.by[t].n).map(t=>{ const v=usePts?sh.by[t].pts:sh.by[t].n; const pc=tot?Math.round(v/tot*100):0;
+    return `<div title="${t} ${pc}%" style="width:${tot?v/tot*100:0}%;background:${EA_CMP_TYPE_COLOR[t]};color:#fff;font-size:.72rem;font-weight:800;padding:4px 0;text-align:center;white-space:nowrap;overflow:hidden">${pc>=8?t+' '+pc+'%':''}</div>`; }).join('');
+  const legend=EA_CMP_TYPES.map(t=>`<span style="white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${EA_CMP_TYPE_COLOR[t]};margin-right:4px"></span>${t} ${sh.by[t].n}문항${usePts?' · '+(Math.round(sh.by[t].pts*10)/10)+'점':''}</span>`).join(' &nbsp; ');
+  const th='padding:6px 8px;font-size:.72rem;color:var(--sub);background:#f7f9fc;border-bottom:1.5px solid var(--line);text-align:center;white-space:nowrap';
+  const td='padding:5px 8px;font-size:.78rem;border-bottom:1px solid var(--line);text-align:center;vertical-align:top';
+  const chgColor={'그대로':'#15803d','일부':'#c27c0e','많이':'#b91c1c'};
+  let h=`<div style="margin-top:10px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+      <span style="font-size:.82rem;font-weight:800">🔎 원문 대조 결과</span>
+      <span style="font-size:.7rem;color:var(--sub)">${new Date(cmp.at||Date.now()).toLocaleString('ko-KR')} · ${esc(eaCmpModelInfo(cmp.model).label.split(' (')[0])}${cmp.won?' · 약 '+psFmtN(Math.max(1,Math.round(cmp.won)))+'원':''} · 원문 ${(cmp.passages||[]).length}개 대조</span>
+      ${forReport?'':'<button type="button" class="btn primary small" id="eaCmpApplyBtn" style="margin-left:auto">📥 문항 입력에 반영</button>'}
+    </div>
+    <div style="font-size:.74rem;color:var(--sub);margin-bottom:3px">출처별 비중 (${usePts?'배점':'문항 수'} 기준)</div>
+    <div style="display:flex;border-radius:7px;overflow:hidden;border:1px solid var(--line);margin-bottom:4px">${bar||'<div style="padding:4px 8px;font-size:.74rem;color:var(--sub)">문항 없음</div>'}</div>
+    <div style="font-size:.74rem;line-height:1.8">${legend}</div>
+    <div style="font-size:.74rem;color:var(--sub);margin:2px 0 8px">변형: 그대로 ${sh.chg['그대로']} · 일부 ${sh.chg['일부']} · 많이 ${sh.chg['많이']} · 원문 있는 문항 평균 일치율 ${sh.avgMatch}%</div>
+    ${cmp.summary?`<div style="font-size:.84rem;line-height:1.55;white-space:pre-wrap;margin-bottom:6px">${esc(cmp.summary)}</div>`:''}
+    ${(cmp.keyPoints||[]).length?`<ul style="margin:0 0 8px;padding-left:20px;font-size:.82rem;line-height:1.6">${cmp.keyPoints.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}
+    <div style="overflow-x:auto;border:1px solid var(--line);border-radius:8px">
+    <table style="border-collapse:collapse;width:100%;min-width:640px"><thead><tr><th style="${th}">번호</th><th style="${th}">유형</th><th style="${th};text-align:left">묻는 내용</th><th style="${th};text-align:left">출처</th><th style="${th}">일치율</th><th style="${th}">변형</th><th style="${th}">난도</th><th style="${th}">배점</th></tr></thead><tbody>
+    ${(cmp.questions||[]).map(q=>`<tr><td style="${td};font-weight:800">${esc(q.no)}</td><td style="${td}">${esc(q.category)}</td><td style="${td};text-align:left">${esc(q.summary)}</td>
+      <td style="${td};text-align:left"><span style="font-size:.66rem;font-weight:800;border-radius:5px;padding:1px 6px;background:${EA_CMP_TYPE_COLOR[q.type]||'#94a3b8'};color:#fff;margin-right:4px;white-space:nowrap">${esc(q.type)}</span>${esc(q.sourceLabel||'')}</td>
+      <td style="${td}">${q.passageKey?q.match+'%':'—'}</td><td style="${td};color:${chgColor[q.change]||'#8b93a7'};font-weight:700" title="${esc(q.changeNote||'')}">${esc(q.change||'—')}</td><td style="${td}">${esc(q.difficulty||'')}</td><td style="${td}">${q.points||''}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${forReport?'':'<div style="font-size:.72rem;color:var(--sub);margin-top:6px">※ AI 추정 결과예요. "문항 입력에 반영"을 누르면 아래 카테고리·문항이 이 결과(출처 포함)로 채워져요. 확인·수정 후 저장하세요.</div>'}
+  </div>`;
+  return h;
+}
+async function eaCmpRun(d, onStep){
+  const model=eaCmpModel();
+  const papers=(d.papers||[]).filter(p=>eaCmpPaperIds(d).includes(p.id));
+  if(!papers.length) throw new Error('묶을 시험지를 하나 이상 골라 주세요.');
+  const blocks=[]; let bytes=0;
+  for(let i=0;i<papers.length;i++){
+    const p=papers[i]; if(onStep) onStep(`시험지 불러오는 중 (${i+1}/${papers.length})`);
+    const blob=await stoFetchBlob(p); bytes+=blob.size;
+    if(bytes>EA_PAPER_MAX_BYTES) throw new Error('시험지를 모두 합치면 30MB가 넘어요. 몇 장을 빼거나 사진 크기를 줄여 주세요.');
+    const b64=(await stoBlobToDataURL(blob)).split(',')[1];
+    const isPdf=/pdf/i.test(p.mime||'') || /\.pdf$/i.test(p.fileName||'');
+    blocks.push(isPdf ? {type:'document', source:{type:'base64', media_type:'application/pdf', data:b64}}
+      : {type:'image', source:{type:'base64', media_type:(/png|webp/i.test(p.mime||'')?p.mime:'image/jpeg'), data:b64}});
+  }
+  const plist=eaCmpSelIds(d).map((id,i)=>{ const p=psFind(id); return {key:'P'+(i+1), id, kind:p.kind, label:eaCmpShortLabel(p), text:String(p.text||'')}; });
+  if(onStep) onStep('AI가 원문과 대조하는 중… (1~3분)');
+  const r=await psAiCall(model, blocks.concat([{type:'text', text:eaCmpPrompt(d, plist)}]), 16000);
+  const j=eaParseAiJson(r.text);
+  const questions=eaCmpNormalize(j, plist);
+  if(!questions.length) throw new Error('AI가 문항을 찾지 못했어요. 시험지가 잘 보이는지 확인해 주세요.');
+  const u=r.usage||{}, mi=eaCmpModelInfo(model);
+  return {at:Date.now(), model, paperIds:papers.map(p=>p.id), passages:plist.map(x=>({key:x.key,id:x.id,kind:x.kind,label:x.label})),
+    meta:{school:String(j.school||''), grade:String(j.grade||''), examTitle:String(j.examTitle||''), examRange:String(j.examRange||'')},
+    summary:String(j.summary||''), keyPoints:(Array.isArray(j.keyPoints)?j.keyPoints:[]).map(String).slice(0,8), questions,
+    usage:{in:u.input_tokens||0, out:u.output_tokens||0}, won:((u.input_tokens||0)*mi.in+(u.output_tokens||0)*mi.out)/1e6*PS_WON_PER_USD, cut:r.stop==='max_tokens'};
+}
+// 원문 대조 결과 → 카테고리·문항 입력 형식
+function eaCmpToCategories(cmp){
+  const order=[], by={};
+  (cmp.questions||[]).forEach(q=>{ const c=q.category||'기타'; if(!by[c]){ by[c]=[]; order.push(c); }
+    const src=q.type==='미확인' ? ('미확인'+(q.sourceLabel?' ('+q.sourceLabel+')':'')) : q.sourceLabel;
+    by[c].push({no:q.no, points:q.points, difficulty:q.difficulty, summary:q.summary+(q.change?` [${q.type}·${q.change}${q.passageKey?' '+q.match+'%':''}]`:''), source:src}); });
+  return order.map(name=>({name, questions:by[name]}));
+}
+function eaCmpBind(d, v, byId){
+  const refresh=()=>{ const box=v.querySelector('#eaCmpBox'); if(!box) return; box.outerHTML=eaCmpFormHTML(d); bindBox(); };
+  ['eaSchool','eaGrade','eaTextbook','eaRange'].forEach(id=>{ const el=byId(id); if(el) el.addEventListener('change',()=>{ if(!Array.isArray(d.cmpPassageIds)) setTimeout(refresh,0); }); });
+  bindBox();
+  function bindBox(){
+  v.querySelectorAll('.eaCmpPaper').forEach(cb=>cb.onchange=()=>{ d.cmpPaperIds=[...v.querySelectorAll('.eaCmpPaper')].filter(x=>x.checked).map(x=>x.dataset.pid); refresh(); });
+  v.querySelectorAll('.eaCmpRm').forEach(b=>b.onclick=()=>{ d.cmpPassageIds=eaCmpSelIds(d).filter(id=>id!==b.dataset.id); refresh(); });
+  const ab=byId('eaCmpAutoBtn'); if(ab) ab.onclick=()=>{ delete d.cmpPassageIds; refresh(); };
+  const cb=byId('eaCmpClearBtn'); if(cb) cb.onclick=()=>{ d.cmpPassageIds=[]; refresh(); };
+  const add=byId('eaCmpAdd'); if(add) add.onchange=()=>{
+    const val=add.value; if(!val) return; const cur=eaCmpSelIds(d);
+    let ids=[];
+    if(val.startsWith('g:')){ const k=val.slice(2); ids=psAll().filter(p=>(p.kind+'|'+psBookKey(p.grade,p.book))===k).sort(psSortCmp).map(p=>p.id); }
+    else ids=[val.slice(2)];
+    d.cmpPassageIds=cur.concat(ids.filter(id=>!cur.includes(id))); refresh();
+  };
+  const ms=byId('eaCmpModel'); if(ms) ms.onchange=()=>{ try{ localStorage.setItem('ebest_cmp_model', ms.value); }catch(e){} refresh(); };
+  const rb=byId('eaCmpRunBtn'); if(rb) rb.onclick=async()=>{
+    if(!eaAiAskKey(false)) return;
+    if(!eaCmpSelIds(d).length && !confirm('대조할 원문이 없어요. 원문 없이 문항 분석과 출처 추정만 할까요?')) return;
+    if(d.srcCompare && !confirm('이미 있는 원문 대조 결과를 새로 바꿀까요?')) return;
+    const orig=rb.textContent; rb.disabled=true;
+    const step=t=>{ const b=document.getElementById('eaCmpRunBtn'); if(b) b.textContent='⏳ '+t; };
+    try{
+      d.srcCompare=await eaCmpRun(d, step);
+      if(d.srcCompare.cut) alert('AI 답변이 길어서 끝부분이 잘렸을 수 있어요. 빠진 문항이 있으면 Sonnet으로 다시 해 보세요.');
+    }catch(e){ alert('원문 대조에 실패했어요: '+((e&&e.message)||e)); const b=document.getElementById('eaCmpRunBtn'); if(b){ b.disabled=false; b.textContent=orig; } return; }
+    if(state.eaDraft===d){ render(true); toast('🔎 원문 대조 완료 (약 '+psFmtN(Math.max(1,Math.round(d.srcCompare.won||0)))+'원) — 저장을 눌러야 보관돼요'); }
+  };
+  const ap=byId('eaCmpApplyBtn'); if(ap) ap.onclick=()=>{
+    const c=d.srcCompare; if(!c) return;
+    if(!eaCategoriesUntouched(d.categories) && !confirm('지금 입력된 카테고리·문항이 원문 대조 결과로 바뀝니다. (이미 입력한 채점 기록은 새 문항과 연결되지 않아 초기화될 수 있어요) 계속할까요?')) return;
+    try{ eaApplyAiResult(d, {...(c.meta||{}), categories:eaCmpToCategories(c)}); d.scores={}; render(true); toast('📥 원문 대조 결과를 문항에 반영했어요'); }
+    catch(e){ alert(e.message||e); }
+  };
+  }
 }
 function eaBlankEntry(){
   return {
@@ -16680,8 +16927,8 @@ async function eaAiText(content, maxTokens){
   return (j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim();
 }
 // 공통 AI 호출 — JSON 한 덩어리를 돌려받는다
-async function eaAiJson(content, maxTokens){
-  const text=await eaAiText(content, maxTokens);
+async function eaAiJson(content, maxTokens){ return eaParseAiJson(await eaAiText(content, maxTokens)); }
+function eaParseAiJson(text){
   const i0=text.indexOf('{'), i1=text.lastIndexOf('}');
   if(i0<0||i1<=i0){ const e=new Error('AI 응답을 해석하지 못했습니다. 다시 시도해주세요.'+(text?' (AI 답변: '+text.replace(/\s+/g,' ').slice(0,160)+')':' (AI가 빈 답변을 보냈습니다)')); e.noJson=true; throw e; }
   const raw=text.slice(i0,i1+1);
@@ -18665,6 +18912,7 @@ function bindEaForm(){
       render(true); toast('📥 AI 분석 결과를 문항에 반영했어요');
     }catch(e){ alert(e.message||e); }
   };
+  eaCmpBind(d, v, byId);
   const saveBtn=byId('eaSaveBtn');
   if(saveBtn) saveBtn.onclick=()=>{
     if(!(d.school||'').trim() && !(d.examTitle||'').trim()){ alert('학교명이나 시험명 중 하나는 입력해주세요.'); return; }
