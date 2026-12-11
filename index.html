@@ -1385,7 +1385,7 @@ document.addEventListener('focusout', ()=>{
   setTimeout(()=>{
     if(pendingRenderAfterEdit && !isEditingNow()){
       pendingRenderAfterEdit=false;
-      refreshMonthSel(); refreshLoginSel(); render(true);
+      refreshMonthSel(); refreshLoginSel(); renderAuto(true);
     }
   }, 50);
 }, true);
@@ -1647,7 +1647,7 @@ function appBuildSeen(n){
       document.body.appendChild(d);
     }
     const last=+(sessionStorage.getItem('appUpdReloadAt')||0);
-    if(document.hidden && !isEditingNow() && Date.now()-last>30*60000){ sessionStorage.setItem('appUpdReloadAt', String(Date.now())); location.reload(); }
+    if(document.hidden && !isEditingNow() && !formDirty() && Date.now()-last>30*60000){ sessionStorage.setItem('appUpdReloadAt', String(Date.now())); location.reload(); }
   }catch(e){}
 }
 // 서버에서 받은 값 rv를 store[f]에 합친다(받을 때·올리기 직전 둘 다 이 함수 사용)
@@ -1792,7 +1792,7 @@ async function pushShared(){
 function renderAfterRemote(){
   if(isEditingNow()){ pendingRenderAfterEdit=true; return; }
   const scrollY=window.scrollY;
-  try{ refreshMonthSel(); refreshLoginSel(); render(true); }catch(e){ console.error('자동 반영 화면 갱신 오류', e); }
+  try{ refreshMonthSel(); refreshLoginSel(); renderAuto(true); }catch(e){ console.error('자동 반영 화면 갱신 오류', e); }
   window.scrollTo(0, scrollY);
 }
 async function forcePushShared(){
@@ -1920,7 +1920,7 @@ async function pullShared(silent, force){
       } else {
         const scrollY=window.scrollY; // 스크롤 보던 중에 자동 갱신되면서 화면이 맨 위로 튀지 않도록 위치를 기억해뒀다가 복원
         const ttEl=document.getElementById('ttWeekScroll'); const ttScroll=ttEl?ttEl.scrollTop:null;
-        refreshMonthSel(); refreshLoginSel(); render(true);
+        refreshMonthSel(); refreshLoginSel(); renderAuto(true);
         window.scrollTo(0, scrollY);
         if(ttScroll!=null){ const ttEl2=document.getElementById('ttWeekScroll'); if(ttEl2) ttEl2.scrollTop=ttScroll; }
         if(!silent) toast('☁ 학원 자료 자동 적용됨');
@@ -2031,7 +2031,7 @@ async function pullTodayAssign(date, silent){
         // 화면 위치는 그대로 두고 "오늘의 과제"/결석생 패널 부분만 다시 그린다
         const scrollY=window.scrollY;
         const ttEl=document.getElementById('ttWeekScroll'); const ttScroll=ttEl?ttEl.scrollTop:null;
-        render(true);
+        renderAuto(true);
         window.scrollTo(0, scrollY);
         if(ttScroll!=null){ const ttEl2=document.getElementById('ttWeekScroll'); if(ttEl2) ttEl2.scrollTop=ttScroll; }
       }
@@ -2109,7 +2109,7 @@ async function pullSyllabusShared(silent){
         store.syllabus=remote.list;
         store.fieldStamps=store.fieldStamps||{}; store.fieldStamps.syllabus=rStamp;
         persistStoreLocal();
-        if(state.tab==='syllabus' && !isEditingNow()) render(true);
+        if(state.tab==='syllabus' && !isEditingNow()) renderAuto(true);
         if(!silent) toast('☁ Syllabus 자료 자동 적용됨');
         try{ if(sylMigratable().length) setTimeout(()=>sylAutoMigrate(true),500); }catch(e){} // 서버 목록에 아직 통째로 들어있는 자료가 다시 내려왔으면 바로 다시 서버 저장 방식으로 옮긴다
       }
@@ -15796,21 +15796,22 @@ function renderCal(){
   // ── 주간 회의록 ──
   h+=`<div class="ysec"><h3>🗒 주간 회의록 <span style="font-size:.74rem;font-weight:400;color:var(--sub)">회의 내용을 기록해 모든 선생님과 공유 (배포 파일에 포함)</span></h3>
     <div style="padding:0 16px 14px"><div class="mtsplit">`;
+  const dr=mtDraft()||{}; if(dr.attachments&&dr.attachments.length&&!(state.mtPendingAttachments&&state.mtPendingAttachments.length)) state.mtPendingAttachments=dr.attachments;
   h+=`<div class="mtform" style="background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:10px">
     <div style="font-size:.8rem;font-weight:800;margin-bottom:6px">✏ 새 회의록 작성</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-      <input type="date" id="mtDate" value="${todayISO()}" style="padding:7px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">
-      <input type="text" id="mtHost" placeholder="주관자 (예: May)" style="width:130px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">
-      <input type="text" id="mtAtt" placeholder="참석자 (예: Iris, April, Matilda...)" style="flex:1;min-width:180px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">
-      <input type="text" id="mtTitle" placeholder="제목 (예: 본관 중/고등부 주간회의)" style="flex:1;min-width:180px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></div>
-    <textarea id="mtBody" placeholder="회의 내용… (관심 반·학생, 직전보강 일정, 휴강·정상수업 안내, 신입생 등)" style="width:100%;min-height:260px;border:1.5px solid var(--line);border-radius:8px;padding:8px 11px;font-family:inherit;font-size:.86rem;resize:vertical"></textarea>
+      <input type="date" id="mtDate" value="${esc(dr.date||todayISO())}" style="padding:7px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">
+      <input type="text" id="mtHost" value="${esc(dr.host||'')}" placeholder="주관자 (예: May)" style="width:130px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">
+      <input type="text" id="mtAtt" value="${esc(dr.att||'')}" placeholder="참석자 (예: Iris, April, Matilda...)" style="flex:1;min-width:180px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">
+      <input type="text" id="mtTitle" value="${esc(dr.title||'')}" placeholder="제목 (예: 본관 중/고등부 주간회의)" style="flex:1;min-width:180px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></div>
+    <textarea id="mtBody" placeholder="회의 내용… (관심 반·학생, 직전보강 일정, 휴강·정상수업 안내, 신입생 등)" style="width:100%;min-height:260px;border:1.5px solid var(--line);border-radius:8px;padding:8px 11px;font-family:inherit;font-size:.86rem;resize:vertical">${dr.body?"\n":""}${esc(dr.body||'')}</textarea>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
       <button class="btn small" id="mtAttachBtn">📎 파일/이미지 첨부</button>
       <input type="file" id="mtAttachFile" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.hwp" multiple style="display:none">
       ${(state.mtPendingAttachments&&state.mtPendingAttachments.length)?`<span style="display:flex;gap:6px;flex-wrap:wrap">${state.mtPendingAttachments.map((f,i)=>`<span style="font-size:.78rem;background:#eef0f6;border-radius:8px;padding:4px 9px">${esc(f.name)} <b data-mtattrm="${i}" style="cursor:pointer;color:#c0392b;margin-left:3px">×</b></span>`).join('')}</span>`:''}
     </div>
     <div style="font-size:.72rem;color:#8b93a7;margin-top:4px">이미지는 자동으로 용량을 줄여서 첨부돼요. 파일은 5MB 이하만 가능합니다.</div>
-    <div style="margin-top:8px"><button class="btn primary" id="mtAdd">회의록 등록</button></div></div>`;
+    <div style="margin-top:8px"><button class="btn primary" id="mtAdd">회의록 등록</button> <span id="mtDraftNote" style="${Object.keys(dr).length?'':'display:none;'}font-size:.74rem;color:var(--sub);margin-left:8px">✍️ 쓰던 내용은 이 기기에 자동으로 임시 저장돼요 <button type="button" id="mtDraftDel" style="border:0;background:none;color:#c0392b;font-size:.74rem;font-weight:700;cursor:pointer">비우기</button></span></div></div>`;
   const mts=[...meetingsForAcademy()].sort((x,y)=>y.date.localeCompare(x.date));
   h+='<div class="mtlist">';
   if(!mts.length) h+='<div style="font-size:.83rem;color:#8b93a7">등록된 회의록이 없습니다.</div>';
@@ -15842,6 +15843,17 @@ function renderCal(){
   return h;
 }
 // ✏️ 올린 회의록 수정 (관리자·실장만) — 고치는 중인 내용은 state.mtEdit에 담아 두어, 화면이 다시 그려져도 사라지지 않는다
+// ✍️ 쓰던 회의록 임시 저장 — [등록]을 누르기 전까지 이 기기에 계속 보관해서, 다른 메뉴에 다녀오거나 새로고침해도 그대로 남아 있게 한다
+const MT_DRAFT_KEY='meeting_draft_v1';
+function mtDraftAll(){ try{ return JSON.parse(localStorage.getItem(MT_DRAFT_KEY)||'{}')||{}; }catch(e){ return {}; } }
+function mtDraft(){ return mtDraftAll()[identityKey()]||null; }
+function mtDraftSet(d){ const o=mtDraftAll(); if(d) o[identityKey()]=d; else delete o[identityKey()]; try{ localStorage.setItem(MT_DRAFT_KEY,JSON.stringify(o)); }catch(e){} }
+function mtDraftSave(v){
+  const g=id=>((v.querySelector('#'+id)||{}).value||''); if(!v.querySelector('#mtBody')) return;
+  const d={date:g('mtDate'),host:g('mtHost'),att:g('mtAtt'),title:g('mtTitle'),body:g('mtBody'),attachments:state.mtPendingAttachments||[]};
+  const has=!!(d.host||d.att||d.title||d.body||d.attachments.length); mtDraftSet(has?d:null);
+  const n=v.querySelector('#mtDraftNote'); if(n) n.style.display=has?'':'none';
+}
 function mtEditHTML(E){
   const inp='padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.86rem;box-sizing:border-box';
   return `<div class="mypanel" data-mtcard="${esc(E.id)}" style="border-top-color:var(--pri);margin-bottom:12px">
@@ -15962,8 +15974,11 @@ function bindCal(){
     if(failed.length) alert('다음 파일은 서버로 올리지 못했습니다(네트워크 확인 후 다시 시도해주세요):\n'+failed.join('\n'));
   };
   v.querySelectorAll('[data-mtattrm]').forEach(b=>b.onclick=()=>{
-    state.mtPendingAttachments.splice(Number(b.dataset.mtattrm),1); render(true);
+    state.mtPendingAttachments.splice(Number(b.dataset.mtattrm),1); mtDraftSave(v); render(true);
   });
+  ['mtDate','mtHost','mtAtt','mtTitle','mtBody'].forEach(id=>{ const el=v.querySelector('#'+id); if(el) el.oninput=el.onchange=()=>mtDraftSave(v); });
+  mtDraftSave(v);
+  const dd=v.querySelector('#mtDraftDel'); if(dd) dd.onclick=()=>{ if(!confirm('쓰던 회의록 내용을 모두 비울까요?')) return; state.mtPendingAttachments=[]; mtDraftSet(null); render(true); };
   const ma=v.querySelector('#mtAdd');
   if(ma) ma.onclick=()=>{
     const body=v.querySelector('#mtBody').value.trim();
@@ -15971,7 +15986,7 @@ function bindCal(){
     store.meetings.push({id:Date.now(), date:v.querySelector('#mtDate').value||todayISO(), a:MODE,
       host:v.querySelector('#mtHost').value.trim(), att:v.querySelector('#mtAtt').value.trim(),
       title:v.querySelector('#mtTitle').value.trim(), body, attachments:state.mtPendingAttachments||[]});
-    state.mtPendingAttachments=[];
+    state.mtPendingAttachments=[]; mtDraftSet(null);
     save(); render(true);
   };
   mtEditBind(v);
@@ -21848,9 +21863,19 @@ var _lastRenderTab=null; var _lastUserScrollAt=0;
 ['wheel','touchmove','keydown','mousedown'].forEach(ev=>window.addEventListener(ev,()=>{ _lastUserScrollAt=Date.now(); },{passive:true,capture:true})); // 사람이 직접 스크롤·조작한 시각 — 화면 다시 그린 뒤 위치 복원이 사용자 조작을 덮어쓰지 않게
 // 마우스·손가락을 누르고 있는 동안에는 화면을 다시 그리지 않는다 — 입력칸에서 다른 버튼을 누르는 순간(입력칸 저장 → 다시 그리기)
 // 누르려던 버튼이 새로 바뀌어 클릭이 씹히거나 화면이 흔들리던 문제. 손을 떼고 클릭이 끝난 직후에 한 번 그린다.
+/* ✍️ 쓰던 글 지키기 — 다른 선생님이 저장한 내용을 받아 화면을 자동으로 다시 그릴 때, 아직 [등록]을 안 누른 입력칸의 글자를 그대로 되살린다.
+   (자동 갱신일 때만. 사람이 직접 누른 동작 뒤에는 원래대로 비워질 수 있어야 하므로 되살리지 않는다. 고치면 바로 저장되는 칸은 대상이 아니다) */
+let _autoRender=false, _pendingAuto=false;
+function renderAuto(k){ _autoRender=true; try{ render(k); }finally{ _autoRender=false; } }
+function _formEls(v){ const n={}; return [...v.querySelectorAll('input,textarea,select')].map(el=>{ const k=[el.tagName,el.type,el.id,el.className,el.placeholder||'',JSON.stringify(el.dataset)].join('|'); n[k]=(n[k]==null?0:n[k]+1);
+  return {el,k:k+'#'+n[k]}; }).filter(o=>!['file','checkbox','radio','hidden','button','submit','password'].includes(o.el.type) && !o.el.onchange && !o.el.oninput && !o.el.onblur && !o.el.onkeyup); }
+function _formDef(el){ if(el.tagName!=='SELECT') return el.defaultValue; const o=[...el.options].find(x=>x.defaultSelected)||el.options[0]; return o?o.value:''; }
+function formKeepSnap(v){ const m={}; if(v) _formEls(v).forEach(({el,k})=>{ const d=_formDef(el); if(el.value!==d) m[k]={v:el.value,d}; }); return m; }
+function formKeepRestore(v,m){ if(!Object.keys(m).length) return; _formEls(v).forEach(({el,k})=>{ const o=m[k]; if(o && el.value===o.d) el.value=o.v; }); }
+function formDirty(){ try{ return !!state.mtEdit || Object.keys(formKeepSnap(document.getElementById('view'))).length>0; }catch(e){ return false; } }
 let _ptrDown=false, _ptrDownAt=0, _pendingRender=null;
 document.addEventListener('pointerdown', ()=>{ _ptrDown=true; _ptrDownAt=Date.now(); setTimeout(()=>{ if(_ptrDown && Date.now()-_ptrDownAt>=2900) _ptrRelease(); }, 3000); }, true);
-const _ptrRelease=()=>{ if(!_ptrDown) return; _ptrDown=false; setTimeout(()=>{ if(_pendingRender!==null){ const k=_pendingRender; _pendingRender=null; render(k); } }, 0); };
+const _ptrRelease=()=>{ if(!_ptrDown) return; _ptrDown=false; setTimeout(()=>{ if(_pendingRender!==null){ const k=_pendingRender, au=_pendingAuto; _pendingRender=null; _pendingAuto=false; if(au) renderAuto(k); else render(k); } }, 0); };
 document.addEventListener('pointerup', _ptrRelease, true);
 document.addEventListener('pointercancel', _ptrRelease, true);
 document.addEventListener('dragend', _ptrRelease, true);
@@ -21866,7 +21891,7 @@ function applySidebarLogo(){
 }
 function render(keepOpen){
   try{ ensureNewStudentsOnStart(); ensureWithdrawalsDue(); ensureLeavesDue(); ensureRosterCarryOver(); }catch(e){}
-  if(_ptrDown && Date.now()-_ptrDownAt<3000){ _pendingRender = (_pendingRender===null) ? !!keepOpen : (_pendingRender && !!keepOpen); return; }
+  if(_ptrDown && Date.now()-_ptrDownAt<3000){ _pendingAuto=_autoRender && (_pendingRender===null || _pendingAuto); _pendingRender = (_pendingRender===null) ? !!keepOpen : (_pendingRender && !!keepOpen); return; }
   tabLegacyMap();
   try{ applyTeacherTheme(); document.body.setAttribute('data-tab', state.tab||''); }catch(e){ console.error('테마 적용 오류', e); }
   try{ applySidebarLogo(); }catch(e){}
@@ -21889,12 +21914,14 @@ function render(keepOpen){
       detKeep=_detSnapshot(v);
     }
   }catch(e){}
+  let fk=null; try{ if(_autoRender && same) fk=formKeepSnap(v); }catch(e){}
   try{ renderInner(keepOpen); }finally{
+    try{ if(fk) formKeepRestore(v,fk); }catch(e){}
     _lastRenderTab=state.tab;
     // 내신분석 메뉴는 열었을 때 처음 한 번만 서버 자료를 불러온다(그 전엔 동기화에서 제외)
     try{
       if(state.tab==='examrpt' && syncOn() && !LAZY_FIELDS.every(f=>lazyLoaded[f]) && !lazyBusy){
-        ensureLazy(LAZY_FIELDS).then(ok=>{ if(ok && state.tab==='examrpt' && !isEditingNow()) render(true); });
+        ensureLazy(LAZY_FIELDS).then(ok=>{ if(ok && state.tab==='examrpt' && !isEditingNow()) renderAuto(true); });
       }
     }catch(e){}
     try{
