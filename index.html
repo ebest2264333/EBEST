@@ -7920,6 +7920,90 @@ function bindBookStock(v){
     document.querySelectorAll('#bkOv [data-bkdl]').forEach(x=>x.onclick=()=>{ const l=(store.bookStockLog||[]).find(y=>y.id===x.dataset.bkdl); if(!l||!confirm('이 기록을 삭제할까요?')) return; l._deleted=true; l.updatedAt=Date.now(); save(); document.getElementById('bkOv')?.remove(); bkRr(); });
   });
 }
+/* ---------- 📗 교재 엑셀로 한 번에 등록 (관리자·실장) ----------
+   [양식 받기] 고른 달의 반·과목·지금 교재가 채워진 엑셀 → "새 교재" 칸만 적어서 [올리기] → 미리보기 → [적용]
+   교재 칸만 바꾼다(명단·시간표·담당·진도는 그대로). 새 교재가 빈 줄은 건너뛰고, 못 찾은 반·과목은 만들지 않고 알려만 준다. */
+function bxAcs(){ return academies().filter(a=>state.ac==='all'||a===state.ac); }
+function bxMonth(){ return monthOptions().includes(state.bxMonth)?state.bxMonth:state.month; }
+function bxSubs(c){ const m=new Map(); (c.subjects||[]).forEach(s=>{ const n=String(s&&s.subject||'').trim(); if(!n||isWordTestSubject(s)) return; const e=m.get(n)||{subject:n,teachers:new Set(),book:''}; if(s.teacher) e.teachers.add(s.teacher); if(!e.book&&String(s.book||'').trim()) e.book=String(s.book).trim(); m.set(n,e); }); return [...m.values()]; }
+function bxClasses(a,m){ return sortClassesByDept(classesFor(m).filter(c=>c.academy===a && !c._deleted && !c.examOnly)); }
+function bxDownload(){
+  const m=bxMonth(), wb=XLSX.utils.book_new();
+  bxAcs().forEach(a=>{
+    const aoa=[['반','과목','담당','지금 교재','새 교재']];
+    bxClasses(a,m).forEach(c=>bxSubs(c).forEach(s=>aoa.push([c.name,s.subject,[...s.teachers].join(', '),s.book,''])));
+    const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:14},{wch:14},{wch:14},{wch:34},{wch:34}];
+    XLSX.utils.book_append_sheet(wb, ws, (m+' '+AC[a].label).slice(0,31));
+  });
+  const g=XLSX.utils.aoa_to_sheet([['"새 교재" 칸에만 적어 주세요. 비워 두면 지금 교재가 그대로 있어요.'],['한 반에 과목이 여러 개면 줄이 여러 개예요. 반·과목 이름은 고치지 마세요(이름으로 찾아요).'],['책이 두 권이면 한 칸에 쉼표로 같이 적으면 돼요.'],['다 적었으면 저장하고, 대시보드에서 [⬆ 교재 엑셀 올리기]를 누르세요. 적용하기 전에 바뀌는 내용을 먼저 보여줘요.']]); g['!cols']=[{wch:90}];
+  XLSX.utils.book_append_sheet(wb, g, '작성 방법');
+  XLSX.writeFile(wb, '교재등록_'+m+'.xlsx');
+}
+// 시트 하나(2차원 배열) → [{cls,subj,book,line}] · 교재 표가 아니면 null
+function bxParseSheet(aoa){
+  aoa=(aoa||[]).map(r=>(r||[]).map(v=>v==null?'':String(v).trim())); const sq=x=>x.replace(/\s+/g,'');
+  const isC=x=>/^(반|반명|반이름)$/.test(sq(x)), isS=x=>/^(과목|과목명)$/.test(sq(x)), isN=x=>/^(새|신규|변경|이번달|다음달)교재(명)?$/.test(sq(x)), isB=x=>/^(교재|교재명)$/.test(sq(x));
+  const hi=aoa.slice(0,15).findIndex(r=>r.some(isC)&&r.some(isS)&&(r.some(isN)||r.some(isB))); if(hi<0) return null;
+  const H=aoa[hi], ci=H.findIndex(isC), si=H.findIndex(isS), bi=H.findIndex(isN)>=0?H.findIndex(isN):H.findIndex(isB);
+  const out=[]; let cur=''; for(let r=hi+1;r<aoa.length;r++){ const row=aoa[r]; if(row[ci]) cur=row[ci]; const subj=row[si]||'', book=row[bi]||''; if(!book) continue; out.push({cls:cur,subj,book,line:r+1}); }
+  return out;
+}
+// 줄마다 실제 반·과목을 찾아 무엇이 바뀌는지 판단한다 — st: chg(바뀜)·same(같음)·nocls·nosubj·dup
+function bxClassify(a,m,rows){
+  const ns=x=>String(x||'').replace(/\s+/g,'').toUpperCase(); const cls=bxClasses(a,m); const seen={}; const out=[];
+  rows.forEach(r=>{
+    let hits=cls.filter(c=>ns(c.name)===ns(r.cls)); if(!hits.length&&r.cls&&/[,，]/.test(r.cls)) hits=cls.filter(c=>ttgMergedNameCandidates(r.cls).some(x=>ns(x)===ns(c.name)));
+    if(!hits.length){ out.push({...r,a,st:'nocls'}); return; }
+    let any=false; const sb=ns(normalizeLCtoIBT(r.subj));
+    hits.forEach(c=>{ const sj=bxSubs(c).find(x=>ns(normalizeLCtoIBT(x.subject))===sb); if(!sj) return; any=true;
+      const k=c._id+'|'+sj.subject; const e={...r,a,id:c._id,cls:c.name,subj:sj.subject,old:sj.book,st:sj.book===r.book?'same':'chg'};
+      if(seen[k]){ if(seen[k].book!==r.book){ e.st='dup'; } else return; } else seen[k]=e;
+      out.push(e); });
+    if(!any) out.push({...r,a,cls:hits.map(c=>c.name).join(', '),st:'nosubj'});
+  });
+  return out;
+}
+function bxReadWorkbook(wb,m){
+  const acs=bxAcs(); let rows=[], read=0;
+  wb.SheetNames.forEach(sn=>{ const r=bxParseSheet(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''})); if(!r) return; read++;
+    let hit=acs.find(a=>sn.includes(AC[a].label)); const other=academies().find(a=>sn.includes(AC[a].label)); if(!hit&&other) return; if(!hit) hit=acs[0];
+    rows=rows.concat(bxClassify(hit,m,r)); });
+  if(!read) throw new Error('교재 표를 찾지 못했어요. 첫 줄에 "반 | 과목 | 새 교재"가 있어야 해요(⬇ 양식 참고).');
+  return rows;
+}
+function bxApply(){
+  const B=state.bxImp; if(!B) return 0; let n=0; const list=B.rows.filter(x=>x.st==='chg');
+  list.forEach(x=>{ const c=findClassById(x.a,B.m,x.id); if(!c||c._deleted) return; let h=false;
+    (c.subjects||[]).forEach(s=>{ if(String(s.subject||'').trim()===x.subj&&!isWordTestSubject(s)&&String(s.book||'').trim()!==x.book){ s.book=x.book; h=true; } });
+    if(h){ c.updatedAt=Date.now(); const k=ydKey(x.a,c.name,x.subj,B.m); if(store.bookedit[k]!=null) delete store.bookedit[k]; n++; } });
+  state.bxImp=null; save(); render(true); toast('✅ 교재 '+n+'건 등록했어요'); return n;
+}
+function bxHTML(){
+  if(!isAdminRole()) return ''; const m=bxMonth(), B=state.bxImp;
+  let h=`<details class="ysec" id="bxDet" ${B||state.bxOpen?'open':''} style="margin-bottom:14px"><summary style="cursor:pointer;padding:10px 16px;font-weight:800">📗 교재 엑셀로 한 번에 등록 <span style="font-weight:400;font-size:.78rem;color:var(--sub)">(모든 반·모든 과목을 엑셀 하나로)</span></summary><div style="padding:0 16px 14px">
+    <div style="font-size:.8rem;color:var(--sub);margin-bottom:8px">① 양식을 받으면 반·과목·지금 교재가 채워져 있어요 → ② <b>"새 교재" 칸만</b> 적고 저장 → ③ 올리면 바뀌는 내용을 먼저 보여줘요. 비워 둔 칸은 그대로예요.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="bxMonth" style="padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-weight:700">${monthOptions().map(x=>`<option value="${x}" ${x===m?'selected':''}>${mLabel(x)} 교재</option>`).join('')}</select>
+      <button class="btn" id="bxDown">⬇ 교재 엑셀 양식 받기</button><button class="btn primary" id="bxUp">⬆ 교재 엑셀 올리기</button><input type="file" id="bxFile" accept=".xlsx,.xls" style="display:none"></div>`;
+  if(B){
+    const G=st=>B.rows.filter(x=>x.st===st), chg=G('chg'), bad=B.rows.filter(x=>['nocls','nosubj','dup'].includes(x.st)), multi=new Set(B.rows.map(x=>x.a)).size>1;
+    const td='padding:5px 8px;border-bottom:1px solid var(--line);font-size:.82rem;text-align:left';
+    h+=`<div style="margin-top:12px;border:2px solid var(--pri);border-radius:10px;padding:10px 12px;background:#fff"><div style="font-weight:800;margin-bottom:6px">${mLabel(B.m)} 미리보기 — <span style="color:var(--pri)">바뀜 ${chg.length}건</span> · 그대로 ${G('same').length}건${bad.length?` · <span style="color:#c0392b">못 넣음 ${bad.length}건</span>`:''}</div>`;
+    if(bad.length) h+=`<div style="background:#fff1f0;border:1px solid #f3c6c1;border-radius:8px;padding:7px 10px;font-size:.79rem;color:#b42318;margin-bottom:8px;max-height:140px;overflow:auto">${bad.map(x=>`엑셀 ${x.line}번째 줄 · ${esc(x.cls||'(반 없음)')} · ${esc(x.subj||'(과목 없음)')} — ${x.st==='nocls'?'이 달에 없는 반이에요':x.st==='nosubj'?'그 반에 없는 과목이에요':'같은 반·과목에 다른 교재가 또 적혀 있어요(위쪽 줄만 넣어요)'}`).join('<br>')}</div>`;
+    if(chg.length) h+=`<div style="max-height:320px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr>${['반','과목','지금 교재','새 교재'].map(x=>`<th style="${td};position:sticky;top:0;background:#f6f8fc">${x}</th>`).join('')}</tr></thead><tbody>${chg.map(x=>`<tr><td style="${td};font-weight:800">${multi?esc(AC[x.a].label)+' ':''}${esc(x.cls)}</td><td style="${td}">${esc(x.subj)}</td><td style="${td};color:#8b93a7">${esc(x.old||'(없음)')}</td><td style="${td};font-weight:700;color:var(--pri)">${esc(x.book)}</td></tr>`).join('')}</tbody></table></div>`;
+    h+=`<div style="display:flex;gap:8px;margin-top:10px">${chg.length?`<button class="btn primary" id="bxApply">✅ ${chg.length}건 등록하기</button>`:''}<button class="btn" id="bxCancel">취소</button></div></div>`;
+  }
+  return h+'</div></details>';
+}
+function bxBind(v){
+  const q=x=>v.querySelector(x); const d=q('#bxDet'); if(!d) return; d.ontoggle=()=>{ state.bxOpen=d.open; };
+  q('#bxMonth').onchange=e=>{ state.bxMonth=e.target.value; state.bxImp=null; state.bxOpen=true; render(true); };
+  q('#bxDown').onclick=()=>{ try{ bxDownload(); }catch(e){ alert('엑셀을 만들지 못했어요: '+(e&&e.message||e)); } };
+  const fi=q('#bxFile'); q('#bxUp').onclick=()=>fi.click();
+  fi.onchange=async()=>{ const f=fi.files[0]; fi.value=''; if(!f) return; const m=bxMonth();
+    try{ const rows=bxReadWorkbook(XLSX.read(await f.arrayBuffer(),{type:'array'}),m); if(!rows.length){ alert('"새 교재" 칸에 적힌 교재가 없어요.'); return; } state.bxImp={m,rows}; state.bxOpen=true; render(true); }
+    catch(e){ alert('엑셀을 읽지 못했어요: '+(e&&e.message||e)); } };
+  const ap=q('#bxApply'); if(ap) ap.onclick=()=>bxApply(); const cc=q('#bxCancel'); if(cc) cc.onclick=()=>{ state.bxImp=null; render(true); };
+}
 function bkAssignToolHTML(list){
   const admin=isAdminRole();
   let assignTool='';
@@ -7928,7 +8012,7 @@ function bkAssignToolHTML(list){
     assignTool=academies().map(a=>{
       const clsOpts=classNameOptions(a);
       return `<div class="setsec" style="border:2px solid var(--ebest)"><h3>🆕 새 교재 일괄 배정 — ${AC[a].label}</h3>
-      <div class="desc">과목명을 입력하고(기존 과목과 똑같이) 새 교재명을 적은 뒤, 적용할 반을 체크하고 적용 시작월을 골라 일괄 적용하세요. 그 반에 해당 과목이 이미 있으면 교재만 바뀌고, 없으면 새로 추가됩니다.</div>
+      <div class="desc">과목명을 입력하고(기존 과목과 똑같이) 새 교재명을 적은 뒤, 적용할 반을 체크하고 적용 시작월을 골라 일괄 적용하세요. 그 반에 해당 과목이 있으면 교재만 바뀌고, 없으면 그 반은 건너뜁니다.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <select id="baMonth_${a}" style="padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">
           ${(monthOpts||[state.month]).map(m=>`<option value="${m}" ${m===state.month?'selected':''}>${mLabel(m)}부터</option>`).join('')}
@@ -8053,6 +8137,7 @@ function renderBookGive(list){
     ${lt?`<span class="mytag" style="background:${lt.t.color}">👤 ${esc(lt.t.name)}</span><label class="hwlab"><input type="checkbox" id="bgMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
     <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto"><b style="font-size:.82rem">📆 배부일</b><input type="date" id="bgDate" value="${esc(state.bgDate||todayISO())}" title="체크하는 학생에게 이 날짜가 기록돼요 (기본: 오늘)" style="padding:4px 7px;border:1.5px solid var(--line);border-radius:6px;font-family:inherit"></span></div>
     <div style="font-size:.74rem;color:var(--sub);margin:-4px 0 10px">맨 위 칸에 교재명을 적고, 받은 학생 칸을 누르면 ✓와 배부일이 기록돼요. 교재명은 반교재·연간교재·업무일지에도 반영돼요. (IBT는 제외)</div>`;
+  h+=bxHTML();
   if(isAdminRole()) h+=`<details class="ysec" style="margin-bottom:14px"><summary style="cursor:pointer;padding:10px 16px;font-weight:800">🆕 새 교재 일괄 배정 <span style="font-weight:400;font-size:.78rem;color:var(--sub)">(여러 반에 한꺼번에 교재명 적용)</span></summary><div style="padding:0 16px 14px">${bkAssignToolHTML(list)}</div></details>`;
   if(isAdminRole()) h+=bgMonthSummaryHTML();
   if(!cls.length) return h+'<div class="empty">학생이 등록된 반이 없습니다.</div>';
@@ -8185,6 +8270,7 @@ function bindBookGive(){
     const info=resolveBookGiveLabel(v,k,subj);
     logBookGiveToJournal(k, info.label, info.book, cnt); save(); toast('업무일지에 기록했어요');
   });
+  bxBind(v);
   v.querySelectorAll('[data-baapply]').forEach(btn=>btn.onclick=()=>bulkAssignBook(btn.dataset.baapply));
   const sbCls=k=>{ const a=k.split('|')[0], cn=k.slice(a.length+1); return classesMatchingName(a,state.month,cn); };
   v.querySelectorAll('[data-sbadd]').forEach(b=>b.onclick=()=>{ const k=b.dataset.k, sj=b.dataset.subj; const id=catNewId('sb'); sbCls(k).forEach(c=>{ c.subBooks=c.subBooks||[]; c.subBooks.push({id,subj:sj,name:''}); }); save(); bkRr(); });
