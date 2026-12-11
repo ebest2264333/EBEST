@@ -2424,6 +2424,84 @@ function classRenameCarry(a, from, to, m){
   const ord=(store.classOrder||{})[a]; if(Array.isArray(ord)&&ord.includes(from)&&!ord.includes(to)){ ord.splice(ord.indexOf(from)+1,0,to); }
   return n;
 }
+/* ---------- ✏️ 여러 반 이름 한 번에 바꾸기 (관리자·실장) ----------
+   해가 바뀌어 반 이름이 줄줄이 바뀔 때(예: EC1→RG1, RG1→PJ1처럼 서로 밀리는 경우 포함) 전부 동시에 바꾼다.
+   이번 달과 미리 준비된 다음 달들의 반 이름·학생 명단·기록을 새 이름으로 옮기고, 지난달까지는 그 달 이름 그대로 둔다. */
+function brMonths(a, cur){ return Object.keys(store.uploads||{}).filter(k=>k.slice(8)===a && k.slice(0,7)>=cur).map(k=>k.slice(0,7)).sort(); }
+function brLive(a,m){ return editArr(a,m).filter(c=>!c._deleted && !c.examOnly); }
+// 바꿔도 되는지 확인 — 문제가 있으면 안내 문구, 없으면 ''
+function brCheck(a, map, months){
+  for(const m of months){ const seen={}; for(const c of brLive(a,m)){ const n=map[c.name]||c.name; const k=norm(n);
+    if(seen[k] && (map[c.name]||map[seen[k]])) return mLabel(m)+'에 「'+n+'」 이름이 두 반에서 겹쳐요: '+seen[k]+', '+c.name; seen[k]=seen[k]||c.name; } }
+  return '';
+}
+// 기록 옮기기 — 모든 반을 "동시에" 옮긴다. 다른 반이 이어받는 이름(reused)은 옛 기록을 비우고 받아서 두 반 기록이 섞이지 않고, 안 쓰게 되는 옛 이름의 기록은 남겨 둔다.
+function brCarry(a, map, months){
+  const froms=Object.keys(map), tos=new Set(Object.values(map)), reused=new Set(froms.filter(f=>tos.has(f))), M=new Set(months); let n=0;
+  const cp=v=>(v&&typeof v==='object')?JSON.parse(JSON.stringify(v)):v;
+  const over=(d,s)=>{ for(const k in s){ if(isPlainObj(d[k])&&isPlainObj(s[k])) over(d[k],s[k]); else d[k]=s[k]; } };
+  const remap=(o,seps,opt)=>{ if(!isPlainObj(o)) return; opt=opt||{}; const hits=[];
+    Object.keys(o).forEach(k=>{ if(o[k]==null || (opt.only&&!opt.only(k))) return;
+      for(const f of froms){ const kF=a+'|'+f; if(k===kF || (seps||[]).some(x=>k.startsWith(kF+x))){ hits.push([k, a+'|'+map[f]+k.slice(kF.length), cp(o[k]), f]); break; } } });
+    hits.forEach(([k,,,f])=>{ if(reused.has(f)||opt.move) delete o[k]; });
+    hits.forEach(([,k2,v])=>{ n++; if(isPlainObj(o[k2])&&isPlainObj(v)) over(o[k2],v); else o[k2]=v; }); };
+  ['attend','homework','stayback'].forEach(fn=>{ const st=store[fn]||{}; Object.keys(st).forEach(d=>{ if(M.has(String(d).slice(0,7))) remap(st[d], fn==='attend'?['_']:[]); }); });
+  ['assign','cmemo','records','bookNeed'].forEach(fn=>months.forEach(m=>remap((store[fn]||{})[m], fn==='bookNeed'?['|']:[], {move:fn==='records'})));
+  ['bookGiven','giveSel','daysedit','timeedit'].forEach(fn=>remap(store[fn]));
+  ['papercheckEnabled','papercheckCols','papercheckData'].forEach(fn=>remap(store[fn],['::']));
+  ['bookedit','bookdone'].forEach(fn=>remap(store[fn],['|'],{only:k=>M.has(k.slice(-7))}));
+  (store.classMoves||[]).forEach(x=>{ if(!x||x.deleted||x.a!==a||!M.has(x.month)) return; let h=false; ['from','to'].forEach(p=>{ if(map[x[p]]){ x[p]=map[x[p]]; h=true; } }); if(h){ x.updatedAt=Date.now(); n++; } });
+  const ord=(store.classOrder||{})[a]; if(Array.isArray(ord)) store.classOrder[a]=[...new Set(ord.map(x=>map[x]||x))];
+  // 인수인계표 — 이번 달이 "지난달"로 쓰이는 표는 앞쪽 반명을, 이번 달 이후의 표는 이번달 반명을 새 이름으로
+  const nMap={}; froms.forEach(f=>{ nMap[norm(f)]=map[f]; }); const G=(store.handoverGrid||{})[a]||{};
+  Object.keys(G).forEach(gm=>{ const g=G[gm]; if(!g||!g.rows) return; const pv=M.has(shiftMonth(gm,-1)), tg=M.has(gm); if(!pv&&!tg) return; let h=false;
+    const nm=x=>nMap[norm(x)]||x, gk=x=>String(x).split(' + ').map(nm).join(' + ');
+    const keys=o=>{ const r={}; Object.keys(o||{}).forEach(k=>{ r[nMap[k]?norm(nMap[k]):k]=o[k]; }); return r; };
+    g.rows.forEach(r=>{ if(pv&&nMap[norm(r.prevClass)]){ r.prevClass=nm(r.prevClass); h=true; } if(tg&&nMap[norm(r.targetClass)]){ r.targetClass=nm(r.targetClass); h=true; } });
+    if(pv){ if(g.classOverrides) g.classOverrides=keys(g.classOverrides); if(g.splitTargetGroups) g.splitTargetGroups=keys(g.splitTargetGroups); if(Array.isArray(g.groupOrder)) g.groupOrder=g.groupOrder.map(gk);
+      if(g.classMergeGroups) Object.keys(g.classMergeGroups).forEach(k=>{ g.classMergeGroups[k]=(g.classMergeGroups[k]||[]).map(nm); }); }
+    if(tg&&g.classOverrides) Object.keys(g.classOverrides).forEach(k=>{ g.classOverrides[k]=nm(g.classOverrides[k]); });
+    if(h){ g.updatedAt=Date.now(); n++; } });
+  return n;
+}
+function brApply(a, map, cur){
+  const months=brMonths(a,cur); if(!months.includes(cur)){ editArr(a,cur); months.unshift(cur); } const now=Date.now(), tos=new Set(Object.values(map));
+  months.forEach(m=>brLive(a,m).forEach(c=>{ let h=false;
+    if(c.prev && m>cur && map[c.prev]){ c.prev=map[c.prev]; h=true; } else if(c.prev && m===cur && tos.has(c.prev)){ delete c.prev; h=true; }
+    if(map[c.name]){ c.name=map[c.name]; h=true; } if(h) c.updatedAt=now; }));
+  (store.students||[]).forEach(x=>{ if(x.academy===a && !x._deleted && x.status!=='퇴원' && map[x.className]){ x.className=map[x.className]; x.updatedAt=now; } });
+  brCarry(a,map,months);
+  return months;
+}
+function brOpen(){
+  if(!isAdminRole()) return; const a=academies().includes(state.ac)?state.ac:academies()[0], cur=effectiveCurrentMonth();
+  const DO=['초등','중등','고등']; const L=brLive(a,cur).slice().sort((x,y)=>(DO.indexOf(x.dept)+9)%9-(DO.indexOf(y.dept)+9)%9||String(x.name).localeCompare(String(y.name),'ko',{numeric:true}));
+  const U=state.brUndo&&state.brUndo.a===a?state.brUndo:null; let dep=null;
+  const ov=bkModal('✏️ 여러 반 이름 한 번에 바꾸기',`<div style="font-size:.8rem;color:var(--sub);line-height:1.5">바꿀 반만 새 이름을 적으세요. <b>적용하면 오늘 바로 바뀌고</b>, ${mLabel(cur)} 출결·숙제·상담 기록과 학생 명단도 따라와요. 지난달까지는 옛 이름 그대로예요.</div>
+    <div style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px">${L.map(c=>{ const hd=c.dept!==dep?`<div style="background:#f6f8fc;font-weight:800;font-size:.78rem;padding:5px 10px">${esc(c.dept||'기타')}</div>`:''; dep=c.dept;
+      return hd+`<label style="display:flex;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid #f1f3f8"><span style="flex:1;min-width:0;font-weight:800;font-size:.88rem">${esc(c.name)} <span style="font-weight:400;color:var(--sub);font-size:.74rem">${(c.students||[]).length}명</span></span><span style="color:#9aa3b8">→</span><input data-brn="${esc(c.name)}" autocomplete="off" placeholder="그대로" style="${BK_INP};width:150px;flex:none"></label>`; }).join('')}</div>
+    ${U?`<button type="button" class="btn small" id="brUndoBtn" style="align-self:flex-start">↩ 방금 바꾼 이름 되돌려 적기</button>`:''}<div id="brMsg" style="font-size:.8rem;font-weight:700;color:var(--pri)"></div>`,()=>{ go(); return false; },'적용');
+  const read=()=>{ const map={}; ov.querySelectorAll('[data-brn]').forEach(i=>{ const v=i.value.trim(); if(v && v!==i.dataset.brn) map[i.dataset.brn]=v; }); return map; };
+  const msg=(t,bad)=>{ const e=ov.querySelector('#brMsg'); e.textContent=t; e.style.color=bad?'#c0392b':'var(--pri)'; };
+  const chk=()=>{ const map=read(), n=Object.keys(map).length; const e=n?brCheck(a,map,brMonths(a,cur)):''; msg(e||(n?n+'개 반 이름이 바뀌어요':''),!!e); return e; };
+  ov.querySelectorAll('[data-brn]').forEach(i=>i.oninput=chk);
+  const ub=ov.querySelector('#brUndoBtn'); if(ub) ub.onclick=()=>{ ov.querySelectorAll('[data-brn]').forEach(i=>{ i.value=U.map[i.dataset.brn]||''; }); chk(); };
+  let busy=false;
+  const go=async()=>{
+    if(busy) return; let map=read(); if(!Object.keys(map).length){ msg('새 이름을 적은 반이 없어요',true); return; }
+    let e=chk(); if(e) return;
+    if(!confirm('아래 '+Object.keys(map).length+'개 반 이름을 지금 바꿀까요?\n\n'+Object.entries(map).map(([f,t])=>f+' → '+t).join('\n'))) return;
+    busy=true;
+    try{
+      if(syncOn()){ msg('서버 최신 자료를 받는 중…'); try{ await fbGet('/shared/updatedAt',8000); await pullShared(true,true); await refreshReplaceFieldsFromServer(); }catch(x){ msg('서버에 연결하지 못해서 바꾸지 않았어요. 인터넷을 확인하고 다시 눌러주세요.',true); return; } }
+      const live=new Set(brLive(a,cur).map(c=>c.name)); const gone=Object.keys(map).filter(f=>!live.has(f)); if(gone.length){ msg('다른 기기에서 먼저 바뀐 반이 있어요: '+gone.join(', ')+'. 창을 닫고 다시 열어주세요.',true); return; }
+      e=brCheck(a,map,brMonths(a,cur)); if(e){ msg(e,true); return; }
+      brApply(a,map,cur); const un={}; Object.entries(map).forEach(([f,t])=>{ un[t]=f; }); state.brUndo={a,map:un};
+      save(); ov.remove(); render(true); toast('✅ '+Object.keys(map).length+'개 반 이름을 바꿨어요');
+    }catch(x){ console.error(x); msg('바꾸지 못했어요: '+(x&&x.message||x),true); }
+    finally{ busy=false; }
+  };
+}
 function updateClassField(a,m,id,field,value){
   const c=findClassById(a,m,id); if(!c) return;
   const oldVal=c[field];
@@ -4568,7 +4646,7 @@ function renderClass(list){
   let toolbar='';
   if(admin){
     toolbar=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-      ${academies().map(a=>`<button class="btn primary" data-addclass="${a}">+ ${AC[a].label} 새 반 추가</button>`).join('')}
+      ${academies().map(a=>`<button class="btn primary" data-addclass="${a}">+ ${AC[a].label} 새 반 추가</button>`).join('')}<button class="btn" data-bropen>✏️ 여러 반 이름 한 번에 바꾸기</button>
       <span style="font-size:.78rem;color:var(--sub);align-self:center">카드의 [✎ 편집]을 눌러 반이름·학생·교재를 바로 수정할 수 있어요</span>
     </div>`;
   }
@@ -15208,7 +15286,7 @@ function renderYearly(){
     <button class="chip ${state.yactive?'on':''}" id="yAct">현재 운영 반만</button>
     <button class="chip ${!state.yactive?'on':''}" id="yAll">전체 반</button>
     <button class="btn small" id="yColAll" title="모든 반을 한 줄로 접기">▸ 반 모두 접기</button><button class="btn small" id="yExpAll">▾ 모두 펼치기</button>
-    <button class="btn small" id="yXlsx">✎ 편집용 엑셀 다운로드</button>
+    ${isAdminRole()?'<button class="btn small" data-bropen>✏️ 여러 반 이름 한 번에 바꾸기</button>':''}<button class="btn small" id="yXlsx">✎ 편집용 엑셀 다운로드</button>
     ${Object.keys(store.bookedit).length?`<button class="btn small" id="yReset">직접 입력 초기화 (${Object.keys(store.bookedit).length}건)</button>`:''}
     <span style="font-size:.74rem;color:var(--sub);margin-left:auto">○ 클릭: 🟢새교재 → 🔴완료 → 해제${isAdminRole()?' · 교재명을 누르면 수정':''}</span>
   </div>`;
@@ -22074,6 +22152,7 @@ document.getElementById('bellBtn').addEventListener('click',e=>{
   if(!open) renderBell();
   p.style.display=open?'none':'block';
 });
+document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-bropen]')) brOpen(); });
 document.addEventListener('click',e=>{ if(!e.target.closest('#bellWrap')) document.getElementById('bellPanel').style.display='none'; });
 function cleanupStaleJasup2608(){
   if(store.zisupCleaned2608) return;
