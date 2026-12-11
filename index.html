@@ -15453,6 +15453,14 @@ function markMeetingsRead(ids, all){
   o[key]=r;
   try{ localStorage.setItem(MT_READ_KEY, JSON.stringify(o)); }catch(e){}
 }
+// 종 알림에서 회의를 누르면 [일정 · 회의]의 그 회의록으로 바로 이동하고, 읽은 것으로 표시한다
+function meetingOpen(id){
+  markMeetingsRead([id]); const p=document.getElementById('bellPanel'); if(p) p.style.display='none';
+  goTab('cal'); renderBell();
+  setTimeout(()=>{ const el=[...document.querySelectorAll('#view [data-mtcard]')].find(x=>x.dataset.mtcard===String(id)); if(!el) return;
+    el.style.scrollMarginTop='90px'; el.scrollIntoView({behavior:'smooth',block:'start'});
+    el.style.transition='box-shadow .3s'; el.style.boxShadow='0 0 0 3px var(--pri)'; setTimeout(()=>{ el.style.boxShadow=''; },2500); },60);
+}
 function renderBell(){
   const badge=document.getElementById('bellBadge'); const panel=document.getElementById('bellPanel');
   if(!badge||!panel) return;
@@ -15465,18 +15473,19 @@ function renderBell(){
       <span>🗒 주간 회의록</span>${un.length?'<button class="btn small" id="bellReadAll" style="font-size:.7rem;padding:3px 8px">모두 확인</button>':''}</div>`
     +sorted.slice(0,15).map(m=>{
       const isUnread=un.some(u=>u.id===m.id);
-      return `<div style="padding:9px 12px;border-bottom:1px solid #f1f3f8;${isUnread?'background:#fff8ec':''}">
+      return `<div class="bellItem" data-mid="${esc(String(m.id))}" title="누르면 회의 내용으로 이동해요" style="cursor:pointer;padding:9px 12px;border-bottom:1px solid #f1f3f8;${isUnread?'background:#fff8ec':''}">
         <div style="display:flex;justify-content:space-between;gap:6px">
           <b style="font-size:.83rem">${esc(m.title||'주간회의')}</b>
           <span style="font-size:.7rem;color:var(--sub);white-space:nowrap">${m.date}</span>
         </div>
         <div style="font-size:.74rem;color:var(--sub);margin:2px 0">주관 ${esc(m.host||'-')}</div>
         <div style="font-size:.78rem;white-space:pre-wrap;max-height:56px;overflow:hidden;color:var(--ink)">${esc((m.body||'').slice(0,140))}${(m.body||'').length>140?'…':''}</div>
-        ${isUnread?`<button class="btn small bellReadOne" data-id="${m.id}" style="margin-top:6px;font-size:.7rem;padding:3px 8px">확인</button>`:'<span style="font-size:.7rem;color:var(--ok)">✔ 확인함</span>'}
+        ${isUnread?`<button class="btn small bellReadOne" data-id="${m.id}" style="margin-top:6px;font-size:.7rem;padding:3px 8px">확인</button>`:'<span style="font-size:.7rem;color:var(--ok)">✔ 확인함</span>'}<span style="float:right;font-size:.72rem;font-weight:700;color:var(--pri);margin-top:${isUnread?10:2}px">내용 보기 ›</span>
       </div>`;
     }).join('');
   const all=panel.querySelector('#bellReadAll');
   if(all) all.onclick=()=>{ markMeetingsRead(meetingsForAcademy().map(m=>m.id), true); renderBell(); };
+  panel.querySelectorAll('.bellItem').forEach(d=>d.onclick=e=>{ if(!e.target.closest('button')) meetingOpen(d.dataset.mid); });
   panel.querySelectorAll('.bellReadOne').forEach(b=>b.onclick=()=>{ markMeetingsRead([b.dataset.id]); renderBell(); });
 }
 function calGridYM(){ return state.calGridMonth || todayISO().slice(0,7); }
@@ -15590,7 +15599,7 @@ function renderCal(){
   h+='<div class="mtlist">';
   if(!mts.length) h+='<div style="font-size:.83rem;color:#8b93a7">등록된 회의록이 없습니다.</div>';
   mts.forEach(mt=>{
-    h+=`<div class="mypanel" style="border-top-color:#5a6478;margin-bottom:12px">
+    h+=`<div class="mypanel" data-mtcard="${esc(String(mt.id))}" style="border-top-color:#5a6478;margin-bottom:12px">
       <h2 style="font-size:.95rem">${esc(mt.title||'주간회의')} <span style="font-weight:400;font-size:.78rem;color:var(--sub)">· ${mt.date} (${wdOf(mt.date)})</span>
         <button class="del mtDel" data-id="${mt.id}" style="margin-left:auto">삭제</button></h2>
       <div class="sub">주관: <b>${esc(mt.host||'-')}</b> · 참석: ${esc(mt.att||'-')}</div>
