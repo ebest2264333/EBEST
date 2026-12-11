@@ -2473,23 +2473,43 @@ function brApply(a, map, cur){
   brCarry(a,map,months);
   return months;
 }
+function brSorted(a,cur){ const DO=['초등','중등','고등']; return brLive(a,cur).slice().sort((x,y)=>(DO.indexOf(x.dept)+9)%9-(DO.indexOf(y.dept)+9)%9||String(x.name).localeCompare(String(y.name),'ko',{numeric:true})); }
+function brDownload(a,cur){
+  const aoa=[['부서','지금 반 이름','인원','새 이름']].concat(brSorted(a,cur).map(c=>[c.dept||'',c.name,(c.students||[]).length,'']));
+  const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:8},{wch:20},{wch:8},{wch:20}]; XLSX.utils.book_append_sheet(wb,ws,'반 이름');
+  const g=XLSX.utils.aoa_to_sheet([['"새 이름" 칸만 적으면 돼요. 이름이 안 바뀌는 반은 비워 두세요.'],['"지금 반 이름" 칸은 고치지 마세요. 이 이름으로 반을 찾아요.'],['EC1→RG1, RG1→PJ1처럼 서로 밀리는 것도 그대로 적으면 한꺼번에 바뀌어요.']]); g['!cols']=[{wch:80}]; XLSX.utils.book_append_sheet(wb,g,'작성 방법');
+  XLSX.writeFile(wb,'반이름_바꾸기_'+todayISO()+'.xlsx');
+}
+// 엑셀 → {map:{지금 이름:새 이름}, bad:[못 넣는 줄 안내]}
+function brParse(a,cur,wb){
+  const sq=x=>String(x==null?'':x).replace(/\s+/g,''), live=brLive(a,cur).map(c=>c.name); let found=false; const map={}, bad=[];
+  wb.SheetNames.forEach(sn=>{ if(sn==='작성 방법') return; const R=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''}); const hi=R.slice(0,15).findIndex(r=>r.some(x=>/^(새이름|새반이름|바꿀이름|새반명)$/.test(sq(x)))); if(hi<0) return;
+    const iN=R[hi].findIndex(x=>/^(새이름|새반이름|바꿀이름|새반명)$/.test(sq(x))), iO=R[hi].findIndex(x=>/^(지금반이름|지금이름|반이름|반|반명)$/.test(sq(x))); if(iO<0) return; found=true;
+    R.slice(hi+1).forEach((r,i)=>{ const o=String(r[iO]==null?'':r[iO]).trim(), n=String(r[iN]==null?'':r[iN]).trim(); if(!n) return; const ln='엑셀 '+(hi+i+2)+'번째 줄';
+      if(!o){ bad.push(ln+' · 지금 반 이름이 비어 있어요 (새 이름: '+n+')'); return; }
+      const f=live.includes(o)?o:(live.filter(x=>norm(x)===norm(o)).length===1?live.find(x=>norm(x)===norm(o)):null);
+      if(!f){ bad.push(ln+' · 「'+o+'」 반을 못 찾았어요'); return; } if(map[f]&&map[f]!==n){ bad.push(ln+' · 「'+o+'」 반이 두 번 적혀 있어요'); return; } if(f!==n) map[f]=n; }); });
+  if(!found) throw new Error('"지금 반 이름"과 "새 이름" 칸을 찾지 못했어요. 받은 양식에 적어 주세요.');
+  return {map,bad};
+}
 function brOpen(){
   if(!isAdminRole()) return; const a=academies().includes(state.ac)?state.ac:academies()[0], cur=effectiveCurrentMonth();
-  const DO=['초등','중등','고등']; const L=brLive(a,cur).slice().sort((x,y)=>(DO.indexOf(x.dept)+9)%9-(DO.indexOf(y.dept)+9)%9||String(x.name).localeCompare(String(y.name),'ko',{numeric:true}));
-  const U=state.brUndo&&state.brUndo.a===a?state.brUndo:null; let dep=null;
-  const ov=bkModal('✏️ 여러 반 이름 한 번에 바꾸기',`<div style="font-size:.8rem;color:var(--sub);line-height:1.5">바꿀 반만 새 이름을 적으세요. <b>적용하면 오늘 바로 바뀌고</b>, ${mLabel(cur)} 출결·숙제·상담 기록과 학생 명단도 따라와요. 지난달까지는 옛 이름 그대로예요.</div>
-    <div style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px">${L.map(c=>{ const hd=c.dept!==dep?`<div style="background:#f6f8fc;font-weight:800;font-size:.78rem;padding:5px 10px">${esc(c.dept||'기타')}</div>`:''; dep=c.dept;
-      return hd+`<label style="display:flex;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid #f1f3f8"><span style="flex:1;min-width:0;font-weight:800;font-size:.88rem">${esc(c.name)} <span style="font-weight:400;color:var(--sub);font-size:.74rem">${(c.students||[]).length}명</span></span><span style="color:#9aa3b8">→</span><input data-brn="${esc(c.name)}" autocomplete="off" placeholder="그대로" style="${BK_INP};width:150px;flex:none"></label>`; }).join('')}</div>
-    ${U?`<button type="button" class="btn small" id="brUndoBtn" style="align-self:flex-start">↩ 방금 바꾼 이름 되돌려 적기</button>`:''}<div id="brMsg" style="font-size:.8rem;font-weight:700;color:var(--pri)"></div>`,()=>{ go(); return false; },'적용');
-  const read=()=>{ const map={}; ov.querySelectorAll('[data-brn]').forEach(i=>{ const v=i.value.trim(); if(v && v!==i.dataset.brn) map[i.dataset.brn]=v; }); return map; };
-  const msg=(t,bad)=>{ const e=ov.querySelector('#brMsg'); e.textContent=t; e.style.color=bad?'#c0392b':'var(--pri)'; };
-  const chk=()=>{ const map=read(), n=Object.keys(map).length; const e=n?brCheck(a,map,brMonths(a,cur)):''; msg(e||(n?n+'개 반 이름이 바뀌어요':''),!!e); return e; };
-  ov.querySelectorAll('[data-brn]').forEach(i=>i.oninput=chk);
-  const ub=ov.querySelector('#brUndoBtn'); if(ub) ub.onclick=()=>{ ov.querySelectorAll('[data-brn]').forEach(i=>{ i.value=U.map[i.dataset.brn]||''; }); chk(); };
-  let busy=false;
+  const U=state.brUndo&&state.brUndo.a===a?state.brUndo:null; let map={}, bad=[], busy=false;
+  const ov=bkModal('📗 반 이름 엑셀로 한 번에 바꾸기',`<div style="font-size:.8rem;color:var(--sub);line-height:1.6">① 양식을 받아 → ② <b>새 이름</b> 칸만 적고 저장 → ③ 올리면 바뀔 내용을 먼저 보여줘요.<br><b>적용하면 오늘 바로 바뀌고</b>, 학생 명단과 ${mLabel(cur)} 기록도 따라와요. 지난달까지는 옛 이름 그대로예요.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="brDn">⬇ 엑셀 양식 받기</button><button type="button" class="btn primary" id="brUp">⬆ 엑셀 올리기</button>${U?'<button type="button" class="btn" id="brUndoBtn">↩ 방금 바꾼 것 되돌리기</button>':''}<input type="file" id="brFile" accept=".xlsx,.xls" style="display:none"></div>
+    <div id="brPv"></div><div id="brMsg" style="font-size:.8rem;font-weight:700;color:var(--pri)"></div>`,()=>{ go(); return false; },'적용');
+  const $=id=>ov.querySelector('#'+id), okB=ov.querySelector('[data-bkok]');
+  const msg=(t,b)=>{ const e=$('brMsg'); e.textContent=t; e.style.color=b?'#c0392b':'var(--pri)'; };
+  const draw=()=>{ const E=Object.entries(map), e=E.length?brCheck(a,map,brMonths(a,cur)):''; okB.style.display=E.length&&!e?'':'none';
+    $('brPv').innerHTML=(bad.length?`<div style="background:#fff1f0;border:1px solid #f3c6c1;border-radius:8px;padding:7px 10px;font-size:.79rem;color:#b42318;margin-bottom:8px">${bad.map(esc).join('<br>')}</div>`:'')+(E.length?`<div style="max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:8px">${E.map(([f,t])=>`<div style="display:flex;gap:10px;padding:6px 12px;border-bottom:1px solid #f1f3f8;font-size:.88rem"><span style="flex:1;color:var(--sub)">${esc(f)}</span><span style="color:#9aa3b8">→</span><b style="flex:1">${esc(t)}</b></div>`).join('')}</div>`:'');
+    msg(e||(E.length?E.length+'개 반 이름이 바뀌어요. 맞으면 [적용]을 눌러주세요.':''),!!e); };
+  draw();
+  $('brDn').onclick=()=>{ try{ brDownload(a,cur); }catch(x){ msg('엑셀을 만들지 못했어요: '+(x&&x.message||x),true); } };
+  $('brUp').onclick=()=>$('brFile').click();
+  $('brFile').onchange=async()=>{ const f=$('brFile').files[0]; $('brFile').value=''; if(!f) return; try{ const r=brParse(a,cur,XLSX.read(await f.arrayBuffer(),{type:'array'})); map=r.map; bad=r.bad; draw(); if(!Object.keys(map).length) msg('새 이름이 적힌 반이 없어요',true); }catch(x){ map={}; bad=[]; draw(); msg('엑셀을 읽지 못했어요: '+(x&&x.message||x),true); } };
+  if(U) $('brUndoBtn').onclick=()=>{ map=Object.assign({},U.map); bad=[]; draw(); };
   const go=async()=>{
-    if(busy) return; let map=read(); if(!Object.keys(map).length){ msg('새 이름을 적은 반이 없어요',true); return; }
-    let e=chk(); if(e) return;
+    if(busy||!Object.keys(map).length) return; let e=brCheck(a,map,brMonths(a,cur)); if(e){ msg(e,true); return; }
     if(!confirm('아래 '+Object.keys(map).length+'개 반 이름을 지금 바꿀까요?\n\n'+Object.entries(map).map(([f,t])=>f+' → '+t).join('\n'))) return;
     busy=true;
     try{
@@ -4646,7 +4666,7 @@ function renderClass(list){
   let toolbar='';
   if(admin){
     toolbar=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-      ${academies().map(a=>`<button class="btn primary" data-addclass="${a}">+ ${AC[a].label} 새 반 추가</button>`).join('')}<button class="btn" data-bropen>✏️ 여러 반 이름 한 번에 바꾸기</button>
+      ${academies().map(a=>`<button class="btn primary" data-addclass="${a}">+ ${AC[a].label} 새 반 추가</button>`).join('')}<button class="btn" data-bropen>📗 반 이름 엑셀로 한 번에 바꾸기</button>
       <span style="font-size:.78rem;color:var(--sub);align-self:center">카드의 [✎ 편집]을 눌러 반이름·학생·교재를 바로 수정할 수 있어요</span>
     </div>`;
   }
@@ -15286,7 +15306,7 @@ function renderYearly(){
     <button class="chip ${state.yactive?'on':''}" id="yAct">현재 운영 반만</button>
     <button class="chip ${!state.yactive?'on':''}" id="yAll">전체 반</button>
     <button class="btn small" id="yColAll" title="모든 반을 한 줄로 접기">▸ 반 모두 접기</button><button class="btn small" id="yExpAll">▾ 모두 펼치기</button>
-    ${isAdminRole()?'<button class="btn small" data-bropen>✏️ 여러 반 이름 한 번에 바꾸기</button>':''}<button class="btn small" id="yXlsx">✎ 편집용 엑셀 다운로드</button>
+    <button class="btn small" id="yXlsx">✎ 편집용 엑셀 다운로드</button>
     ${Object.keys(store.bookedit).length?`<button class="btn small" id="yReset">직접 입력 초기화 (${Object.keys(store.bookedit).length}건)</button>`:''}
     <span style="font-size:.74rem;color:var(--sub);margin-left:auto">○ 클릭: 🟢새교재 → 🔴완료 → 해제${isAdminRole()?' · 교재명을 누르면 수정':''}</span>
   </div>`;
