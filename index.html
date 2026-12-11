@@ -7702,6 +7702,86 @@ function bkPruneAuto(){
   });
   return n>0;
 }
+/* ---------- 📗 재고 품목 엑셀로 한 번에 등록 (관리자·실장) ----------
+   새 이름이면 품목을 새로 만들고(수량 = 처음 재고), 이미 있는 품목이면 적힌 칸(수량·단가·기준·바코드)만 고친다. 빈 칸은 건드리지 않는다.
+   적용 전에 미리보기를 보여주고, 수량은 지금 전산 재고와의 차이를 입·출고 기록으로 남긴다. */
+function stxA0(){ const L=academies(); return L.includes(state.ac)?state.ac:L[0]; }
+function stxDownload(){
+  const many=academies().length>1; const head=(many?['학원']:[]).concat(['품목명','분류','지금 재고(참고)','수량','단가','주문 권장 기준','바코드']); const aoa=[head];
+  const catTx=it=>it.cat==='교재'?(it.sub==='제본'?'제본 교재':'주문 교재'):it.cat;
+  const row=(a,arr)=>aoa.push((many?[AC[a].label]:[]).concat(arr));
+  bkItems().slice().sort((x,y)=>String(x.academy).localeCompare(String(y.academy))||BK_CATS.indexOf(x.cat)-BK_CATS.indexOf(y.cat)||String(x.name).localeCompare(String(y.name),'ko',{numeric:true})).forEach(it=>row(it.academy,[it.name,catTx(it),bkCalc(it).stock,'',Number(it.price)||'',Number(it.min)||'',it.barcode||'']));
+  bkUnregistered().filter(u=>state.ac==='all'||u.academy===state.ac).forEach(u=>row(u.academy,[u.name,catTx({cat:u.cat,sub:'주문'}),'(미등록)','','','','']));
+  const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=(many?[{wch:10}]:[]).concat([{wch:34},{wch:12},{wch:14},{wch:8},{wch:10},{wch:14},{wch:18}]); XLSX.utils.book_append_sheet(wb,ws,'재고 품목');
+  const g=XLSX.utils.aoa_to_sheet([['새 교재는 맨 아래 빈 줄에 이어서 적으면 돼요. 품목명만 꼭 적고 나머지는 비워도 돼요.'],['분류: 단어장 / 시험책 / 주문 교재 / 제본 교재 / 기타 중 하나 (새 품목인데 비워 두면 주문 교재)'],['(미등록)이라고 적힌 줄은 반·단어시험에는 쓰이지만 재고에 아직 없는 교재예요. 수량을 적으면 등록되고, 그대로 두면 등록되지 않아요.'],['수량: 지금 실제로 있는 권수. 비워 두면 재고는 그대로예요(새 품목은 0권).'],['이미 있는 품목은 수량·단가·주문 권장 기준·바코드만 바뀌어요. 품목명·분류는 여기서 바뀌지 않고, 줄을 지워도 품목은 지워지지 않아요.'],['품목명을 교재배부의 교재명과 똑같이 쓰면 배부할 때 재고에서 자동으로 빠져요.']]); g['!cols']=[{wch:100}]; XLSX.utils.book_append_sheet(wb,g,'작성 방법');
+  XLSX.writeFile(wb,'재고품목_'+todayISO()+'.xlsx');
+}
+function stxCat(t){ const x=String(t||'').replace(/\s+/g,''); if(!x) return null; if(/단어/.test(x)) return ['단어장','']; if(/시험/.test(x)) return ['시험책','']; if(/제본/.test(x)) return ['교재','제본']; if(/기타/.test(x)) return ['기타','']; if(/교재|주문|책/.test(x)) return ['교재','주문']; return undefined; }
+function stxNum(v){ const t=String(v==null?'':v).replace(/[,\s원권]/g,''); if(!t) return null; const n=Number(t); return (isFinite(n)&&n>=0)?Math.floor(n):NaN; }
+function stxParse(aoa){
+  aoa=(aoa||[]).map(r=>(r||[]).map(v=>v==null?'':String(v).trim())); const sq=x=>String(x||'').replace(/\s+/g,'');
+  const find=(H,re)=>H.findIndex(x=>re.test(sq(x))); const reN=/^(품목|품목명|교재|교재명|책|책이름|책제목|이름|제목)$/;
+  const hi=aoa.slice(0,15).findIndex(r=>find(r,reN)>=0); if(hi<0) return null; const H=aoa[hi];
+  const C={name:find(H,reN),cat:find(H,/^(분류|종류)$/),qty:find(H,/^(수량|보유수량|현재보유수량|재고|재고수량|권수)$/),price:find(H,/^(단가|가격|교재비|금액)(\(원\))?$/),min:find(H,/기준/),bc:find(H,/^(바코드|ISBN)$/i),ac:find(H,/^학원$/),ref:find(H,/^지금재고/)};
+  const g=(r,k)=>C[k]<0?'':(r[C[k]]||''); const out=[];
+  for(let i=hi+1;i<aoa.length;i++){ const r=aoa[i], name=g(r,'name'); if(!name) continue; out.push({line:i+1,name,cat:g(r,'cat'),qty:g(r,'qty'),price:g(r,'price'),min:g(r,'min'),bc:g(r,'bc'),ac:g(r,'ac'),ref:g(r,'ref')}); }
+  return out;
+}
+function stxClassify(rows){
+  const seen=new Set(), bcSeen=new Map(), un=bkUnregistered();
+  return rows.map(r=>{
+    const e={line:r.line,name:r.name,a:stxA0(),st:'same',ch:[],err:''}; const bad=m=>{ e.st='bad'; e.err=m; return e; };
+    if(r.ac){ const a=academies().find(x=>AC[x].label.replace(/\s/g,'').includes(r.ac.replace(/\s/g,''))||r.ac.includes(AC[x].label)); if(!a) return bad('학원 이름을 못 찾았어요: '+r.ac); e.a=a; }
+    const key=e.a+'|'+bkNorm(r.name); if(seen.has(key)) return bad('엑셀에 같은 품목이 두 번 있어요(위쪽 줄만 넣어요)'); seen.add(key);
+    const c=stxCat(r.cat); if(c===undefined) return bad('분류를 모르겠어요: '+r.cat);
+    for(const [k,l] of [['qty','수량'],['price','단가'],['min','주문 권장 기준']]){ const n=stxNum(r[k]); if(Number.isNaN(n)) return bad(l+'이(가) 숫자가 아니에요: '+r[k]); e[k]=n; }
+    e.bc=bcNorm(r.bc);
+    const it=(store.bookStock||[]).find(x=>!x._deleted&&x.academy===e.a&&bkItemNames(x).includes(bkNorm(r.name)));
+    if(e.bc){ const o=bcOwner(e.bc,it&&it.id); if(o) return bad('이 바코드는 이미 「'+o.name+'」에 연결돼 있어요'); if(bcSeen.has(e.bc)) return bad('엑셀에 같은 바코드가 두 번 있어요'); bcSeen.set(e.bc,1); }
+    if(!it&&/미등록/.test(r.ref)&&e.qty==null&&e.price==null&&e.min==null&&!e.bc) return e; // 양식에 미리 적혀 있던 미등록 이름을 그대로 둔 줄은 등록하지 않는다
+    if(!it){ const u=un.find(x=>x.academy===e.a&&bkNorm(x.name)===bkNorm(r.name)); const cc=c||(u?[u.cat,u.cat==='교재'?'주문':'']:['교재','주문']); e.st='new'; e.cat=cc[0]; e.sub=cc[1]; return e; }
+    e.id=it.id; e.name=it.name; e.cat=it.cat; e.sub=it.sub; const stock=bkCalc(it).stock;
+    if(e.qty!=null&&e.qty!==stock) e.ch.push(['재고',stock+'권',e.qty+'권']);
+    if(e.price!=null&&e.price!==(Number(it.price)||0)) e.ch.push(['단가',fmtWon(it.price),fmtWon(e.price)]);
+    if(e.min!=null&&e.min!==(Number(it.min)||0)) e.ch.push(['기준',(Number(it.min)||0)+'권',e.min+'권']);
+    if(e.bc&&e.bc!==bcNorm(it.barcode)) e.ch.push(['바코드',it.barcode||'없음',e.bc]);
+    if(e.ch.length) e.st='chg'; return e;
+  });
+}
+function stxRead(wb){ let rows=[], ok=false; wb.SheetNames.forEach(sn=>{ if(sn==='작성 방법') return; const r=stxParse(XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''})); if(r){ ok=true; rows=rows.concat(r); } });
+  if(!ok) throw new Error('품목 표를 찾지 못했어요. 첫 줄에 "품목명" 칸이 있어야 해요(⬇ 양식 참고).'); return stxClassify(rows); }
+function stxApply(){
+  const X=state.stx; if(!X||!X.rows) return; store.bookStock=store.bookStock||[]; let nN=0,nC=0; const now=Date.now();
+  X.rows.forEach(e=>{
+    if(e.st==='new'){ if(store.bookStock.some(x=>!x._deleted&&x.academy===e.a&&bkItemNames(x).includes(bkNorm(e.name)))) return;
+      const it={id:catNewId('st'),academy:e.a,name:e.name,cat:e.cat,sub:e.sub,min:e.min==null?bkDefMin(e.cat):e.min,price:e.price||0,base:todayISO(),createdAt:now,updatedAt:now}; if(e.bc) it.barcode=e.bc;
+      store.bookStock.push(it); blAddName(e.a,it.cat,it.name); if(e.qty>0) bcLog(it,'in',e.qty,'처음 재고'); nN++; }
+    else if(e.st==='chg'){ const it=store.bookStock.find(x=>x.id===e.id&&!x._deleted); if(!it) return;
+      if(e.qty!=null){ const d=e.qty-bkCalc(it).stock; if(d) bcLog(it,d>0?'in':'out',Math.abs(d),'재고 조정 (엑셀)'); }
+      if(e.price!=null) it.price=e.price; if(e.min!=null) it.min=e.min; if(e.bc) it.barcode=e.bc; it.updatedAt=Date.now(); nC++; }
+  });
+  state.stx=null; save(); bkRr(); toast('✅ 새 품목 '+nN+'종 등록'+(nC?' · '+nC+'종 수정':''));
+}
+function stxHTML(){
+  if(!isAdminRole()||!state.stx) return ''; const X=state.stx; const td='padding:5px 8px;border-bottom:1px solid var(--line);font-size:.82rem;text-align:left';
+  let h=`<div style="border:2px solid var(--pri);border-radius:12px;background:#fff;padding:12px 14px;margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px"><b>📗 재고 품목 엑셀로 한 번에 등록</b><button class="btn small" data-stxclose style="margin-left:auto">닫기</button></div>
+    <div style="font-size:.8rem;color:var(--sub);margin:6px 0 8px">① 양식을 받아 → ② 맨 아래에 새 교재를 쭉 적고(품목명만 필수) 저장 → ③ 올리면 등록될 내용을 먼저 보여줘요. 이미 있는 품목은 <b>적은 칸만</b> 바뀌어요.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-stxdown>⬇ 엑셀 양식 받기</button><button class="btn primary" data-stxup>⬆ 엑셀 올리기</button><input type="file" data-stxfile accept=".xlsx,.xls" style="display:none"></div>`;
+  if(X.rows){ const G=s=>X.rows.filter(x=>x.st===s), nw=G('new'), ch=G('chg'), bad=G('bad'); const ct=x=>x.cat==='교재'?(x.sub==='제본'?'제본 교재':'주문 교재'):x.cat;
+    h+=`<div style="margin-top:12px;font-weight:800">미리보기 — <span style="color:#059669">새 품목 ${nw.length}종</span> · <span style="color:var(--pri)">바뀜 ${ch.length}종</span> · 그대로 ${G('same').length}종${bad.length?` · <span style="color:#c0392b">못 넣음 ${bad.length}줄</span>`:''}</div>`;
+    if(bad.length) h+=`<div style="background:#fff1f0;border:1px solid #f3c6c1;border-radius:8px;padding:7px 10px;font-size:.79rem;color:#b42318;margin-top:8px;max-height:130px;overflow:auto">${bad.map(x=>`엑셀 ${x.line}번째 줄 · ${esc(x.name)} — ${esc(x.err)}`).join('<br>')}</div>`;
+    if(nw.length+ch.length) h+=`<div style="max-height:320px;overflow:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse"><thead><tr>${['','품목명','분류','내용'].map(x=>`<th style="${td};position:sticky;top:0;background:#f6f8fc">${x}</th>`).join('')}</tr></thead><tbody>${nw.map(x=>`<tr><td style="${td};color:#059669;font-weight:800">새로</td><td style="${td};font-weight:800">${esc(x.name)}</td><td style="${td}">${esc(ct(x))}</td><td style="${td}">${x.qty||0}권${x.price?' · '+fmtWon(x.price):''}${x.bc?' · 바코드 '+esc(x.bc):''}</td></tr>`).join('')}${ch.map(x=>`<tr><td style="${td};color:var(--pri);font-weight:800">수정</td><td style="${td};font-weight:800">${esc(x.name)}</td><td style="${td}">${esc(ct(x))}</td><td style="${td}">${x.ch.map(c=>`${c[0]} <span style="color:#8b93a7">${esc(c[1])}</span> → <b>${esc(c[2])}</b>`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`;
+    h+=`<div style="display:flex;gap:8px;margin-top:10px">${nw.length+ch.length?`<button class="btn primary" data-stxapply>✅ ${nw.length+ch.length}종 등록하기</button>`:''}</div>`; }
+  return h+'</div>';
+}
+function stxBind(v){
+  const q=x=>v.querySelector(x); const o=q('[data-stxopen]'); if(o) o.onclick=()=>{ state.stx=state.stx?null:{}; bkRr(); }; if(!q('[data-stxfile]')) return;
+  q('[data-stxclose]').onclick=()=>{ state.stx=null; bkRr(); };
+  q('[data-stxdown]').onclick=()=>{ try{ stxDownload(); }catch(e){ alert('엑셀을 만들지 못했어요: '+(e&&e.message||e)); } };
+  const fi=q('[data-stxfile]'); q('[data-stxup]').onclick=()=>fi.click();
+  fi.onchange=async()=>{ const f=fi.files[0]; fi.value=''; if(!f) return; try{ const rows=stxRead(XLSX.read(await f.arrayBuffer(),{type:'array'})); if(!rows.length){ alert('엑셀에 적힌 품목이 없어요.'); return; } state.stx={rows}; bkRr(); }catch(e){ alert('엑셀을 읽지 못했어요: '+(e&&e.message||e)); } };
+  const ap=q('[data-stxapply]'); if(ap) ap.onclick=()=>stxApply();
+}
 function renderBookStock(){
   const admin=isAdminRole();
   try{ if(bkPruneAuto()) save(); }catch(e){ console.warn(e); }
@@ -7716,8 +7796,9 @@ function renderBookStock(){
       <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${lows.map(it=>{ const c=bkCalc(it,NM); return `<span style="background:#fff;border:1px solid #fca5a5;border-radius:8px;padding:4px 9px;font-size:.82rem"><b>${esc(it.name)}</b> <span style="color:#b91c1c;font-weight:800">${c.stock}권</span> <span style="color:var(--sub)">${c.lackOn?`(${mLabel(nmonth)} 필요 ${c.need}권 → ${c.lack}권 부족)`:`(기준 ${c.min}권 미만)`}</span></span>`; }).join('')}</div></div>`;
   }
   h+=bkMismatchHTML();
-  h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">${admin?`<button class="btn primary" data-bkadd>+ 재고 품목 추가</button>`:''}${admin?`<button class="btn ${state.bkEdit?'primary':''}" data-bkedm>${state.bkEdit?'✔ 수정 모드 끄기':'✎ 수정 모드'}</button>`:''}<button class="btn primary" data-bkscan>📷 바코드 스캔</button>${admin?`<button class="btn" data-bkst>📋 재고 실사</button>`:''}<button class="btn" data-bkxls>📥 엑셀로 내려받기</button>${admin?`<span style="display:inline-flex;align-items:center;gap:4px;font-size:.8rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 8px">📆 다음달 교재 주문 권장 <input type="number" min="1" max="28" data-bkday value="${bkOrderDay()}" style="width:48px;padding:3px 5px;border:1.5px solid var(--line);border-radius:6px;text-align:center">일부터</span>`:''}${admin&&bkUnregistered().length?`<button class="btn" data-bkregall>📥 미입력 ${bkUnregistered().length}종 전부 등록</button>`:''}
+  h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">${admin?`<button class="btn primary" data-bkadd>+ 재고 품목 추가</button><button class="btn" data-stxopen>📗 엑셀로 한 번에 등록</button>`:''}${admin?`<button class="btn ${state.bkEdit?'primary':''}" data-bkedm>${state.bkEdit?'✔ 수정 모드 끄기':'✎ 수정 모드'}</button>`:''}<button class="btn primary" data-bkscan>📷 바코드 스캔</button>${admin?`<button class="btn" data-bkst>📋 재고 실사</button>`:''}<button class="btn" data-bkxls>📥 엑셀로 내려받기</button>${admin?`<span style="display:inline-flex;align-items:center;gap:4px;font-size:.8rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 8px">📆 다음달 교재 주문 권장 <input type="number" min="1" max="28" data-bkday value="${bkOrderDay()}" style="width:48px;padding:3px 5px;border:1.5px solid var(--line);border-radius:6px;text-align:center">일부터</span>`:''}${admin&&bkUnregistered().length?`<button class="btn" data-bkregall>📥 미입력 ${bkUnregistered().length}종 전부 등록</button>`:''}
     <span style="font-size:.78rem;color:var(--sub)">현재고 = 입고 − 출고 · 교재배부에서 학생을 체크하면(교재명이 같으면) 자동으로 출고돼요 · 단어장·시험책은 5권 미만이면 주문 권장${admin?'':' · 입력은 관리자·실장만 가능해요'}</span></div>`;
+  h+=stxHTML();
   const catChips=[['all','전체'],['단어장','단어장'],['시험책','시험책'],['교재','교재 전체'],['주문','└ 주문 교재'],['제본','└ 제본 교재'],['기타','기타']];
   h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${catChips.map(([k,l])=>`<button class="chip ${CF===k?'on':''}" data-bkcat="${k}">${l}</button>`).join('')}</div>`;
   h+=bkBindFilterHTML(CF, allItems);
@@ -7839,6 +7920,7 @@ function bindBookStock(v){
   const scb=v.querySelector('[data-bkscan]'); if(scb) scb.onclick=bkScanOpen;
   const stb=v.querySelector('[data-bkst]'); if(stb) stb.onclick=bkStocktakeOpen;
   bindBkMismatch(v);
+  stxBind(v);
   const addB=v.querySelector('[data-bkadd]');
   if(addB) addB.onclick=()=>{
     bkModal('재고 품목 추가',`${academies().length>1?`<label>학원<select id="bkA" style="${BK_INP}">${acOpts()}</select></label>`:''}
