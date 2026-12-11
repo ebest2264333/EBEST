@@ -7702,12 +7702,10 @@ function bkPruneAuto(){
   });
   return n>0;
 }
-/* 🏷 과목 태그 — 재고 책이 어느 과목용인지(it.tags). 인수인계표에서 그 과목 책만 골라 보여줄 때 쓴다 */
-function bkTagList(t){ return [...new Set(String(t==null?'':t).split(/[,/·;、]/).map(x=>x.trim()).filter(Boolean))]; }
+/* 🏷 과목 태그 — 재고 책이 어느 과목용인지(it.tags). 인수인계표에서 교재를 고를 때 과목 버튼으로 나눠 보는 데 쓴다 */
+function bkTagList(t){ return [...new Set(String(t==null?'':t).split(/[,/·;、]/).map(x=>{ x=x.trim(); return /^[a-z]+$/i.test(x)?x.toUpperCase():x; }).filter(Boolean))]; }
 function bkTagChips(it){ return (it&&it.tags||[]).map(t=>`<span style="display:inline-block;background:#eef3ff;color:#2f4fb5;border-radius:6px;padding:1px 6px;font-size:.68rem;font-weight:700;margin-left:4px">${esc(t)}</span>`).join(''); }
 function bkTagField(it){ return `<label>과목 (어느 과목용 책인지 · 여러 개면 쉼표로)<input id="bkTG" autocomplete="off" style="${BK_INP}" placeholder="예: RC" value="${esc((it&&it.tags||[]).join(', '))}"></label>`; }
-function bkTagWords(x){ return String(x||'').toUpperCase().match(/[A-Z]+|[가-힣]+/g)||[]; }
-function bkTagHit(it,subjs){ const A=(it.tags||[]).flatMap(bkTagWords), B=subjs.flatMap(bkTagWords); return A.some(t=>B.some(w=>t===w||(/[가-힣]/.test(t)&&t.length>1&&w.length>1&&(w.includes(t)||t.includes(w))))); }
 /* ---------- 📗 재고 품목 엑셀로 한 번에 등록 (관리자·실장) ----------
    새 이름이면 품목을 새로 만들고(수량 = 처음 재고), 이미 있는 품목이면 적힌 칸(수량·단가·기준·바코드)만 고친다. 빈 칸은 건드리지 않는다.
    적용 전에 미리보기를 보여주고, 수량은 지금 전산 재고와의 차이를 입·출고 기록으로 남긴다. */
@@ -7719,7 +7717,7 @@ function stxDownload(){
   bkItems().slice().sort((x,y)=>String(x.academy).localeCompare(String(y.academy))||BK_CATS.indexOf(x.cat)-BK_CATS.indexOf(y.cat)||String(x.name).localeCompare(String(y.name),'ko',{numeric:true})).forEach(it=>row(it.academy,[it.name,catTx(it),(it.tags||[]).join(', '),bkCalc(it).stock,'',Number(it.price)||'',Number(it.min)||'',it.barcode||'']));
   bkUnregistered().filter(u=>state.ac==='all'||u.academy===state.ac).forEach(u=>row(u.academy,[u.name,catTx({cat:u.cat,sub:'주문'}),'','(미등록)','','','','']));
   const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=(many?[{wch:10}]:[]).concat([{wch:34},{wch:12},{wch:12},{wch:14},{wch:8},{wch:10},{wch:14},{wch:18}]); XLSX.utils.book_append_sheet(wb,ws,'재고 품목');
-  const g=XLSX.utils.aoa_to_sheet([['새 교재는 맨 아래 빈 줄에 이어서 적으면 돼요. 품목명만 꼭 적고 나머지는 비워도 돼요.'],['분류: 단어장 / 시험책 / 주문 교재 / 제본 교재 / 기타 중 하나 (새 품목인데 비워 두면 주문 교재)'],['(미등록)이라고 적힌 줄은 반·단어시험에는 쓰이지만 재고에 아직 없는 교재예요. 수량을 적으면 등록되고, 그대로 두면 등록되지 않아요.'],['과목: 어느 과목용 책인지 (예: RC · 여러 과목이면 RC, GR). 적어 두면 인수인계표에서 그 과목 책만 골라 보여줘요.'],['수량: 지금 실제로 있는 권수. 비워 두면 재고는 그대로예요(새 품목은 0권).'],['이미 있는 품목은 과목·수량·단가·주문 권장 기준·바코드만 바뀌어요. 품목명·분류는 여기서 바뀌지 않고, 줄을 지워도 품목은 지워지지 않아요.'],['품목명을 교재배부의 교재명과 똑같이 쓰면 배부할 때 재고에서 자동으로 빠져요.']]); g['!cols']=[{wch:100}]; XLSX.utils.book_append_sheet(wb,g,'작성 방법');
+  const g=XLSX.utils.aoa_to_sheet([['새 교재는 맨 아래 빈 줄에 이어서 적으면 돼요. 품목명만 꼭 적고 나머지는 비워도 돼요.'],['분류: 단어장 / 시험책 / 주문 교재 / 제본 교재 / 기타 중 하나 (새 품목인데 비워 두면 주문 교재)'],['(미등록)이라고 적힌 줄은 반·단어시험에는 쓰이지만 재고에 아직 없는 교재예요. 수량을 적으면 등록되고, 그대로 두면 등록되지 않아요.'],['과목: 어느 과목용 책인지 (예: RC · 여러 과목이면 RC, GR). 적어 두면 인수인계표에서 교재를 고를 때 과목 버튼으로 나눠 볼 수 있어요.'],['수량: 지금 실제로 있는 권수. 비워 두면 재고는 그대로예요(새 품목은 0권).'],['이미 있는 품목은 과목·수량·단가·주문 권장 기준·바코드만 바뀌어요. 품목명·분류는 여기서 바뀌지 않고, 줄을 지워도 품목은 지워지지 않아요.'],['품목명을 교재배부의 교재명과 똑같이 쓰면 배부할 때 재고에서 자동으로 빠져요.']]); g['!cols']=[{wch:100}]; XLSX.utils.book_append_sheet(wb,g,'작성 방법');
   XLSX.writeFile(wb,'재고품목_'+todayISO()+'.xlsx');
 }
 function stxCat(t){ const x=String(t||'').replace(/\s+/g,''); if(!x) return null; if(/단어/.test(x)) return ['단어장','']; if(/시험/.test(x)) return ['시험책','']; if(/제본/.test(x)) return ['교재','제본']; if(/기타/.test(x)) return ['기타','']; if(/교재|주문|책/.test(x)) return ['교재','주문']; return undefined; }
@@ -14165,16 +14163,15 @@ function hgBookCell(val, r, mergeGroup){
   return `<div style="display:flex;align-items:center;gap:4px"><input type="text" value="${esc(val||'')}" ${attr} class="hg-book" style="flex:1;min-width:0"><button type="button" class="hg-mini" data-hgpick title="재고에 있는 책에서 고르기">📚</button></div>${v&&has&&!bkFindItem(a,v)?'<div style="font-size:.68rem;color:#b45309;margin-top:2px">재고에 없는 책</div>':''}`;
 }
 function hgPickOpen(inp){
-  const [rk]=(inp.dataset.hgfield||inp.dataset.hgmergefield).split('|'); const gd=handoverGridFor(academies()[0],state.hgMonth); const subjs=[...new Set(((gd&&gd.rows)||[]).filter(r=>inp.dataset.hgfield?r.id===rk:r.mergeGroup===rk).map(r=>r.targetSubject||r.subject).filter(Boolean))];
   const a=academies()[0]; const items=(store.bookStock||[]).filter(x=>!x._deleted&&x.academy===a); const nm=bkNeedMap();
   const rank=it=>it.cat==='교재'?0:it.cat==='단어장'?1:it.cat==='시험책'?2:3;
   const L=items.map(it=>({it,st:bkCalc(it,nm).stock})).sort((x,y)=>rank(x.it)-rank(y.it)||String(x.it.name).localeCompare(String(y.it.name),'ko',{numeric:true}));
   const ov=bkModal('📚 재고에서 교재 고르기',`<input id="hgPkQ" style="${BK_INP}" placeholder="책 이름으로 찾기" autocomplete="off"><div id="hgPkF" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"></div><div id="hgPkL" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>`);
   const box=ov.querySelector('#hgPkL'), q=ov.querySelector('#hgPkQ'); const cur=bkNorm(inp.value);
-  const mine=L.filter(x=>bkTagHit(x.it,subjs)), fb=ov.querySelector('#hgPkF'); let only=mine.length>0; // 그 과목 태그가 달린 책이 있으면 그 책만 먼저 보여준다
-  const draw=()=>{ fb.innerHTML=mine.length?`<button type="button" class="chip ${only?'on':''}" data-f="1">${esc(subjs.join(', '))} 책 ${mine.length}</button><button type="button" class="chip ${only?'':'on'}" data-f="">전체 ${L.length}</button>`:(subjs.length&&L.length?`<span style="font-size:.76rem;color:var(--sub)">「${esc(subjs.join(', '))}」 과목이 적힌 책이 없어서 전체를 보여줘요.</span>`:'');
-    fb.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ only=!!b.dataset.f; draw(); });
-    const t=bkNorm(q.value); const F=(only?mine:L).filter(x=>!t||bkItemNames(x.it).some(n=>n.includes(t)));
+  const fb=ov.querySelector('#hgPkF'); const tags=[...new Set(items.flatMap(x=>x.tags||[]))].sort((x,y)=>x.localeCompare(y,'ko')); let tag=''; // 처음엔 전체, 과목 버튼을 누르면 그 과목 책만
+  const draw=()=>{ fb.innerHTML=tags.length?[''].concat(tags).map(g=>`<button type="button" class="chip ${tag===g?'on':''}" data-f="${esc(g)}">${g?esc(g):'전체'} ${g?items.filter(x=>(x.tags||[]).includes(g)).length:items.length}</button>`).join(''):'';
+    fb.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ tag=b.dataset.f; draw(); });
+    const t=bkNorm(q.value); const F=L.filter(x=>!tag||(x.it.tags||[]).includes(tag)).filter(x=>!t||bkItemNames(x.it).some(n=>n.includes(t)));
     box.innerHTML=F.map(({it,st})=>`<button type="button" data-hgpk="${esc(it.id)}" style="display:flex;width:100%;gap:8px;align-items:center;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid var(--line);background:${cur&&bkItemNames(it).includes(cur)?'#fff8db':'#fff'};font-family:inherit;font-size:.86rem;cursor:pointer"><span style="flex:1;min-width:0;font-weight:700;color:var(--ink)">${esc(it.name)}${bkTagChips(it)}</span><span style="color:var(--sub);font-size:.74rem;white-space:nowrap">${it.cat==='교재'&&it.sub==='제본'?'제본':esc(it.cat)}</span><span style="font-size:.78rem;font-weight:800;white-space:nowrap;color:${st>0?'#059669':'#c0392b'}">${st}권</span></button>`).join('')||`<div style="padding:14px;color:var(--sub);font-size:.84rem">${items.length?'찾는 책이 없어요.':'재고에 등록된 책이 없어요.'} 교재 → 재고에서 먼저 등록해 주세요.</div>`;
     box.querySelectorAll('[data-hgpk]').forEach(b=>b.onclick=()=>{ const x=L.find(y=>y.it.id===b.dataset.hgpk); ov.remove(); if(x && inp.value!==x.it.name){ inp.value=x.it.name; inp.onchange(); } }); };
   q.oninput=draw; draw(); q.focus();
