@@ -14132,6 +14132,40 @@ function nsgBind(v,a,m){
   v.querySelectorAll('[data-nsgnext]').forEach(b=>b.onclick=()=>{ const g=find(b.dataset.nsgnext); if(!g) return; const nm=shiftMonth(m,1); if(!(g.months||[]).includes(nm)) g.months.push(nm); g.updatedAt=Date.now(); alert(mLabel(nm)+'에도 같은 묶음을 쓰도록 했어요.'); ch(); });
   v.querySelectorAll('[data-nsgdel]').forEach(b=>b.onclick=()=>{ const g=find(b.dataset.nsgdel); if(!g) return; g.months=(g.months||[]).filter(x=>x!==m); if(!g.months.length) g._deleted=true; g.updatedAt=Date.now(); ch(); });
 }
+/* ---------- 📚 인수인계표 「이번달 교재」를 재고에서 고르기 ----------
+   사람이 교재 칸을 고르거나 고쳤을 때만, 그 달 [반·교재]의 같은 과목 교재 칸에도 넣는다 → 월별 교재 목록(배부·다음달 소요 교재)에 그대로 나온다.
+   지난 달 표를 고칠 때는 반 자료를 건드리지 않고, 시간표에서 반·과목을 못 찾으면 새로 만들지 않고 알려만 준다. */
+function hgBookToClass(a, month, rows, oldByRow){
+  if(month<todayISO().slice(0,7)) return;
+  let hit=0; const miss=[];
+  rows.forEach(r=>{
+    const val=String(r.book||'').trim(), old=String(oldByRow[r.id]||'').trim(), sj=norm(r.targetSubject||r.subject); let n=0;
+    if(r.targetClass && sj) classesMatchingName(a,month,r.targetClass).filter(c=>!c._deleted&&!c.examOnly).forEach(c=>(c.subjects||[]).forEach(s=>{
+      if(norm(s.subject)!==sj) return; n++;
+      if(!val && String(s.book||'').trim()!==old) return; // 표의 칸을 비운 것뿐이면, 반에 따로 적어 둔 다른 교재는 지우지 않는다
+      if(String(s.book||'')!==val){ s.book=val; c.updatedAt=Date.now(); }
+    }));
+    if(n) hit++; else if(val) miss.push((r.targetClass||r.prevClass||'반 없음')+' '+(r.targetSubject||r.subject||''));
+  });
+  if(miss.length) toast('표에는 적었지만, '+mLabel(month)+' 시간표에서 '+miss.join(', ')+'을(를) 못 찾아 월별 교재 목록에는 안 들어갔어요');
+  else if(hit) toast('✅ '+mLabel(month)+' 교재 목록에도 넣었어요');
+}
+function hgBookCell(val, r, mergeGroup){
+  const a=academies()[0]; const attr=mergeGroup?`data-hgmergefield="${mergeGroup}|book"`:`data-hgfield="${r.id}|book"`;
+  const has=(store.bookStock||[]).some(x=>!x._deleted&&x.academy===a); const v=String(val||'').trim();
+  return `<div style="display:flex;align-items:center;gap:4px"><input type="text" value="${esc(val||'')}" ${attr} class="hg-book" style="flex:1;min-width:0"><button type="button" class="hg-mini" data-hgpick title="재고에 있는 책에서 고르기">📚</button></div>${v&&has&&!bkFindItem(a,v)?'<div style="font-size:.68rem;color:#b45309;margin-top:2px">재고에 없는 책</div>':''}`;
+}
+function hgPickOpen(inp){
+  const a=academies()[0]; const items=(store.bookStock||[]).filter(x=>!x._deleted&&x.academy===a); const nm=bkNeedMap();
+  const rank=it=>it.cat==='교재'?0:it.cat==='단어장'?1:it.cat==='시험책'?2:3;
+  const L=items.map(it=>({it,st:bkCalc(it,nm).stock})).sort((x,y)=>rank(x.it)-rank(y.it)||String(x.it.name).localeCompare(String(y.it.name),'ko',{numeric:true}));
+  const ov=bkModal('📚 재고에서 교재 고르기',`<input id="hgPkQ" style="${BK_INP}" placeholder="책 이름으로 찾기" autocomplete="off"><div id="hgPkL" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>`);
+  const box=ov.querySelector('#hgPkL'), q=ov.querySelector('#hgPkQ'); const cur=bkNorm(inp.value);
+  const draw=()=>{ const t=bkNorm(q.value); const F=L.filter(x=>!t||bkItemNames(x.it).some(n=>n.includes(t)));
+    box.innerHTML=F.map(({it,st})=>`<button type="button" data-hgpk="${esc(it.id)}" style="display:flex;width:100%;gap:8px;align-items:center;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid var(--line);background:${cur&&bkItemNames(it).includes(cur)?'#fff8db':'#fff'};font-family:inherit;font-size:.86rem;cursor:pointer"><span style="flex:1;min-width:0;font-weight:700;color:var(--ink)">${esc(it.name)}</span><span style="color:var(--sub);font-size:.74rem;white-space:nowrap">${it.cat==='교재'&&it.sub==='제본'?'제본':esc(it.cat)}</span><span style="font-size:.78rem;font-weight:800;white-space:nowrap;color:${st>0?'#059669':'#c0392b'}">${st}권</span></button>`).join('')||`<div style="padding:14px;color:var(--sub);font-size:.84rem">${items.length?'찾는 책이 없어요.':'재고에 등록된 책이 없어요.'} 교재 → 재고에서 먼저 등록해 주세요.</div>`;
+    box.querySelectorAll('[data-hgpk]').forEach(b=>b.onclick=()=>{ const x=L.find(y=>y.it.id===b.dataset.hgpk); ov.remove(); if(x && inp.value!==x.it.name){ inp.value=x.it.name; inp.onchange(); } }); };
+  q.oninput=draw; draw(); q.focus();
+}
 function renderHandoverGrid(){
   state.hgMonth=state.hgMonth||shiftMonth(effectiveCurrentMonth(),1); // 기본값: 다음 달 인수인계표(이번 달에 다음 달 걸 작성하는 게 보통이므로) — 강제 지정된 달이 있으면 그 달 기준 다음 달
   const targetMonth=state.hgMonth, prevMonth=shiftMonth(targetMonth,-1);
@@ -14267,8 +14301,8 @@ function renderHandoverGrid(){
         teaCell(r.targetTeacher,'targetTeacher',r.id),
         ()=>teaCell(r.targetTeacher,'targetTeacher',r.id,ci.mergeGroup));
       const bookTd=mergableTd('book',
-        txtCell(r.book,'book',r.id,true,null,'hg-book'),
-        ()=>txtCell(r.book,'book',r.id,true,ci.mergeGroup,'hg-book'));
+        hgBookCell(r.book,r),
+        ()=>hgBookCell(r.book,r,ci.mergeGroup));
       const targetProgressTd=mergableTd('targetProgress',
         txtCell(r.targetProgress,'targetProgress',r.id),
         ()=>txtCell(r.targetProgress,'targetProgress',r.id,false,ci.mergeGroup));
@@ -14330,18 +14364,21 @@ function bindHandoverGrid(){
         if(hgMoveGroupTo(a, state.hgMonth, k, tr.dataset.hggrp)) render(true); });
     });
   }
+  v.querySelectorAll('[data-hgpick]').forEach(b=>b.onclick=()=>hgPickOpen(b.parentNode.querySelector('input')));
   v.querySelectorAll('[data-hgfield]').forEach(inp=>inp.onchange=()=>{
     const [rid,field]=inp.dataset.hgfield.split('|');
     const g=handoverGridFor(a, state.hgMonth); if(!g) return;
     const row=g.rows.find(r=>r.id===rid); if(!row) return;
-    row[field]=inp.value; row.manual=row.manual||{}; row.manual[field]=true; g.updatedAt=Date.now(); // 직접 고친 칸은 자동 최신화에서 제외
+    const ob={[row.id]:row.book}; row[field]=inp.value; if(field==='book') hgBookToClass(a, state.hgMonth, [row], ob); row.manual=row.manual||{}; row.manual[field]=true; g.updatedAt=Date.now(); // 직접 고친 칸은 자동 최신화에서 제외
     save(); render(true);
   });
   // 합쳐진(병합된) 칸 — 값을 고치면 같은 mergeGroup에 속한 행 전체에 똑같이 반영된다
   v.querySelectorAll('[data-hgmergefield]').forEach(inp=>inp.onchange=()=>{
     const [mg,field]=inp.dataset.hgmergefield.split('|');
     const g=handoverGridFor(a, state.hgMonth); if(!g) return;
+    const ob={}; g.rows.forEach(r=>{ ob[r.id]=r.book; });
     g.rows.forEach(r=>{ if(r.mergeGroup===mg){ r[field]=inp.value; r.manual=r.manual||{}; r.manual[field]=true; } });
+    if(field==='book') hgBookToClass(a, state.hgMonth, g.rows.filter(r=>r.mergeGroup===mg), ob);
     g.updatedAt=Date.now();
     save(); render(true);
   });
