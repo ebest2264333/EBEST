@@ -7240,12 +7240,20 @@ function bgColsFor(c){
 function bgGivenMap(k,key){ const r=((store.bookGiven||{})[k]||{})[subjKey(key)]; return (r&&r.students)||{}; } // 읽기 전용(빈 기록을 새로 만들지 않음)
 function bgModel(list, myOnly){
   const lt=loginTeacher(); let cls=(list||[]).filter(c=>!c._deleted && effStudentsForGive(c).length);
-  if(myOnly && lt) cls=cls.filter(c=>teacherTeaches(c,lt));
+  if(myOnly && lt) cls=cls.filter(c=>bgTeaches(c,lt));
   const rows=[];
   cls.forEach(c=>{ const k=ckey(c), stus=effStudentsForGive(c);
     bgColsFor(c).forEach(col=>{ const gm=bgGivenMap(k,col.key); const done=stus.filter(s=>gm[s]); rows.push({c,k,col,stus,done,miss:stus.filter(s=>!gm[s])}); }); });
   return rows;
 }
+// 교재 배부의 "내 수업" — 내가 가르치는 반이거나, 내가 가르치는 반과 합반된 반(과목·담당이 한쪽 반에만 적혀 있어도 둘 다 나오게)
+// 합반된 반에 자기 학생이 없으면(학생이 모두 상대 반에 있으면) 같은 학생이 두 번 나오지 않게 상대 반 쪽에만 보여준다
+function bgTeaches(c,lt){ if(teacherTeaches(c,lt)) return true; if(!(c.students||[]).length || (lt&&c.academy!==lt.a)) return false;
+  try{ const all=editMergeArr(c), by=id=>all.find(x=>x._id===id), seen=new Set(), q=[c];
+    while(q.length){ const x=q.shift(); if(seen.has(x.name)) continue; seen.add(x.name); if(x!==c && (x.students||[]).length && teacherTeaches(x,lt)) return true;
+      const p=x.mergedWith&&by(x.mergedWith); if(p) q.push(p); all.forEach(y=>{ if(y.mergedWith && y.mergedWith===x._id) q.push(y); }); } }catch(e){ console.warn('합반 확인 실패', e); }
+  return false; }
+function editMergeArr(c){ return editArr(c.academy, c._src||state.month).filter(x=>!x._deleted).map(x=>Object.assign({_src:c._src||state.month},x)); }
 function bgMissingCount(list){ try{ return bgModel(list,false).reduce((n,r)=>n+r.miss.length,0); }catch(e){ return 0; } }
 function renderBookStatus(list){
   const lt=loginTeacher(); const view=state.bsView||'book';
@@ -7368,7 +7376,7 @@ function bgGroupCat(g){ const k=g.rows[0].col.key; if(k.startsWith('wb:')) retur
 function bgAddClassCands(sel,list){
   const lt=loginTeacher(); const have=new Set(sel.rows.map(r=>r.k));
   let cls=(list||[]).filter(c=>!c._deleted && c.academy===sel.academy && effStudentsForGive(c).length && !have.has(ckey(c)));
-  if(lt && state.myOnly) cls=cls.filter(c=>teacherTeaches(c,lt));
+  if(lt && state.myOnly) cls=cls.filter(c=>bgTeaches(c,lt));
   return sortClassesByDept(cls);
 }
 // 교재를 고른 뒤 반은 드롭다운 하나로 고른다 — 남은 반 먼저, (단어장·시험책은) 다른 반에도 주기, 다 준 반은 맨 아래(취소할 때만)
@@ -8339,7 +8347,7 @@ function catPushHist(item, action){ item.history=item.history||[]; item.history.
 function renderBookGive(list){
   const lt=loginTeacher();
   let cls=list.filter(c=>effStudentsForGive(c).length); // 단어장·시험지 배부는 과목 교재 등록 여부와 상관없이 학생이 있는 반이면 대상 (합반 파트너는 상대 반 학생 기준)
-  if(lt && state.myOnly) cls=cls.filter(c=>teacherTeaches(c,lt));
+  if(lt && state.myOnly) cls=cls.filter(c=>bgTeaches(c,lt));
   let h=`<div class="todaybar"><span class="wd">📦 교재 배부</span>
     ${lt?`<span class="mytag" style="background:${lt.t.color}">👤 ${esc(lt.t.name)}</span><label class="hwlab"><input type="checkbox" id="bgMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
     <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto"><b style="font-size:.82rem">📆 배부일</b><input type="date" id="bgDate" value="${esc(state.bgDate||todayISO())}" title="체크하는 학생에게 이 날짜가 기록돼요 (기본: 오늘)" style="padding:4px 7px;border:1.5px solid var(--line);border-radius:6px;font-family:inherit"></span></div>
@@ -8376,7 +8384,7 @@ function renderBookGive(list){
 // 교재 배부 표 — 행은 학생, 열은 과목 교재·부교재·단어장·단어 시험지. 맨 위 칸에 교재명을 적고 학생 칸을 누르면 배부 체크.
 // (체크·전체 선택·한 번 더 배부·업무일지 기록 버튼은 예전과 같은 data 속성을 써서 bindBookGive의 동작을 그대로 쓴다)
 function bgTableHTML(c, cEff, k, subs, wbOpts, tpOpts){
-  const lt=loginTeacher(); const canSub=isAdminRole()||(lt&&teacherTeaches(c,lt));
+  const lt=loginTeacher(); const canSub=isAdminRole()||(lt&&bgTeaches(c,lt));
   const cols=[];
   subs.forEach(s=>{
     const subj=s.subject||'-';
