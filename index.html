@@ -18333,15 +18333,61 @@ function renderPassages(){
   if(state.psImport) h+=psImportHTML(state.psImport);
   if(state.psEdit) h+=psEditorHTML(state.psEdit);
   h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
-      ${tab('book','📘 교과서별 보기')}${tab('print','📄 학교 프린트·부교재 ('+cnt('print')+')')}${tab('ext','🌐 외부지문 ('+cnt('ext')+')')}${tab('all','📋 전체 목록 ('+all.length+')')}
+      ${tab('book','📘 교과서별 보기')}${tab('print','📄 학교 프린트·부교재 ('+cnt('print')+')')}${tab('ext','🌐 외부지문 ('+cnt('ext')+')')}${tab('paper','📝 시험지 ('+psPapers().length+')')}${tab('all','📋 전체 목록 ('+all.length+')')}
       <input type="text" id="psQ" value="${esc(state.psQ||'')}" placeholder="🔍 문장·교재명·학교로 찾기" style="flex:1;min-width:200px;margin-left:auto;padding:7px 12px;border:1.5px solid var(--line);border-radius:9px;font-family:inherit;font-size:.85rem">
     </div>`;
   const q=String(state.psQ||'').trim().toLowerCase().replace(/\s+/g,' ');
-  if(q) h+=psListHTML(all.filter(p=>psSearchKey(p).includes(q)), '"'+(state.psQ||'').trim()+'" 찾은 결과', q);
+  if(q){ h+=psListHTML(all.filter(p=>psSearchKey(p).includes(q)), '"'+(state.psQ||'').trim()+'" 찾은 결과', q);
+    const pq=psPapers().filter(x=>x.key.includes(q)); if(pq.length) h+='<div style="margin-top:14px"></div>'+psPaperListHTML(pq, '내신 분석에 올린 시험지 중 찾은 결과'); }
+  else if(view==='paper') h+=psPaperListHTML(psPapers(), '내신 분석에 올린 시험지');
   else if(view==='book') h+=psBookViewHTML();
   else if(view==='all') h+=psListHTML(all, '전체 지문');
   else h+=psListHTML(all.filter(p=>p.kind===view), PS_KINDS[view]);
   return h+'</div></div>';
+}
+/* 📝 시험지 — 내신 분석에 올려 둔 시험지 파일(Firebase Storage)을 지문 저장소에서도 학교별로 한눈에 본다.
+   파일은 내신 분석 기록(examAnalysis[].papers)에 그대로 있고, 여기서는 읽기만 한다(옮기거나 복사하지 않음). */
+function psPapers(){
+  const out=[];
+  eaActiveList().forEach(en=>(en.papers||[]).forEach(p=>{
+    if(!p || !p.path) return;
+    const exam=[en.school,en.grade,en.examTitle].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+    out.push({p, en, exam, date:en.examDate||'', key:[exam, en.examDate, p.fileName].join(' ').toLowerCase().replace(/\s+/g,' ')});
+  }));
+  return out;
+}
+function psPaperListHTML(list, title){
+  let h=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:8px">${esc(title||'')} · ${list.length}개 <span style="font-size:.74rem">— 📊 내신 분석에서 올린 시험지가 여기에도 보여요. 올리기·지우기는 내신 분석에서 해요.</span></div>`;
+  if(!list.length) return h+'<div class="empty" style="text-align:left">아직 내신 분석에 올린 시험지가 없어요. 📊 내신 분석 → 분석 만들기/고치기 → <b>⬆ 시험지 올리기</b>로 올리면 여기에도 보여요.</div>';
+  // 학교 → 시험(내신 분석 기록 하나) → 파일
+  const schools={};
+  list.forEach(x=>{ const sc=String(x.en.school||'').trim()||'(학교 없음)'; (schools[sc]=schools[sc]||{}); const ex=schools[sc][x.en.id]=schools[sc][x.en.id]||{en:x.en, files:[]}; ex.files.push(x.p); });
+  const names=Object.keys(schools).sort((a,b)=>a.localeCompare(b,'ko'));
+  const multi=names.length>1 && !title.includes('찾은');
+  let cur=multi ? (names.includes(state.psPaperSchool)?state.psPaperSchool:'') : '';
+  if(multi){
+    const n=sc=>Object.values(schools[sc]).reduce((m,e)=>m+e.files.length,0);
+    const sb=(k,l)=>`<button type="button" class="btn small psPaperSchool" data-s="${esc(k)}" style="${cur===k?'background:#ffd400;border-color:#e0b800;font-weight:800':''}">${l}</button>`;
+    h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${sb('','전체 학교')}${names.map(sc=>sb(sc, esc(sc)+` <span style="color:var(--sub);font-weight:400">(${n(sc)})</span>`)).join('')}</div>`;
+  }
+  const th='padding:7px 8px;font-size:.76rem;color:var(--sub);background:#f7f9fc;border-bottom:1.5px solid var(--line);text-align:left;white-space:nowrap';
+  const td='padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:.84rem';
+  names.filter(sc=>!cur||sc===cur).forEach(sc=>{
+    const exams=Object.values(schools[sc]).sort((a,b)=>psGradeIdx(psGradeNorm(a.en.grade||''))-psGradeIdx(psGradeNorm(b.en.grade||'')) || String(b.en.examDate||'').localeCompare(String(a.en.examDate||'')) || (b.en.updatedAt||0)-(a.en.updatedAt||0));
+    h+=`<div style="margin-bottom:14px"><div style="font-weight:800;font-size:.95rem;margin-bottom:6px">🏫 ${esc(sc)} <span style="font-size:.76rem;font-weight:400;color:var(--sub)">시험 ${exams.length}개</span></div>
+      <div style="border:1.5px solid var(--line);border-radius:10px;overflow:auto"><table style="border-collapse:collapse;width:100%;min-width:560px">
+      <thead><tr><th style="${th};width:60px">학년</th><th style="${th}">시험</th><th style="${th};width:100px">시험일</th><th style="${th}">시험지 파일</th><th style="${th};width:120px"></th></tr></thead><tbody>`;
+    exams.forEach(ex=>{
+      const en=ex.en;
+      h+=`<tr><td style="${td};font-weight:800;white-space:nowrap">${esc(en.grade||'-')}</td>
+        <td style="${td};font-weight:700">${esc(en.examTitle||'(시험 이름 없음)')}</td>
+        <td style="${td};white-space:nowrap;color:var(--sub)">${esc(en.examDate||'-')}</td>
+        <td style="${td}">${ex.files.map(p=>`<a href="${esc(stoUrl(p))}" target="_blank" rel="noopener" title="${esc((p.fileName||'')+' · '+eaFmtSize(p.size||0)+(p.uploadedBy?' · '+p.uploadedBy:''))}" style="display:inline-block;margin:2px 4px 2px 0;padding:3px 9px;border:1px solid #9fd7b5;background:#e8f6ee;color:#14632f;border-radius:7px;font-size:.78rem;font-weight:700;text-decoration:none;word-break:break-all">📄 ${esc(p.fileName||'시험지')}</a>`).join('')}</td>
+        <td style="${td};text-align:right"><button type="button" class="btn small psPaperEntry" data-eid="${esc(en.id)}" style="white-space:nowrap">📊 분석 보기</button></td></tr>`;
+    });
+    h+='</tbody></table></div></div>';
+  });
+  return h;
 }
 function psBookViewHTML(){
   const books=psBooks();
@@ -18615,6 +18661,8 @@ function bindPassages(){
   v.querySelectorAll('.psCellAdd').forEach(b=>b.onclick=()=>{ if(!cur) return; psOpenEditor({kind:'tb', grade:cur.grade, book:cur.book, lesson:b.dataset.lesson, part:b.dataset.part||'', text:''}); });
   const al=v.querySelector('.psAddLesson'); if(al) al.onclick=()=>{ if(!cur) return; const l=prompt('추가할 과 이름 (예: Special 1, 9)', ''); if(l==null || !l.trim()) return; psOpenEditor({kind:'tb', grade:cur.grade, book:cur.book, lesson:psLessonNorm(l), part:'본문', text:''}); };
   v.querySelectorAll('.psOpen').forEach(b=>b.onclick=()=>{ const p=psFind(b.dataset.id); if(p) psOpenEditor(Object.assign({}, p)); });
+  v.querySelectorAll('.psPaperEntry').forEach(b=>b.onclick=()=>{ if(!eaFindActive(b.dataset.eid)) return; state.eaSub='analysis'; state.eaViewId=b.dataset.eid; state.eaStudentViewId=null; state.eaMode='view'; render(true); });
+  v.querySelectorAll('.psPaperSchool').forEach(b=>b.onclick=()=>{ state.psPaperSchool=b.dataset.s; render(true); });
   v.querySelectorAll('.psDel').forEach(b=>b.onclick=()=>{ const p=psFind(b.dataset.id); if(!p) return; if(!confirm('이 지문을 지울까요?\n'+psLabel(p))) return; psRemove(p.id); if(state.psEdit && state.psEdit.id===p.id) state.psEdit=null; save(); toast('🗑 지문을 지웠어요'); render(true); });
   const nb=$('psNewBtn'); if(nb) nb.onclick=()=>{
     const view=state.psView||'book';
