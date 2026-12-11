@@ -15602,7 +15602,7 @@ function renderCal(){
     if(admin && state.mtEdit && state.mtEdit.id===String(mt.id)){ h+=mtEditHTML(state.mtEdit); return; }
     h+=`<div class="mypanel" data-mtcard="${esc(String(mt.id))}" style="border-top-color:#5a6478;margin-bottom:12px">
       <h2 style="font-size:.95rem">${esc(mt.title||'주간회의')} <span style="font-weight:400;font-size:.78rem;color:var(--sub)">· ${mt.date} (${wdOf(mt.date)})</span>
-        ${admin?`<button class="btn small mtEditBtn" data-id="${mt.id}" style="margin-left:auto">✏️ 수정</button>`:''}<button class="del mtDel" data-id="${mt.id}" style="${admin?'':'margin-left:auto'}">삭제</button></h2>
+        <span style="margin-left:auto;display:inline-flex;align-items:center;gap:4px;white-space:nowrap">${admin?`<button type="button" class="mtEditBtn" data-id="${mt.id}" style="border:0;background:none;padding:2px 4px;margin:0;font-family:inherit;font-size:.8rem;font-weight:700;cursor:pointer;color:#2453d6">수정</button><span style="color:#c9cfdb;font-weight:400">|</span>`:''}<button type="button" class="mtDel" data-id="${mt.id}" style="border:0;background:none;padding:2px 4px;margin:0;font-family:inherit;font-size:.8rem;font-weight:700;cursor:pointer;color:#dc2626">삭제</button></span></h2>
       <div class="sub">주관: <b>${esc(mt.host||'-')}</b> · 참석: ${esc(mt.att||'-')}</div>
       <div style="font-size:.86rem;white-space:pre-wrap;background:#fbfcfe;border:1px solid #eef0f6;border-radius:10px;padding:10px 13px">${hl(mt.body||'')}</div>
       ${(mt.attachments&&mt.attachments.length)?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${mt.attachments.map(f=>{
