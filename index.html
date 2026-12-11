@@ -15599,9 +15599,10 @@ function renderCal(){
   h+='<div class="mtlist">';
   if(!mts.length) h+='<div style="font-size:.83rem;color:#8b93a7">등록된 회의록이 없습니다.</div>';
   mts.forEach(mt=>{
+    if(admin && state.mtEdit && state.mtEdit.id===String(mt.id)){ h+=mtEditHTML(state.mtEdit); return; }
     h+=`<div class="mypanel" data-mtcard="${esc(String(mt.id))}" style="border-top-color:#5a6478;margin-bottom:12px">
       <h2 style="font-size:.95rem">${esc(mt.title||'주간회의')} <span style="font-weight:400;font-size:.78rem;color:var(--sub)">· ${mt.date} (${wdOf(mt.date)})</span>
-        <button class="del mtDel" data-id="${mt.id}" style="margin-left:auto">삭제</button></h2>
+        ${admin?`<button class="btn small mtEditBtn" data-id="${mt.id}" style="margin-left:auto">✏️ 수정</button>`:''}<button class="del mtDel" data-id="${mt.id}" style="${admin?'':'margin-left:auto'}">삭제</button></h2>
       <div class="sub">주관: <b>${esc(mt.host||'-')}</b> · 참석: ${esc(mt.att||'-')}</div>
       <div style="font-size:.86rem;white-space:pre-wrap;background:#fbfcfe;border:1px solid #eef0f6;border-radius:10px;padding:10px 13px">${hl(mt.body||'')}</div>
       ${(mt.attachments&&mt.attachments.length)?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${mt.attachments.map(f=>{
@@ -15623,6 +15624,51 @@ function renderCal(){
       <div style="padding:0 16px 14px">${renderAdmission(true)}</div></div>`;
   }
   return h;
+}
+// ✏️ 올린 회의록 수정 (관리자·실장만) — 고치는 중인 내용은 state.mtEdit에 담아 두어, 화면이 다시 그려져도 사라지지 않는다
+function mtEditHTML(E){
+  const inp='padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.86rem;box-sizing:border-box';
+  return `<div class="mypanel" data-mtcard="${esc(E.id)}" style="border-top-color:var(--pri);margin-bottom:12px">
+    <h2 style="font-size:.95rem">✏️ 회의록 수정</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+      <input type="date" data-mte="date" value="${esc(E.date)}" style="${inp}">
+      <input type="text" data-mte="title" value="${esc(E.title)}" placeholder="제목" style="${inp};flex:1;min-width:160px">
+      <input type="text" data-mte="host" value="${esc(E.host)}" placeholder="주관자" style="${inp};width:120px">
+      <input type="text" data-mte="att" value="${esc(E.att)}" placeholder="참석자" style="${inp};flex:1;min-width:160px"></div>
+    <textarea data-mte="body" placeholder="회의 내용…" style="${inp};width:100%;min-height:220px;resize:vertical">${esc(E.body)}</textarea>
+    ${E.attachments.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${E.attachments.map((f,i)=>`<span style="font-size:.78rem;background:#eef0f6;border-radius:8px;padding:4px 9px">📎 ${esc(f.name)} <b data-mteatt="${i}" title="이 첨부 빼기" style="cursor:pointer;color:#c0392b;margin-left:3px">×</b></span>`).join('')}</div>`:''}
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary" data-mtesave>저장</button><button class="btn" data-mtecancel>취소</button><button class="btn" data-mteadd>📎 파일/이미지 첨부</button><input type="file" data-mtefile accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.hwp" multiple style="display:none"></div></div>`;
+}
+function mtEditBind(v){
+  if(!isAdminRole()){ state.mtEdit=null; return; }
+  v.querySelectorAll('.mtEditBtn').forEach(b=>b.onclick=()=>{
+    if(state.mtEdit && state.mtEdit.id!==b.dataset.id && !confirm('지금 고치던 다른 회의록은 저장되지 않아요. 계속할까요?')) return;
+    const m=store.meetings.find(x=>String(x.id)===b.dataset.id); if(!m) return;
+    state.mtEdit={id:String(m.id),date:m.date||todayISO(),title:m.title||'',host:m.host||'',att:m.att||'',body:m.body||'',attachments:(m.attachments||[]).slice()};
+    render(true);
+  });
+  const E=state.mtEdit; if(!E || !v.querySelector('[data-mtesave]')) return;
+  v.querySelectorAll('[data-mte]').forEach(i=>{ i.oninput=i.onchange=()=>{ E[i.dataset.mte]=i.value; }; });
+  v.querySelectorAll('[data-mteatt]').forEach(b=>b.onclick=()=>{ E.attachments.splice(Number(b.dataset.mteatt),1); render(true); });
+  v.querySelector('[data-mtecancel]').onclick=()=>{ state.mtEdit=null; render(true); };
+  v.querySelector('[data-mtesave]').onclick=()=>{
+    if(!isAdminRole()) return;
+    const body=E.body.trim(); if(!body){ alert('회의 내용을 입력해주세요.'); return; }
+    const m=store.meetings.find(x=>String(x.id)===E.id); if(!m){ alert('다른 화면에서 삭제된 회의록이에요. 내용을 복사해 두고 새로 등록해주세요.'); return; }
+    Object.assign(m,{date:E.date||m.date,title:E.title.trim(),host:E.host.trim(),att:E.att.trim(),body,attachments:E.attachments,updatedAt:Date.now()});
+    state.mtEdit=null; save(); render(true); renderBell(); toast('✅ 회의록을 고쳤어요');
+  };
+  const fi=v.querySelector('[data-mtefile]'), ab=v.querySelector('[data-mteadd]'); ab.onclick=()=>fi.click();
+  fi.onchange=async()=>{
+    const files=[...fi.files], failed=[]; ab.disabled=true; ab.textContent='⏳ 서버로 올리는 중...';
+    for(const f of files){
+      if(f.size>5*1024*1024){ alert(f.name+' 파일이 너무 큽니다 (5MB 이하만 첨부할 수 있어요)'); continue; }
+      const dataUrl=await fileToDataUrl(f, f.type.startsWith('image/')); if(!dataUrl) continue;
+      const id='mtg'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      try{ await mtgChunkPut(id,f.name,dataUrl); mtgAttCache[id]={fileName:f.name,fileData:dataUrl}; E.attachments.push({id,name:f.name,type:f.type,remote:true}); }catch(e){ failed.push(f.name); }
+    }
+    render(true); if(failed.length) alert('다음 파일은 서버로 올리지 못했습니다(네트워크 확인 후 다시 시도해주세요):\n'+failed.join('\n'));
+  };
 }
 function fileToDataUrl(file, compress){
   // 이미지는 캔버스로 리사이즈·압축해서 동기화 용량을 줄인다. 이미지가 아니면 그대로 base64로 읽는다.
@@ -15712,6 +15758,7 @@ function bindCal(){
     state.mtPendingAttachments=[];
     save(); render(true);
   };
+  mtEditBind(v);
   v.querySelectorAll('.mtDel').forEach(b=>b.onclick=()=>{
     if(!confirm('이 회의록을 삭제할까요?')) return;
     store.meetings=store.meetings.filter(x=>String(x.id)!==b.dataset.id); save(); render(true); });
