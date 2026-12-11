@@ -173,6 +173,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;font-size:.73rem;color
 .srow .cs-s input[type=checkbox]{accent-color:var(--icon)}
 .srow .cs-p input[type=checkbox]{accent-color:var(--ebest)}
 .cs-ref{font-size:.76rem;color:var(--ink);background:#f6f7f9;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.cs-ref.none{color:#a0a7b8;background:#fafbfc;border-style:dashed}
 .cs-ref.stu{background:var(--icon-bg);border-color:#bfe6d6;color:#0b6b54}
 .stags{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .stag{border:1px solid #d5d9e3;background:#fff;color:#5b6480;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:700;cursor:pointer;font-family:inherit}
@@ -638,7 +639,8 @@ body[data-tab="today"] .ohw .b i{background:var(--pri)}
 @media(max-width:700px){.ovabsrow{grid-template-columns:1fr}.ovhwcell{flex-wrap:wrap}.ovhwsubj{flex-basis:140px}}
 
 /* ===== 상담: 개별 상담 요청 · 신입생 · 퇴원생 한 줄 병렬 ===== */
-.csrow{display:grid;grid-template-columns:repeat(var(--cscols,3),minmax(0,1fr));gap:14px;align-items:start;margin-bottom:14px}
+/* 세 칸 높이는 항상 같게: 접힌 칸도 펼친 칸 높이에 맞춰 늘어난다(stretch) */
+.csrow{display:grid;grid-template-columns:repeat(var(--cscols,3),minmax(0,1fr));gap:14px;align-items:stretch;margin-bottom:14px}
 .csrow>*{margin:0!important;min-width:0}
 /* 칸이 내용만큼 아래로 쭉 늘어나지 않게: 정해진 높이까지만 보이고 넘치는 부분은 칸 안에서 스크롤 */
 .csrow>*{max-height:460px;overflow-y:auto;overscroll-behavior:contain}
@@ -9346,9 +9348,17 @@ function mRecords(){ return store.records[state.month]=store.records[state.month
 function mCmemo(){ return store.cmemo[state.month]=store.cmemo[state.month]||{}; }
 // 상담은 매달 새로 쓰는 자료라 이번 달 칸은 비어있는 게 정상이지만, 바로 지난달에 뭐라고 적었는지 옆에서 바로 볼 수 있으면 편해서
 // (달을 왔다갔다 안 해도 되게) — 수정은 안 되는 참고용 표시만 붙여준다. 지난달 자료를 건드리진 않는다.
+// 지난 상담 기록: 바로 지난달에 없으면(학생 상담은 매달 안 할 수도 있음) 최대 12달 전까지 거슬러 올라가 가장 최근 기록을 찾는다
 function prevConsultMemoFor(c, s, field){
+  for(let back=1; back<=12; back++){
+    const pm=shiftMonth(state.month,-back);
+    const hit=prevConsultMemoInMonth(c, s, field, pm);
+    if(hit){ hit.month=pm; return hit; }
+  }
+  return null;
+}
+function prevConsultMemoInMonth(c, s, field, pm){
   field=field||'memo'; const dField=field==='sMemo'?'sDate':'date';
-  const pm=shiftMonth(state.month,-1);
   const pmRecords=store.records[pm]||{};
   const k=ckey(c);
   // 1) 반 이름이 그대로면 바로 찾아진다
@@ -9544,7 +9554,7 @@ function studentRow(k, s, showClass, c, readOnly){
     </span>`;
   const refPre=preCheck?`<div class="cs-ref">🔎 상담 전 확인: ${esc(preCheck)}</div>`:'';
   const refNote=stRec&&stRec.note?`<div class="cs-ref">📝 특이사항 코멘트(다른 선생님 포함): ${esc(stRec.note)}</div>`:'';
-  const prevRef=(field,label)=>{ const pv=prevConsultMemoFor(c,s,field); return pv?`<div class="cs-ref">🕘 ${esc(mLabel(shiftMonth(state.month,-1)))} ${label}${pv.prevClass&&pv.prevClass!==c.name?`(당시 ${esc(pv.prevClass)}반)`:''}(${esc(pv.date||'날짜 미기재')}): ${esc(pv.memo)}</div>`:''; };
+  const prevRef=(field,label,showNone)=>{ const pv=prevConsultMemoFor(c,s,field); if(!pv) return showNone?`<div class="cs-ref none">🕘 지난 ${label} 기록 없음</div>`:''; return `<div class="cs-ref">🕘 ${esc(mLabel(pv.month))} ${label}${pv.prevClass&&pv.prevClass!==c.name?`(당시 ${esc(pv.prevClass)}반)`:''}(${esc(pv.date||'날짜 미기재')}): ${esc(pv.memo)}</div>`; };
   const shareRef=(r.sShare&&String(r.sMemo||'').trim())?`<div class="cs-ref stu">🧒 학생 상담에서 전달할 내용${r.sDate?` (${esc(r.sDate)})`:''}: ${esc(r.sMemo)}</div>`:'';
   const parentRef=String(r.memo||'').trim()?`<div class="cs-ref">📞 이번 달 학부모 상담${r.date?` (${esc(r.date)})`:''}: ${esc(r.memo)}</div>`:'';
   const tags=Array.isArray(r.sTags)?r.sTags:[];
@@ -9576,12 +9586,12 @@ function studentRow(k, s, showClass, c, readOnly){
     ${nameCell}
     <div class="cscell cs-p">
       <div class="cshd"><label><input type="checkbox" ${ka} ${r.done?'checked':''} ${dis}> 학부모 상담</label><input type="date" class="dtin" title="학부모 상담일자" ${ka} value="${esc(r.date||'')}" ${dis}></div>
-      ${refPre}${refNote}${prevRef('memo','학부모 상담')}${shareRef}
+      ${refPre}${refNote}${prevRef('memo','학부모 상담',true)}${shareRef}
       <textarea placeholder="학부모 상담 내역…" ${ka} ${dis}>${esc(r.memo||'')}</textarea>
     </div>
     <div class="cscell cs-s">
       <div class="cshd"><label><input type="checkbox" class="scb" ${sa} ${r.sDone?'checked':''} ${dis}> 학생 상담</label><input type="date" class="sdtin" title="학생 상담일자" ${sa} value="${esc(r.sDate||'')}" ${dis}></div>
-      ${prevRef('sMemo','학생 상담')}
+      ${refNote}${prevRef('sMemo','학생 상담',true)}
       <textarea placeholder="학생 상담 내역…" data-smemo="1" ${sa} ${dis}>${esc(r.sMemo||'')}</textarea>
       ${stuExtras}
     </div></div>`;
