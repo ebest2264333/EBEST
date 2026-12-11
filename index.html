@@ -2464,9 +2464,12 @@ function brCarry(a, map, months){
     if(h){ g.updatedAt=Date.now(); n++; } });
   return n;
 }
-function brApply(a, map, cur){
+// 바뀐 뒤의 부서: 엑셀에 적은 부서 > 새 이름으로 판단(EC·RG·PJ=초등, JM·JF·JB=중등, 고=고등) > 지금 부서 그대로
+function brDept(c, map, depts){ return (depts&&depts[c.name]) || (map[c.name]&&classDeptGuess({name:map[c.name]})) || c.dept || ''; }
+function brApply(a, map, cur, depts){
   const months=brMonths(a,cur); if(!months.includes(cur)){ editArr(a,cur); months.unshift(cur); } const now=Date.now(), tos=new Set(Object.values(map));
   months.forEach(m=>brLive(a,m).forEach(c=>{ let h=false;
+    const dp=brDept(c,map,depts); if(dp && dp!==c.dept){ c.dept=dp; h=true; }
     if(c.prev && m>cur && map[c.prev]){ c.prev=map[c.prev]; h=true; } else if(c.prev && m===cur && tos.has(c.prev)){ delete c.prev; h=true; }
     if(map[c.name]){ c.name=map[c.name]; h=true; } if(h) c.updatedAt=now; }));
   (store.students||[]).forEach(x=>{ if(x.academy===a && !x._deleted && x.status!=='퇴원' && map[x.className]){ x.className=map[x.className]; x.updatedAt=now; } });
@@ -2475,49 +2478,50 @@ function brApply(a, map, cur){
 }
 function brSorted(a,cur){ const DO=['초등','중등','고등']; return brLive(a,cur).slice().sort((x,y)=>(DO.indexOf(x.dept)+9)%9-(DO.indexOf(y.dept)+9)%9||String(x.name).localeCompare(String(y.name),'ko',{numeric:true})); }
 function brDownload(a,cur){
-  const aoa=[['부서','지금 반 이름','인원','새 이름']].concat(brSorted(a,cur).map(c=>[c.dept||'',c.name,(c.students||[]).length,'']));
-  const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:8},{wch:20},{wch:8},{wch:20}]; XLSX.utils.book_append_sheet(wb,ws,'반 이름');
-  const g=XLSX.utils.aoa_to_sheet([['"새 이름" 칸만 적으면 돼요. 이름이 안 바뀌는 반은 비워 두세요.'],['"지금 반 이름" 칸은 고치지 마세요. 이 이름으로 반을 찾아요.'],['EC1→RG1, RG1→PJ1처럼 서로 밀리는 것도 그대로 적으면 한꺼번에 바뀌어요.']]); g['!cols']=[{wch:80}]; XLSX.utils.book_append_sheet(wb,g,'작성 방법');
+  const aoa=[['부서','지금 반 이름','인원','새 이름','새 부서 (비우면 자동)']].concat(brSorted(a,cur).map(c=>[c.dept||'',c.name,(c.students||[]).length,'','']));
+  const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet(aoa); ws['!cols']=[{wch:8},{wch:20},{wch:8},{wch:20},{wch:22}]; XLSX.utils.book_append_sheet(wb,ws,'반 이름');
+  const g=XLSX.utils.aoa_to_sheet([['"새 이름" 칸만 적으면 돼요. 이름이 안 바뀌는 반은 비워 두세요.'],['"지금 반 이름" 칸은 고치지 마세요. 이 이름으로 반을 찾아요.'],['EC1→RG1, RG1→PJ1처럼 서로 밀리는 것도 그대로 적으면 한꺼번에 바뀌어요.'],['부서는 새 이름을 보고 자동으로 정해져요. EC·RG·PJ → 초등, JM·JF·JB 또는 "중" → 중등, "고" → 고등. (예: PJ1 → JM1 이면 초등에서 중등으로)'],['자동과 다르게 하고 싶은 반만 "새 부서" 칸에 초등·중등·고등 중 하나를 적어 주세요.']]); g['!cols']=[{wch:80}]; XLSX.utils.book_append_sheet(wb,g,'작성 방법');
   XLSX.writeFile(wb,'반이름_바꾸기_'+todayISO()+'.xlsx');
 }
 // 엑셀 → {map:{지금 이름:새 이름}, bad:[못 넣는 줄 안내]}
 function brParse(a,cur,wb){
-  const sq=x=>String(x==null?'':x).replace(/\s+/g,''), live=brLive(a,cur).map(c=>c.name); let found=false; const map={}, bad=[];
+  const sq=x=>String(x==null?'':x).replace(/\s+/g,''), live=brLive(a,cur).map(c=>c.name); let found=false; const map={}, bad=[], depts={};
   wb.SheetNames.forEach(sn=>{ if(sn==='작성 방법') return; const R=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''}); const hi=R.slice(0,15).findIndex(r=>r.some(x=>/^(새이름|새반이름|바꿀이름|새반명)$/.test(sq(x)))); if(hi<0) return;
-    const iN=R[hi].findIndex(x=>/^(새이름|새반이름|바꿀이름|새반명)$/.test(sq(x))), iO=R[hi].findIndex(x=>/^(지금반이름|지금이름|반이름|반|반명)$/.test(sq(x))); if(iO<0) return; found=true;
-    R.slice(hi+1).forEach((r,i)=>{ const o=String(r[iO]==null?'':r[iO]).trim(), n=String(r[iN]==null?'':r[iN]).trim(); if(!n) return; const ln='엑셀 '+(hi+i+2)+'번째 줄';
-      if(!o){ bad.push(ln+' · 지금 반 이름이 비어 있어요 (새 이름: '+n+')'); return; }
+    const iN=R[hi].findIndex(x=>/^(새이름|새반이름|바꿀이름|새반명)$/.test(sq(x))), iO=R[hi].findIndex(x=>/^(지금반이름|지금이름|반이름|반|반명)$/.test(sq(x))); if(iO<0) return; found=true; const iD=R[hi].findIndex(x=>/^(새부서|바꿀부서)/.test(sq(x)));
+    R.slice(hi+1).forEach((r,i)=>{ const o=String(r[iO]==null?'':r[iO]).trim(), n=String(r[iN]==null?'':r[iN]).trim(); const d0=iD<0?'':sq(r[iD]), d=({'초':'초등','중':'중등','고':'고등'})[d0.replace(/등?부?$/,'')]||''; if(!n&&!d0) return; const ln='엑셀 '+(hi+i+2)+'번째 줄';
+      if(!o){ bad.push(ln+' · 지금 반 이름이 비어 있어요'+(n?' (새 이름: '+n+')':'')); return; }
       const f=live.includes(o)?o:(live.filter(x=>norm(x)===norm(o)).length===1?live.find(x=>norm(x)===norm(o)):null);
-      if(!f){ bad.push(ln+' · 「'+o+'」 반을 못 찾았어요'); return; } if(map[f]&&map[f]!==n){ bad.push(ln+' · 「'+o+'」 반이 두 번 적혀 있어요'); return; } if(f!==n) map[f]=n; }); });
+      if(!f){ bad.push(ln+' · 「'+o+'」 반을 못 찾았어요'); return; } if(d0&&!d) bad.push(ln+' · 새 부서 「'+d0+'」는 초등·중등·고등 중에서 적어주세요'); if(n&&map[f]&&map[f]!==n){ bad.push(ln+' · 「'+o+'」 반이 두 번 적혀 있어요'); return; } if(n&&f!==n) map[f]=n; if(d) depts[f]=d; }); });
   if(!found) throw new Error('"지금 반 이름"과 "새 이름" 칸을 찾지 못했어요. 받은 양식에 적어 주세요.');
-  return {map,bad};
+  return {map,bad,depts};
 }
 function brOpen(){
   if(!isAdminRole()) return; const a=academies().includes(state.ac)?state.ac:academies()[0], cur=effectiveCurrentMonth();
-  const U=state.brUndo&&state.brUndo.a===a?state.brUndo:null; let map={}, bad=[], busy=false;
+  const U=state.brUndo&&state.brUndo.a===a?state.brUndo:null; let map={}, depts={}, bad=[], busy=false;
+  const chg=()=>brLive(a,cur).map(c=>({f:c.name,t:map[c.name]||c.name,d0:c.dept||'',d1:brDept(c,map,depts)})).filter(x=>x.f!==x.t||x.d0!==x.d1);
   const ov=bkModal('📗 반 이름 엑셀로 한 번에 바꾸기',`<div style="font-size:.8rem;color:var(--sub);line-height:1.6">① 양식을 받아 → ② <b>새 이름</b> 칸만 적고 저장 → ③ 올리면 바뀔 내용을 먼저 보여줘요.<br><b>적용하면 오늘 바로 바뀌고</b>, 학생 명단과 ${mLabel(cur)} 기록도 따라와요. 지난달까지는 옛 이름 그대로예요.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="brDn">⬇ 엑셀 양식 받기</button><button type="button" class="btn primary" id="brUp">⬆ 엑셀 올리기</button>${U?'<button type="button" class="btn" id="brUndoBtn">↩ 방금 바꾼 것 되돌리기</button>':''}<input type="file" id="brFile" accept=".xlsx,.xls" style="display:none"></div>
     <div id="brPv"></div><div id="brMsg" style="font-size:.8rem;font-weight:700;color:var(--pri)"></div>`,()=>{ go(); return false; },'적용');
   const $=id=>ov.querySelector('#'+id), okB=ov.querySelector('[data-bkok]');
   const msg=(t,b)=>{ const e=$('brMsg'); e.textContent=t; e.style.color=b?'#c0392b':'var(--pri)'; };
-  const draw=()=>{ const E=Object.entries(map), e=E.length?brCheck(a,map,brMonths(a,cur)):''; okB.style.display=E.length&&!e?'':'none';
-    $('brPv').innerHTML=(bad.length?`<div style="background:#fff1f0;border:1px solid #f3c6c1;border-radius:8px;padding:7px 10px;font-size:.79rem;color:#b42318;margin-bottom:8px">${bad.map(esc).join('<br>')}</div>`:'')+(E.length?`<div style="max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:8px">${E.map(([f,t])=>`<div style="display:flex;gap:10px;padding:6px 12px;border-bottom:1px solid #f1f3f8;font-size:.88rem"><span style="flex:1;color:var(--sub)">${esc(f)}</span><span style="color:#9aa3b8">→</span><b style="flex:1">${esc(t)}</b></div>`).join('')}</div>`:'');
-    msg(e||(E.length?E.length+'개 반 이름이 바뀌어요. 맞으면 [적용]을 눌러주세요.':''),!!e); };
+  const draw=()=>{ const E=chg(), up=E.filter(x=>x.d0!==x.d1).length, e=E.length?brCheck(a,map,brMonths(a,cur)):''; okB.style.display=E.length&&!e?'':'none';
+    $('brPv').innerHTML=(bad.length?`<div style="background:#fff1f0;border:1px solid #f3c6c1;border-radius:8px;padding:7px 10px;font-size:.79rem;color:#b42318;margin-bottom:8px">${bad.map(esc).join('<br>')}</div>`:'')+(E.length?`<div style="max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:8px">${E.map(({f,t,d0,d1})=>`<div style="display:flex;gap:10px;padding:6px 12px;border-bottom:1px solid #f1f3f8;font-size:.88rem"><span style="flex:1;color:var(--sub)">${esc(f)}</span><span style="color:#9aa3b8">→</span><span style="flex:1.4"><b>${esc(t)}</b>${d0!==d1?` <span style="background:#fff4d6;color:#8a5a00;border-radius:6px;padding:1px 7px;font-size:.74rem;font-weight:700">${esc(d0||'부서 없음')} → ${esc(d1)}</span>`:''}</span></div>`).join('')}</div>`:'');
+    msg(e||(E.length?E.filter(x=>x.f!==x.t).length+'개 반 이름'+(up?', '+up+'개 반 부서가':'이')+' 바뀌어요. 맞으면 [적용]을 눌러주세요.':''),!!e); };
   draw();
   $('brDn').onclick=()=>{ try{ brDownload(a,cur); }catch(x){ msg('엑셀을 만들지 못했어요: '+(x&&x.message||x),true); } };
   $('brUp').onclick=()=>$('brFile').click();
-  $('brFile').onchange=async()=>{ const f=$('brFile').files[0]; $('brFile').value=''; if(!f) return; try{ const r=brParse(a,cur,XLSX.read(await f.arrayBuffer(),{type:'array'})); map=r.map; bad=r.bad; draw(); if(!Object.keys(map).length) msg('새 이름이 적힌 반이 없어요',true); }catch(x){ map={}; bad=[]; draw(); msg('엑셀을 읽지 못했어요: '+(x&&x.message||x),true); } };
-  if(U) $('brUndoBtn').onclick=()=>{ map=Object.assign({},U.map); bad=[]; draw(); };
+  $('brFile').onchange=async()=>{ const f=$('brFile').files[0]; $('brFile').value=''; if(!f) return; try{ const r=brParse(a,cur,XLSX.read(await f.arrayBuffer(),{type:'array'})); map=r.map; bad=r.bad; depts=r.depts; draw(); if(!chg().length) msg('새 이름이 적힌 반이 없어요',true); }catch(x){ map={}; depts={}; bad=[]; draw(); msg('엑셀을 읽지 못했어요: '+(x&&x.message||x),true); } };
+  if(U) $('brUndoBtn').onclick=()=>{ map=Object.assign({},U.map); depts=Object.assign({},U.depts); bad=[]; draw(); };
   const go=async()=>{
-    if(busy||!Object.keys(map).length) return; let e=brCheck(a,map,brMonths(a,cur)); if(e){ msg(e,true); return; }
-    if(!confirm('아래 '+Object.keys(map).length+'개 반 이름을 지금 바꿀까요?\n\n'+Object.entries(map).map(([f,t])=>f+' → '+t).join('\n'))) return;
+    if(busy||!chg().length) return; let e=brCheck(a,map,brMonths(a,cur)); if(e){ msg(e,true); return; }
+    if(!confirm('아래 '+chg().length+'개 반을 지금 바꿀까요?\n\n'+chg().map(x=>x.f+' → '+x.t+(x.d0!==x.d1?'  ('+(x.d0||'부서 없음')+' → '+x.d1+')':'')).join('\n'))) return;
     busy=true;
     try{
       if(syncOn()){ msg('서버 최신 자료를 받는 중…'); try{ await fbGet('/shared/updatedAt',8000); await pullShared(true,true); await refreshReplaceFieldsFromServer(); }catch(x){ msg('서버에 연결하지 못해서 바꾸지 않았어요. 인터넷을 확인하고 다시 눌러주세요.',true); return; } }
-      const live=new Set(brLive(a,cur).map(c=>c.name)); const gone=Object.keys(map).filter(f=>!live.has(f)); if(gone.length){ msg('다른 기기에서 먼저 바뀐 반이 있어요: '+gone.join(', ')+'. 창을 닫고 다시 열어주세요.',true); return; }
+      const live=new Set(brLive(a,cur).map(c=>c.name)); const gone=[...new Set([...Object.keys(map),...Object.keys(depts)])].filter(f=>!live.has(f)); if(gone.length){ msg('다른 기기에서 먼저 바뀐 반이 있어요: '+gone.join(', ')+'. 창을 닫고 다시 열어주세요.',true); return; }
       e=brCheck(a,map,brMonths(a,cur)); if(e){ msg(e,true); return; }
-      brApply(a,map,cur); const un={}; Object.entries(map).forEach(([f,t])=>{ un[t]=f; }); state.brUndo={a,map:un};
-      save(); ov.remove(); render(true); toast('✅ '+Object.keys(map).length+'개 반 이름을 바꿨어요');
+      const C=chg(), un={}, ud={}; C.forEach(x=>{ if(x.f!==x.t) un[x.t]=x.f; if(x.d0) ud[x.t]=x.d0; }); brApply(a,map,cur,depts); state.brUndo={a,map:un,depts:ud};
+      save(); ov.remove(); render(true); toast('✅ '+C.length+'개 반을 바꿨어요');
     }catch(x){ console.error(x); msg('바꾸지 못했어요: '+(x&&x.message||x),true); }
     finally{ busy=false; }
   };
