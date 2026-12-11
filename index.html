@@ -17185,6 +17185,7 @@ function renderEaTrendList(){
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn small etViewBtn" data-id="${esc(t.id)}">👁 리포트 보기</button>
+        <button class="btn small primary etListPdfBtn" data-id="${esc(t.id)}" title="인쇄 창이 열리면 대상(프린터)을 'PDF로 저장'으로 고르세요">⬇ PDF로 받기</button>
         <button class="del etDelBtn" data-id="${esc(t.id)}">삭제</button>
       </div></div>`;
   });
@@ -17469,6 +17470,8 @@ function bindEaTrend(){
   if(search){ applySearch(search.value); search.addEventListener('input',e=>{ state.etQ=e.target.value; applySearch(e.target.value); }); }
   const nb=v.querySelector('#etNewBtn'); if(nb) nb.onclick=()=>{ state.etDraft=eaTrendBlank(); state.etMode='form'; render(true); };
   v.querySelectorAll('.etViewBtn').forEach(b=>b.onclick=()=>{ state.etViewId=b.dataset.id; state.etMode='view'; render(true); });
+  // 목록에서 바로 PDF — 리포트를 연 다음 그 화면의 PDF 버튼을 눌러 준다
+  v.querySelectorAll('.etListPdfBtn').forEach(b=>b.onclick=()=>{ state.etViewId=b.dataset.id; state.etMode='view'; render(true); const p=document.getElementById('etPdfBtn'); if(p) p.click(); });
   v.querySelectorAll('.etDelBtn').forEach(b=>b.onclick=()=>{
     const t=(store.examTrends||[]).find(x=>x.id===b.dataset.id); if(!t) return;
     if(!confirm('이 동향 분석 리포트를 삭제할까요? (올려둔 추가 자료 파일도 함께 지워져요)')) return;
