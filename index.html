@@ -3612,8 +3612,9 @@ document.addEventListener('click',()=>{ const m=document.getElementById('moreMen
 let tabResizeTimer=null;
 window.addEventListener('resize',()=>{ clearTimeout(tabResizeTimer); tabResizeTimer=setTimeout(adjustTabOverflow,150); });
 
-function classOrderEffective(a){
-  const base=sortClassesByDeptBase(classesFor(state.month).filter(c=>c.academy===a && !c._deleted && !c.examOnly)).map(c=>c.name);
+function classOrderEffective(a, withVer){ // withVer: 시간표 버전을 보는 중이면 그 버전에만 있는 새 반도 포함
+  const src=(withVer&&state.tab==='timetable'&&state.ttVer)?ttVerView(classesFor(state.month)):classesFor(state.month);
+  const base=sortClassesByDeptBase(src.filter(c=>c.academy===a && !c._deleted && !c.examOnly)).map(c=>c.name);
   const uniq=[...new Set(base)]; const l=(store.classOrder||{})[a];
   if(!Array.isArray(l)) return uniq;
   const known=l.filter(n=>uniq.includes(n)); return known.concat(uniq.filter(n=>!known.includes(n)));
@@ -3624,9 +3625,11 @@ function openClassOrder(){
   ov=document.createElement('div'); ov.id='clsOrderOv';
   ov.style.cssText='position:fixed;inset:0;background:rgba(20,24,40,.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
   document.body.appendChild(ov);
-  const save1=(list)=>{ store.classOrder[a]=list.slice(); store.fieldStamps=store.fieldStamps||{}; save(); paint(); render(true); };
+  const save1=(list)=>{ const out=list.slice(), old=(store.classOrder||{})[a]; // 지금 목록에 안 보이는 반(다른 버전의 새 반 등)의 자리도 지우지 않고 앞 반 뒤에 그대로 둔다
+    if(Array.isArray(old)) old.forEach((n,i)=>{ if(out.includes(n)) return; let j=i-1; while(j>=0&&!out.includes(old[j])) j--; out.splice(j<0?0:out.indexOf(old[j])+1,0,n); });
+    store.classOrder[a]=out; store.fieldStamps=store.fieldStamps||{}; save(); paint(); render(true); };
   function paint(){
-    const list=classOrderEffective(a); const custom=Array.isArray((store.classOrder||{})[a]);
+    const list=classOrderEffective(a,true); const custom=Array.isArray((store.classOrder||{})[a]);
     const _oldL=ov.querySelector('[data-olist]'); const _keepTop=_oldL?_oldL.scrollTop:0;
     ov.innerHTML=`<div style="background:#fff;border-radius:14px;max-width:420px;width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.3)">
       <div style="padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="flex:1">↕ 반 순서 수정</b>
@@ -3640,7 +3643,7 @@ function openClassOrder(){
     ov.querySelector('[data-oclose]').onclick=()=>ov.remove();
     ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
     const sel=ov.querySelector('[data-oa]'); if(sel) sel.onchange=()=>{ a=sel.value; paint(); };
-    const mv=(i,j)=>{ const l=classOrderEffective(a); const [x]=l.splice(i,1); l.splice(j,0,x); save1(l); };
+    const mv=(i,j)=>{ const l=classOrderEffective(a,true); const [x]=l.splice(i,1); l.splice(j,0,x); save1(l); };
     ov.querySelectorAll('[data-oup]').forEach(b=>b.onclick=()=>mv(+b.dataset.oup,+b.dataset.oup-1));
     ov.querySelectorAll('[data-odn]').forEach(b=>b.onclick=()=>mv(+b.dataset.odn,+b.dataset.odn+1));
     ov.querySelectorAll('[data-otop]').forEach(b=>b.onclick=()=>mv(+b.dataset.otop,0));
