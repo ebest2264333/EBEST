@@ -1636,7 +1636,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026121101;
+const APP_BUILD=2026121102;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -2475,7 +2475,7 @@ function brApply(a, map, cur, depts){
     if(c.prev && m>cur && map[c.prev]){ c.prev=map[c.prev]; h=true; } else if(c.prev && m===cur && tos.has(c.prev)){ delete c.prev; h=true; }
     if(map[c.name]){ c.name=map[c.name]; h=true; } if(h) c.updatedAt=now; }));
   (store.students||[]).forEach(x=>{ if(x.academy===a && !x._deleted && x.status!=='퇴원' && map[x.className]){ x.className=map[x.className]; x.updatedAt=now; } });
-  brCarry(a,map,months);
+  brCarry(a,map,months); ttVerRenamed(a,map);
   return months;
 }
 function brSorted(a,cur){ const DO=['초등','중등','고등']; return brLive(a,cur).slice().sort((x,y)=>(DO.indexOf(x.dept)+9)%9-(DO.indexOf(y.dept)+9)%9||String(x.name).localeCompare(String(y.name),'ko',{numeric:true})); }
@@ -2529,6 +2529,7 @@ function updateClassField(a,m,id,field,value){
   // 반 이름을 바꾸면, 학생 명단(store.students)에 예전 이름으로 남아있는 이 반 소속 학생들도 같이 새 이름으로 옮겨준다.
   // 안 옮기면 반 자체는 새 이름으로 잘 보여도, 그 반에 배정된 단어시험 담당·상담 등 "학생명단 기준"으로 동작하는 기능들이
   // 예전 이름을 계속 찾다가 아무도 못 찾아서 조용히 빈 목록으로 나오는 문제가 생긴다.
+  if(field==='name' && oldVal && oldVal!==value) ttVerRenamed(a,{[oldVal]:value});
   if(field==='name' && oldVal && oldVal!==value){
     (c.students||[]).forEach(sname=>{
       const st=store.students.find(x=>x.academy===a && !x._deleted && x.nameKo===sname && x.className===oldVal);
@@ -4695,15 +4696,23 @@ function ttVerStudents(v){ const R=v.roster||{}, m={}; const add=(k,n)=>{ (m[k]=
   Object.entries(R).forEach(([k,to])=>{ const i=k.indexOf('|'); if(to!=='__none'&&!gone.has(k)) add(k.slice(0,i)+'|'+to,k.slice(i+1)); });
   return m; }
 // 학생이 옮겨 가기로 했는데 이 버전에 수업 시간이 하나도 없는 반 이름들
+function ttVerHidden(v){ try{ const L=ttVerView(classesFor(state.month)).filter(c=>(c.subjects||[]).some(x=>x.subject&&x.time)); const has=c=>activeStudents(c).length>0; return L.filter(c=>{ if(has(c)) return false; const mp=mergedCounterpart(c); const m2=mp&&(L.find(x=>x.academy===c.academy&&x._id===mp._id)||mp); return !(m2&&has(m2)); }).map(c=>c.name); }catch(e){ return []; } }
 function ttVerNoTime(v){ try{ const dest=[...new Set(Object.entries(v.roster||{}).filter(([,t])=>t!=='__none').map(([k,t])=>k.split('|')[0]+'|'+t))]; if(!dest.length) return [];
   const L=ttVerView(classesFor(state.month)), timed=c=>!!c&&(c.subjects||[]).some(x=>x.subject&&x.time&&parseRange(x.time));
   return dest.filter(k=>{ const c=L.find(x=>x.academy+'|'+x.name===k); if(timed(c)) return false; let mp=null; try{ mp=c&&mergedCounterpart(c); }catch(e){} return !(mp&&timed(L.find(x=>x.academy===c.academy&&x._id===mp._id))); }).map(k=>k.slice(k.indexOf('|')+1)); }catch(e){ console.warn('반 이동 확인 실패',e); return []; } }
+// 버전에 저장된 반 ↔ 지금 반 짝짓기: 버전을 저장한 뒤 반 이름을 바꿨어도 같은 반(_id)으로 이어 주고, 못 찾으면 이름으로 찾는다
+function ttVerPairs(v){ const live=classesFor(state.month).filter(c=>!c.examOnly&&!c._deleted), byLive=new Map(), bySn=new Map(); const sns=v.classes.filter(s=>!s._deleted);
+  sns.forEach(s=>{ const c=live.find(x=>x.academy===s.a&&x._id===s._id); if(c){ byLive.set(s.a+'|'+c._id,s); bySn.set(s,c); } });
+  sns.forEach(s=>{ if(bySn.has(s)) return; const c=live.find(x=>x.academy===s.a&&x.name===s.name&&!byLive.has(s.a+'|'+x._id)); if(c){ byLive.set(s.a+'|'+c._id,s); bySn.set(s,c); } });
+  return {live, byLive, name:s=>(bySn.get(s)||s).name, has:s=>bySn.has(s)}; }
+// 반 이름이 바뀌면 시간표 버전에 정해 둔 학생 이동의 도착 반 이름도 같이 바꾼다
+function ttVerRenamed(a,map){ (store.ttVersions||[]).forEach(v=>{ Object.keys(v.roster||{}).forEach(k=>{ if(k.split('|')[0]===a && map[v.roster[k]]) v.roster[k]=map[v.roster[k]]; }); }); const rm=(store.ttVerAuto||{}).rosterMap||{}; Object.keys(rm).forEach(k=>{ if(k.split('|')[0]!==a||!rm[k]) return; ['from','to'].forEach(p=>{ if(map[rm[k][p]]) rm[k][p]=map[rm[k][p]]; }); }); }
 function ttVerView(list){ // 선택한 버전이 있으면 그 시점의 시간표 모양으로 바꾼 반 목록을 돌려준다 (수정모드에서는 이 버전 내용 자체를 고친다)
   const v=(store.ttVersions||[]).find(x=>x.id===state.ttVer); if(!v){ state.ttVer=null; return list; }
-  const byId={}; v.classes.forEach(c=>{ byId[c.a+'|'+c._id]=c; c.academy=c.a; c._vdays=c.days; });
-  const moved=v.roster&&Object.keys(v.roster).length; const dest=new Set(Object.entries(v.roster||{}).map(([k,to])=>k.split('|')[0]+'|'+to));
-  const out=[]; list.forEach(c=>{ const sn=byId[c.academy+'|'+c._id]; if(!sn){ if(dest.has(c.academy+'|'+c.name) && !v.classes.some(x=>x.a===c.academy&&x.name===c.name)) out.push(Object.assign({},c)); return; } out.push(Object.assign({},c,{_vdays:sn.days,days:sn.days,subjects:sn.subjects})); delete byId[c.academy+'|'+c._id]; });
-  Object.values(byId).forEach(sn=>out.push({_id:sn._id,academy:sn.a,name:sn.name,dept:sn.dept,days:sn.days,_vdays:sn.days,subjects:sn.subjects,_src:v.month}));
+  v.classes.forEach(c=>{ c.academy=c.a; c._vdays=c.days; }); const P=ttVerPairs(v);
+  const moved=v.roster&&Object.keys(v.roster).length;
+  const out=[]; list.forEach(c=>{ if(c.examOnly||c._deleted) return; const sn=P.byLive.get(c.academy+'|'+c._id); if(!sn){ out.push(Object.assign({},c)); return; } out.push(Object.assign({},c,{_vdays:sn.days,days:sn.days,subjects:sn.subjects})); });
+  v.classes.filter(s=>!s._deleted&&!P.has(s)).forEach(sn=>out.push({_id:sn._id,academy:sn.a,name:sn.name,dept:sn.dept,days:sn.days,_vdays:sn.days,subjects:sn.subjects,_src:v.month}));
   if(moved){ const M=ttVerStudents(v); out.forEach(c=>{ c.students=M[c.academy+'|'+c.name]||[]; c.count=c.students.length; }); }
   return out;
 }
@@ -4968,7 +4977,7 @@ function ttVerBarHTML(){
     ${admin?`<button class="btn small" id="ttVerNew">＋ 현재 시간표를 버전으로 저장</button>`:''}
     ${admin&&cur?`<button class="btn small" id="ttVerNewCls">＋ 새 반 추가</button><button class="btn small" id="ttVerRoster">👥 반 명단 이동${(()=>{ const v=(store.ttVersions||[]).find(x=>x.id===cur); const n=v&&v.roster?Object.keys(v.roster).length:0; return n?` (${n}명)`:''; })()}</button><button class="btn small" id="ttVerEdit">✎ 이름·기간·요일</button><button class="btn small primary" id="ttVerApply">지금 현재 시간표로 적용</button><button class="btn small" id="ttVerDel" style="color:#c02b2b">삭제</button>`:''}
     ${admin?`<label style="font-size:.78rem;font-weight:700;display:inline-flex;gap:5px;align-items:center;margin-left:auto;cursor:pointer" title="켜 두면 기간(·요일)이 되는 날 자동으로 그 버전이 현재 시간표에 적용되고, 기간이 끝나면 원래 시간표로 돌아와요"><input type="checkbox" id="ttVerAuto" ${au.on?'checked':''}> ⏰ 기간이 되면 자동 전환</label>`:''}
-    ${cur?`<span style="font-size:.74rem;color:#6d28d9;font-weight:700;flex-basis:100%">👁 저장된 버전 내용을 보는 중${admin?' — ✎ 수정모드로 이 버전 내용을 고칠 수 있어요 (완료를 눌러야 저장)':''}</span>`:''}${(()=>{ const v=cur&&vs.find(x=>x.id===cur); const L=v?ttVerNoTime(v):[]; return L.length?`<span style="font-size:.78rem;color:#b45309;font-weight:700;flex-basis:100%">⚠ 학생이 옮겨 가는데 이 버전에 수업 시간이 없는 반: ${L.map(esc).join(', ')}${admin?' — ✎ 수정모드에서 수업을 넣어야 시간표에 보여요':''}</span>`:''; })()}</div>`;
+    ${cur?`<span style="font-size:.74rem;color:#6d28d9;font-weight:700;flex-basis:100%">👁 저장된 버전 내용을 보는 중${admin?' — ✎ 수정모드로 이 버전 내용을 고칠 수 있어요 (완료를 눌러야 저장)':''}</span>`:''}${(()=>{ const v=cur&&vs.find(x=>x.id===cur); const L=v?ttVerNoTime(v):[]; return L.length?`<span style="font-size:.78rem;color:#b45309;font-weight:700;flex-basis:100%">⚠ 학생이 옮겨 가는데 이 버전에 수업 시간이 없는 반: ${L.map(esc).join(', ')}${admin?' — ✎ 수정모드에서 수업을 넣어야 시간표에 보여요':''}</span>`:''; })()}${(()=>{ const v=admin&&cur&&vs.find(x=>x.id===cur); const L=v?ttVerHidden(v):[]; return L.length?`<span style="font-size:.74rem;color:var(--sub);flex-basis:100%">학생이 0명이라 숨긴 반: ${L.map(esc).join(', ')} — 학생을 넣으려면 👥 반 명단 이동</span>`:''; })()}</div>`;
 }
 function bindTtVer(v){
   const sel=v.querySelector('#ttVerSel'); if(sel) sel.onchange=()=>{ if(state.ttEdit){ alert('수정 중에는 버전을 바꿀 수 없어요. ✔ 완료 또는 ✖ 취소를 먼저 눌러주세요.'); sel.value=state.ttVer||''; return; } state.ttVer=sel.value||null; render(true); };
@@ -5065,7 +5074,7 @@ function ttgTeacherPanel(a,cls){
         <div style="font-size:.7rem;color:var(--sub)">${TTG_DAYS.filter(d=>o.days[d]).map(d=>d+' '+ttgFmtMin(o.days[d])).join(' · ')}</div></div>`; }).join('')}</div></div>`;
 }
 function ttgOwner(o){ // 수정 대상 반: 버전을 보는 중이면 그 버전 안의 반, 아니면 현재 시간표의 반
-  if(state.ttVer){ const v=(store.ttVersions||[]).find(x=>x.id===state.ttVer); const sn=v&&v.classes.find(c=>c.a===o.academy&&c._id===o._id); if(sn){ sn.academy=sn.a; sn._vdays=sn.days; }
+  if(state.ttVer){ const v=(store.ttVersions||[]).find(x=>x.id===state.ttVer); const sn=v&&(ttVerPairs(v).byLive.get(o.academy+'|'+o._id)||v.classes.find(c=>c.a===o.academy&&c._id===o._id&&!c._deleted)); if(sn){ sn.academy=sn.a; sn._vdays=sn.days; }
     else if(v&&o._id&&o.name){ const live=findClassById(o.academy,state.month,o._id); if(live){ const add={a:o.academy,_id:live._id,name:live.name,dept:live.dept||'',days:cdays(Object.assign({academy:o.academy},live)),subjects:JSON.parse(JSON.stringify(live.subjects||[]))}; v.classes.push(add); add.academy=add.a; add._vdays=add.days; return add; } } // 버전을 저장한 뒤에 만든 반
     return sn||null; }
   return findClassById(o.academy,o._src,o._id); }
@@ -20172,8 +20181,9 @@ function ttgParseWorkbook(ws, colorMap, codeMap){
   return {results, unresolved};
 }
 function ttgUpVer(){ return state.ttVer?(store.ttVersions||[]).find(x=>x.id===state.ttVer)||null:null; } // 시간표 버전을 고른 상태면 업로드는 그 버전에 들어간다
-function ttgExistingClasses(academy){
-  const v=ttgUpVer(); if(v) return v.classes.filter(c=>c.a===academy&&!c._deleted).map(c=>{ c.academy=c.a; return c; });
+function ttgExistingClasses(academy){ // 버전에 올릴 때도 '지금 반 이름'으로 찾는다 (버전을 저장한 뒤 이름을 바꿨거나 새로 만든 반 포함)
+  const v=ttgUpVer(); if(v){ const P=ttVerPairs(v); const L=v.classes.filter(c=>c.a===academy&&!c._deleted).map(c=>Object.assign({},c,{academy,name:P.name(c)})).sort((x,y)=>(y.isNew?0:1)-(x.isNew?0:1));
+    P.live.forEach(c=>{ if(c.academy===academy && !P.byLive.has(academy+'|'+c._id) && !L.some(x=>x.name===c.name)) L.push(Object.assign({},c,{_notInVer:true})); }); return L; }
   return classesFor(state.month).filter(c=>c.academy===academy);
 }
 async function handleTtGridFile(file, academy, examOnly){
@@ -20687,6 +20697,7 @@ function ttgDiffLine(x, diff){
   const oldPart=`${esc(diff.oldTime)||'(시간 없음)'}${diff.oldRoom?' · 🚪'+esc(diff.oldRoom):''}${diff.oldTeacher?' · 👤'+esc(diff.oldTeacher):''}`;
   return `${head} · <span style="color:#c0392b;font-weight:700">✏ 변경</span> <span style="text-decoration:line-through;color:#b3b8c4">${oldPart}</span> → ${newPart}`;
 }
+function ttgUnmatched(g){ const by={}; g.results.forEach(x=>{ by[x.className]=by[x.className]||(g.classMap[ttgKey(x.className,x.day)]||[]).length>0; }); return Object.keys(by).filter(n=>!by[n]); }
 function renderTtGridPreview(){
   const g=state.ttGrid; if(!g) return '';
   const existing=ttgExistingClasses(g.academy, g.examOnly);
@@ -20707,6 +20718,7 @@ function renderTtGridPreview(){
   let h=`<div class="setsec" style="border:2px solid #6366f1;background:#f5f6ff">${upV0?`<div style="margin-bottom:8px;padding:7px 10px;background:#e8e4ff;border-radius:8px;font-weight:800;font-size:.84rem;color:#4c1d95">🗂 적용 대상: '${esc(upV0.name)}' 버전 — 현재 시간표는 바뀌지 않아요</div>`:''}<h3>📋 ${g.examOnly?'내신반 ':''}그리드 시간표 미리보기 <span style="font-size:.74rem;font-weight:400;color:var(--sub)">${AC[g.academy].label}${g.sheetName?' · 시트 '+esc(g.sheetName):''} · 반 ${rawNames.length}개(요일별 ${[...new Set(allKeys)].length}건) · 매칭됨 ${matchedN} · 항목 ${g.results.length}개</span></h3>
     <div class="desc">이름마다 <b>요일별로 각각</b> 적용할 기존 반을 골라주세요 (이름이 정확히 같으면 자동으로 선택돼 있습니다). <b>한 요일에 여러 개를 동시에 선택하면 그 요일만 합반</b>으로 처리되어 선택한 반 전부에 똑같이 반영됩니다 — 다른 요일은 따로 선택할 수 있어요(Ctrl/Cmd 누르고 클릭하면 여러 개 선택). 아무것도 선택 안 하면 그 요일은 건너뜁니다. 적용을 누르면 선택된 반들의 <b>요일별 과목·시간·강의실·담당</b>만 갱신되고, 학생 명단·교재·진도·과제는 그대로 유지됩니다.</div>
     <div style="margin-bottom:10px;font-size:.8rem;font-weight:700"><span style="color:#c0392b">✏ 변경 ${changedN}건</span> · <span style="color:#2e7d32">🆕 신규 ${newN}건</span> · <span style="color:#8b93a7">변경없음 ${sameN}건</span></div>`;
+  const unm=ttgUnmatched(g); if(unm.length) h+=`<div style="margin-bottom:10px;padding:8px 10px;background:#fff1f0;border:1.5px solid #f5b5b0;border-radius:10px;font-size:.82rem;font-weight:800;color:#b42318">⚠ 같은 이름의 반이 없어서 <u>안 들어가는 반</u>: ${unm.map(esc).join(', ')}<div style="font-weight:500;margin-top:2px">아래에서 이름마다 들어갈 반을 골라 주세요. 그런 반이 아예 없으면 새 반을 먼저 만들고 다시 올려 주세요.</div></div>`;
   if(g.unresolved.length){
     h+=`<div style="margin-bottom:10px;padding:8px 10px;background:#fff8ec;border-radius:10px">
       <div style="font-size:.8rem;font-weight:800;color:#b45309;margin-bottom:4px">⚠ 담당 선생님을 자동으로 못 찾은 항목 ${g.unresolved.length}건 (색상·코드 설정을 확인하거나, 적용 후 직접 지정하세요)</div>
@@ -20782,7 +20794,9 @@ function applyTtGridUpdate(){
       });
     });
   });
-  const upV=ttgUpVer(); const realArr=upV?upV.classes:editArr(g.academy, state.month); // (버전을 고른 상태면 그 버전의 반들) classesFor()가 넘겨주는 건 사본이라, 실제 저장 배열에서 같은 반을 다시 찾아 거기에 직접 반영한다
+  const upV=ttgUpVer(); if(upV){ const P=ttVerPairs(upV), T=new Set(Object.keys(perTarget)); upV.classes.forEach(s=>{ if(s.a===g.academy&&P.has(s)) s.name=P.name(s); });
+    existing.forEach(c=>{ if(c._notInVer&&T.has(c.name)) upV.classes.push({a:g.academy,_id:c._id,name:c.name,dept:c.dept||'',days:cdays(c),subjects:JSON.parse(JSON.stringify(c.subjects||[]))}); }); }
+  const realArr=upV?upV.classes:editArr(g.academy, state.month); // (버전을 고른 상태면 그 버전의 반들) classesFor()가 넘겨주는 건 사본이라, 실제 저장 배열에서 같은 반을 다시 찾아 거기에 직접 반영한다
   // 이미지 업로드 + "기존 시간표 모두 지우기" 선택 시: 이 달·이 학원 모든 반의 과목(시간표)을 먼저 비운다.
   // 예전에 적어둔 교재·과제·진도는 아래 oldMatch가 이어받을 수 있도록 지우기 직전 사본(snapSubjects)을 따로 보관한다.
   const snapSubjects={}; let clearedN=0;
@@ -21305,7 +21319,8 @@ function bindTtGrid(){
     const msg=(gg&&gg.replaceAll)
       ? `⚠ ${ttgUpVer()?ttgUpVer().name+' 버전':state.month} ${AC[gg.academy].label}의 기존 시간표를 전부 지우고 이 시간표 내용으로 교체할까요?\n(이미지에 없는 반의 시간표도 비워집니다. 학생 명단·출결은 유지됩니다)`
       : '선택한 반들의 요일별 과목·시간·강의실·담당을 갱신할까요? (학생 명단·교재·진도는 그대로 유지됩니다)';
-    if(!confirm(msg)) return;
+    const unm=gg?ttgUnmatched(gg):[];
+    if(!confirm(msg+(unm.length?'\n\n⚠ 같은 이름의 반이 없어서 안 들어가는 반: '+unm.join(', '):''))) return;
     applyTtGridUpdate();
   };
   document.querySelectorAll('.ttgSplitBtn').forEach(b=>b.onclick=()=>{
