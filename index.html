@@ -7248,7 +7248,7 @@ function bgModel(list, myOnly){
     bgColsFor(c).forEach(col=>{ const gm=bgGivenMap(k,col.key); const done=stus.filter(s=>gm[s]); rows.push({c,k,col,stus,done,miss:stus.filter(s=>!gm[s])}); }); });
   return rows;
 }
-// 교재 배부의 "내 수업" — 내가 가르치는 반이거나, 내가 가르치는 반과 합반된 반(과목·담당이 한쪽 반에만 적혀 있어도 둘 다 나오게)
+// 교재 배부·출결부·숙제 체크표의 "내 수업" — 내가 가르치는 반이거나, 내가 가르치는 반과 합반된 반(과목·담당이 한쪽 반에만 적혀 있어도 둘 다 나오게)
 // 합반된 반에 자기 학생이 없으면(학생이 모두 상대 반에 있으면) 같은 학생이 두 번 나오지 않게 상대 반 쪽에만 보여준다
 function bgTeaches(c,lt){ if(teacherTeaches(c,lt)) return true; if(!(c.students||[]).length || (lt&&c.academy!==lt.a)) return false;
   try{ const all=editMergeArr(c), by=id=>all.find(x=>x._id===id), seen=new Set(), q=[c];
@@ -8957,7 +8957,7 @@ function renderWordRange0(list){
   const shownNames=new Set(list.map(x=>x.name));
   list.forEach(c=>{
     // 🔗 합반 짝 반(자기 과목·요일이 없는 반)은 주 반 표 안에 같이 나온다 (출결부와 같은 방식)
-    { const host=mergeHostOf(c); if(host && shownNames.has(host.name)) return; }
+    { const host=mergeHostOf(c); if(host && shownNames.has(host.name) && (mergeGuestOf(host)||{}).name===c.name) return; }
     const guest=mergeGuestOf(c); const guestStu=guest?(guest.students||[]):[];
     if(!(c.students&&c.students.length) && !guestStu.length) return;
     if(!cdays(c)) return;
@@ -9105,7 +9105,7 @@ function hwToggleAllDone(c,k,d,subj){
 function renderHwRange(list){
   const lt=loginTeacher();
   let cls=list;
-  if(lt && state.myOnly) cls=cls.filter(c=>teacherTeaches(c,lt));
+  if(lt && state.myOnly) cls=cls.filter(c=>bgTeaches(c,lt));
   state.hwSubjView=state.hwSubjView||{};
   let h=`<div class="todaybar"><span class="wd">${mLabel(state.month)} 숙제 체크표</span>
     ${lt?`<span class="mytag" style="background:${lt.t.color}">👤 ${esc(lt.t.name)}</span>
@@ -9114,7 +9114,7 @@ function renderHwRange(list){
   let any=false;
   const shownNames=new Set(cls.map(x=>x.name));
   cls.forEach(c=>{
-    { const host=mergeHostOf(c); if(host && shownNames.has(host.name)) return; } // 합반 짝 반은 주 반 표 안에 같이 나온다 (출결부와 같은 방식)
+    { const host=mergeHostOf(c); if(host && shownNames.has(host.name) && (mergeGuestOf(host)||{}).name===c.name) return; } // 합반 짝 반은 주 반 표 안에 같이 나온다 (출결부와 같은 방식)
     const guest=mergeGuestOf(c); const guestStu=guest?(guest.students||[]):[];
     if(!(c.students&&c.students.length) && !guestStu.length) return;
     if(!cdays(c) && !['월','화','수','목','금','토','일'].some(w=>classMeets(c,w))) return;
@@ -13173,7 +13173,7 @@ function withdrawnStatusLabel(c, name){
 function renderAttend(list){
   const lt=loginTeacher();
   let cls=list;
-  if(lt && state.myOnly) cls=cls.filter(c=>teacherTeaches(c,lt));
+  if(lt && state.myOnly) cls=cls.filter(c=>bgTeaches(c,lt));
   let h=`<div class="todaybar"><span class="wd">${mLabel(state.month)} 출결부</span>
     ${lt?`<span class="mytag" style="background:${lt.t.color}">👤 ${esc(lt.t.name)}</span>
       <label class="hwlab"><input type="checkbox" id="myOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
@@ -13183,7 +13183,7 @@ function renderAttend(list){
   const shownNames=new Set(cls.map(x=>x.name));
   const entries=[];
   cls.forEach(c=>{
-    { const host=mergeHostOf(c); if(host && shownNames.has(host.name)) return; } // 합반 짝 반은 주 반 안에 같이 나온다
+    { const host=mergeHostOf(c); if(host && shownNames.has(host.name) && (mergeGuestOf(host)||{}).name===c.name) return; } // 합반 짝 반은 주 반 안에 같이 나온다
     const guest=mergeGuestOf(c); const guestStu=guest?(guest.students||[]):[];
     if(!(c.students&&c.students.length) && !guestStu.length) return;
     const k=ckey(c); const dept=classDeptGuess(c)||'기타';
@@ -13280,7 +13280,7 @@ function classesOn(dateISO){
     return classMeets(c,wd);
   });
   const lt=loginTeacher();
-  if(lt && state.myOnly) cls=cls.filter(c=>teacherTeaches(c,lt));
+  if(lt && state.myOnly) cls=cls.filter(c=>bgTeaches(c,lt));
   return cls;
 }
 function dayStats(dateISO){
@@ -21778,7 +21778,7 @@ function repToday(list){
 }
 function repAttend(list){
   const lt=loginTeacher();
-  let cls=list; if(lt&&state.myOnly) cls=cls.filter(c=>teacherTeaches(c,lt));
+  let cls=list; if(lt&&state.myOnly) cls=cls.filter(c=>bgTeaches(c,lt));
   let h='', any=false;
   cls.forEach(c=>{
     if(!(c.students&&c.students.length)) return;
