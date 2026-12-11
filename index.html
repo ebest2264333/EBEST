@@ -17343,7 +17343,7 @@ function eaCmpResultHTML(cmp, forReport){
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
       <span style="font-size:.82rem;font-weight:800">🔎 원문 대조 결과</span>
       <span style="font-size:.7rem;color:var(--sub)">${new Date(cmp.at||Date.now()).toLocaleString('ko-KR')} · ${esc(eaCmpModelInfo(cmp.model).label.split(' (')[0])}${cmp.won?' · 약 '+psFmtN(Math.max(1,Math.round(cmp.won)))+'원':''} · 원문 ${(cmp.passages||[]).length}개 대조</span>
-      ${forReport?'':'<button type="button" class="btn primary small" id="eaCmpApplyBtn" style="margin-left:auto">📥 문항 입력에 반영</button>'}
+      ${forReport?'':'<button type="button" class="btn primary small" id="eaCmpApplyBtn" style="margin-left:auto">📥 문항 입력에 반영</button><button type="button" class="btn small" id="eaCmpDelBtn" style="color:#c0392b">🗑 대조 결과 지우기</button>'}
     </div>
     <div style="font-size:.74rem;color:var(--sub);margin-bottom:3px">출처별 비중 (${usePts?'배점':'문항 수'} 기준)</div>
     <div style="display:flex;border-radius:7px;overflow:hidden;border:1px solid var(--line);margin-bottom:4px">${bar||'<div style="padding:4px 8px;font-size:.74rem;color:var(--sub)">문항 없음</div>'}</div>
@@ -17424,6 +17424,7 @@ function eaCmpBind(d, v, byId){
     }catch(e){ alert('원문 대조에 실패했어요: '+((e&&e.message)||e)); const b=document.getElementById('eaCmpRunBtn'); if(b){ b.disabled=false; b.textContent=orig; } return; }
     if(state.eaDraft===d){ render(true); toast('🔎 원문 대조 완료 (약 '+psFmtN(Math.max(1,Math.round(d.srcCompare.won||0)))+'원) — 저장을 눌러야 보관돼요'); }
   };
+  const dl=byId('eaCmpDelBtn'); if(dl) dl.onclick=()=>{ if(!d.srcCompare||!confirm('원문 대조 결과를 지울까요?\n아래에 입력된 문항과 채점은 그대로 있어요. 저장을 눌러야 완전히 지워져요.')) return; delete d.srcCompare; refresh(); toast('🗑 대조 결과를 지웠어요 — 저장을 눌러야 완전히 지워져요'); };
   const ap=byId('eaCmpApplyBtn'); if(ap) ap.onclick=()=>{
     const c=d.srcCompare; if(!c) return;
     if(!eaCategoriesUntouched(d.categories) && !confirm('지금 입력된 카테고리·문항이 원문 대조 결과로 바뀝니다. (이미 입력한 채점 기록은 새 문항과 연결되지 않아 초기화될 수 있어요) 계속할까요?')) return;
