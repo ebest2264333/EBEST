@@ -672,7 +672,12 @@ body[data-tab="today"] .ohw .b i{background:var(--pri)}
 
 /* ===== 내신분석 학교별 보기 ===== */
 .easchool{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;background:#fff;overflow:hidden}
-.easchool-h{padding:9px 14px;font-weight:800;font-size:.95rem;background:#fafbfd;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.easchool-h{padding:9px 14px;font-weight:800;font-size:.95rem;background:#fafbfd;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.easchool-h:hover{background:#f3f5fa}
+.easchool-arrow{display:inline-block;width:14px;color:var(--sub);font-size:.8rem;transition:transform .15s}
+.easchool.folded .easchool-arrow{transform:rotate(-90deg)}
+.easchool.folded .easchool-h{border-bottom:none}
+.easchool.folded .eagrades{display:none}
 .eagrades{display:grid;gap:0}
 .eagcol{padding:10px 12px;border-right:1px solid #eef0f4;min-width:0}
 .eagcol:last-child{border-right:none}
@@ -18861,7 +18866,10 @@ function renderEaList(){
       <option value="">📅 전체 년도</option>${eaYears.map(y=>`<option value="${esc(y)}" ${eaY===y?'selected':''}>${esc(y)}년</option>`).join('')}${hasNoYear?`<option value="none" ${eaY==='none'?'selected':''}>년도 미입력</option>`:''}
     </select></div>`;
   if(eaY && !list.length) h+='<div class="empty" style="text-align:left;font-size:.83rem">이 년도에 등록된 내신 분석이 없습니다.</div>';
-  if(eaView==='school'){ h+=eaSchoolViewHTML(list)+'</div></div>'; return h; }
+  if(eaView==='school'){
+    if(list.length) h+=`<div style="display:flex;justify-content:flex-end;gap:6px;margin:-4px 0 8px"><button type="button" class="btn small" id="eaFoldAll">▸ 모두 접기</button><button type="button" class="btn small" id="eaUnfoldAll">▾ 모두 펼치기</button></div>`;
+    h+=eaSchoolViewHTML(list)+'</div></div>'; return h;
+  }
   list.forEach(en=>{
     const total=eaTotalQuestions(en);
     const ac=AC[en.academy]||{color:'#2e5fb7'};
@@ -18907,14 +18915,18 @@ function eaSchoolViewHTML(list){
   return keys.map(k=>{
     const g=groups[k];
     const cols=['1','2','3'].concat(g.by[''].length?['']:[]);
-    return `<div class="easchool" data-easchool>
-      <div class="easchool-h">🏫 ${esc(g.name)} <span style="font-size:.66rem;font-weight:800;border-radius:4px;padding:1px 6px;background:#f1f2f5;color:var(--sub)">${g.dept==='고등'?'고등부':'중등부'}</span></div>
+    const n=Object.values(g.by).reduce((m,a)=>m+a.length,0);
+    return `<div class="easchool ${eaFolded()[k]?'folded':''}" data-easchool data-eafold="${esc(k)}">
+      <div class="easchool-h" title="눌러서 접기·펼치기"><span class="easchool-arrow">▾</span>🏫 ${esc(g.name)} <span style="font-size:.66rem;font-weight:800;border-radius:4px;padding:1px 6px;background:#f1f2f5;color:var(--sub)">${g.dept==='고등'?'고등부':'중등부'}</span> <span style="font-size:.72rem;font-weight:400;color:var(--sub)">시험 ${n}개</span></div>
       <div class="eagrades" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))">${cols.map(gr=>{
         const items=g.by[gr].slice().sort((a,b)=>(b.examDate||'').localeCompare(a.examDate||''));
         return `<div class="eagcol"><div class="eagh">${gr?gr+'학년':'학년 미입력'} <span style="font-weight:400;color:var(--sub)">${items.length}</span></div>${items.map(card).join('')||'<div class="eaempty">—</div>'}</div>`;
       }).join('')}</div></div>`;
   }).join('');
 }
+// 학교별 보기 접기·펼치기 — 접은 학교는 이 브라우저에 기억해 두고, 다시 들어와도 그대로 접혀 있다.
+function eaFolded(){ try{ return JSON.parse(localStorage.getItem('eaSchoolFolded')||'{}')||{}; }catch(e){ return {}; } }
+function eaSetFolded(map){ try{ localStorage.setItem('eaSchoolFolded', JSON.stringify(map)); }catch(e){} }
 // 시험의 년도 — 시험일 앞 4자리, 없으면 시험명에 적힌 20xx. 내신 분석 목록의 년도 드롭다운에 쓴다.
 function eaYear(en){
   const m=String(en.examDate||'').match(/^(\d{4})/) || String(en.examTitle||'').match(/(20\d{2})/);
@@ -19860,6 +19872,10 @@ function bindExamAnalysis(){
   const newBtn=v.querySelector('#eaNewBtn'); if(newBtn) newBtn.onclick=()=>{ eaEnterForm(null); render(true); };
   v.querySelectorAll('.eaViewMode').forEach(b=>b.onclick=()=>{ state.eaView=b.dataset.v; render(true); });
   const eaYearSel=document.getElementById('eaYearSel'); if(eaYearSel) eaYearSel.onchange=()=>{ state.eaYear=eaYearSel.value; render(true); };
+  v.querySelectorAll('[data-eafold] > .easchool-h').forEach(hd=>hd.onclick=()=>{ const box=hd.parentElement, k=box.dataset.eafold, m=eaFolded(); box.classList.toggle('folded'); if(box.classList.contains('folded')) m[k]=1; else delete m[k]; eaSetFolded(m); });
+  const eaFoldAll=document.getElementById('eaFoldAll'), eaUnfoldAll=document.getElementById('eaUnfoldAll');
+  if(eaFoldAll) eaFoldAll.onclick=()=>{ const m=eaFolded(); v.querySelectorAll('[data-eafold]').forEach(b=>{ b.classList.add('folded'); m[b.dataset.eafold]=1; }); eaSetFolded(m); };
+  if(eaUnfoldAll) eaUnfoldAll.onclick=()=>{ const m=eaFolded(); v.querySelectorAll('[data-eafold]').forEach(b=>{ b.classList.remove('folded'); delete m[b.dataset.eafold]; }); eaSetFolded(m); };
   v.querySelectorAll('.eaViewBtn').forEach(b=>b.onclick=()=>{ state.eaViewId=b.dataset.id; state.eaStudentViewId=null; state.eaMode='view'; render(true); });
   v.querySelectorAll('.eaEditBtn').forEach(b=>b.onclick=()=>{ eaEnterForm(b.dataset.id); render(true); });
   v.querySelectorAll('.eaDelBtn').forEach(b=>b.onclick=()=>{
