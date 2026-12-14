@@ -7240,7 +7240,20 @@ function bkFindItem(a,name){ const n=bkNorm(name); if(!n) return null; const L=(
 function bkSim(a,b){ a=bkNorm(a); b=bkNorm(b); if(!a||!b) return 0; if(a===b) return 1; if(a.includes(b)||b.includes(a)) return .85;
   const bg=s=>{ const m=new Map(); for(let i=0;i<s.length-1;i++){ const g=s.slice(i,i+2); m.set(g,(m.get(g)||0)+1); } return m; };
   const A=bg(a), B=bg(b); let inter=0; A.forEach((n,g)=>{ inter+=Math.min(n,B.get(g)||0); }); const tot=Math.max(1,a.length-1+b.length-1); return 2*inter/tot; }
-function bkSuggest(a,name){ let best=null, bs=0; (store.bookStock||[]).forEach(x=>{ if(x._deleted||x.academy!==a) return; const s=Math.max(...bkItemNames(x).map(n=>bkSim(n,name))); if(s>bs){ bs=s; best=x; } }); return bs>=.5?best:null; }
+function bkChr(a,b){ a=new Set(bkNorm(a)); b=new Set(bkNorm(b)); let n=0; a.forEach(c=>{ if(b.has(c)) n++; }); return n/Math.max(1,new Set([...a,...b]).size); } // 같은 글자 비율 — "(믹영)"처럼 줄여 쓴 이름이 "믹스-영어"에 더 가깝게
+function bkSuggest(a,name){ let best=null, bs=0; (store.bookStock||[]).forEach(x=>{ if(x._deleted||x.academy!==a) return; const s=Math.max(...bkItemNames(x).map(n=>bkSim(n,name)+.1*bkChr(n,name))); if(s>bs){ bs=s; best=x; } }); return bs>=.5?best:null; }
+// 반에 적힌 교재명(단어장·시험지 포함)이 재고 품목 이름과 달라 재고가 안 잡힐 때 — 그 자리에서 재고 품목을 골라 "같은 교재"로 연결(품목의 다른 이름으로 저장)
+function bkLinkHTML(a,name){
+  if(!isAdminRole()) return '<div style="font-size:.68rem;color:#b45309">재고 품목 없음</div>';
+  const sug=bkSuggest(a,name); const L=(store.bookStock||[]).filter(x=>!x._deleted&&x.academy===a).sort((p,q)=>(q===sug)-(p===sug)||String(p.name).localeCompare(String(q.name),'ko'));
+  return `<div data-bklinkbox style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:3px;font-size:.7rem" onclick="event.stopPropagation()"><span style="color:#b45309">재고 이름이 달라요 →</span><select data-bklinksel style="padding:2px 5px;border:1px solid #fcd34d;border-radius:6px;font-size:.74rem;max-width:200px"><option value="">재고 품목 고르기…</option>${L.map(x=>`<option value="${esc(x.id)}" ${x===sug?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn small" data-bklink="${esc(a)}|${esc(name)}" style="padding:2px 8px">연결</button></div>`;
+}
+function bindBkLink(v){
+  v.querySelectorAll('[data-bklink]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const raw=b.dataset.bklink, i=raw.indexOf('|'), a=raw.slice(0,i), name=raw.slice(i+1);
+    const sel=b.parentElement.querySelector('[data-bklinksel]'); const it=(store.bookStock||[]).find(x=>x.id===(sel&&sel.value));
+    if(!it){ toast('연결할 재고 품목을 골라주세요'); return; }
+    it.aliases=[...new Set((it.aliases||[]).concat([name]))]; it.updatedAt=Date.now(); save(); toast(`"${name}" → "${it.name}" 으로 연결했어요 (재고·출고가 이 품목으로 잡혀요)`); render(true); });
+}
 // ① 최근 3개월 배부 기록 중 재고 품목과 이름이 맞지 않아 재고에서 빠지지 않은 것
 function bkMismatch(){
   const from=shiftMonth(todayISO().slice(0,7),-2)+'-01'; const by=new Map();
@@ -7341,7 +7354,7 @@ function renderBookStatus(list){
     const L=[...g.values()].sort((a,b)=>(a.opt-b.opt)||b.miss-a.miss||a.name.localeCompare(b.name,'ko'));
     h+=`<div class="ysec" style="padding:0"><div class="bgwrap"><table class="bgt" style="width:100%"><thead><tr><th class="nm" style="min-width:180px">교재</th><th>반</th><th>배부</th><th>미배부</th><th>현재고</th><th>주문 중</th><th>다음달 필요</th></tr></thead><tbody>`;
     L.forEach((e,i)=>{ const it=bkFindItem(e.academy,e.name); const c=it?bkCalc(it,nm):null; const miss=e.miss;
-      h+=`<tr style="cursor:pointer" data-bsrow="${i}"><td class="nm" style="white-space:normal"><b>${esc(e.name)}</b>${it?bkBindChip(it):'<div style="font-size:.68rem;color:#b45309">재고 품목 없음</div>'}</td>
+      h+=`<tr style="cursor:pointer" data-bsrow="${i}"><td class="nm" style="white-space:normal"><b>${esc(e.name)}</b>${it?bkBindChip(it):bkLinkHTML(e.academy,e.name)}</td>
         <td style="text-align:center">${e.rows.length}</td><td style="text-align:center">${e.opt?e.done+'명':e.done+'/'+e.tgt}</td>
         <td style="text-align:center;font-weight:800;color:${miss?'#dc2626':'var(--ok)'}">${e.opt?'<span style="font-size:.7rem;font-weight:600;color:var(--sub)">필요한 학생만</span>':(miss||'✓')}</td>
         <td style="text-align:center;font-weight:800;color:${c&&c.low?'#dc2626':'var(--ink)'}">${c?c.stock:'-'}${c&&miss>c.stock?'<div style="font-size:.66rem;color:#dc2626;font-weight:700">미배부보다 적음</div>':''}</td>
@@ -7361,6 +7374,7 @@ function renderBookStatus(list){
 }
 function bindBookStatus(v){
   bindBkMismatch(v);
+  bindBkLink(v);
   const bsList=()=>classesFor(state.month).filter(c=>!c._deleted&&!c.examOnly&&(state.ac==='all'||c.academy===state.ac));
   v.querySelectorAll('[data-bsbase]').forEach(b=>b.onclick=()=>{ if(!confirm('지금 반마다 적힌 교재는 학생들이 이미 가지고 있는 것으로 볼까요?\n(아직 체크 안 된 학생이 미배부에서 빠져요. 교재명이 바뀌거나 새 학생이 오면 다시 미배부로 잡혀요)')) return;
     const n=bgMarkBase(bsList()); save(); toast(`기존 교재로 표시했어요 (${n}건 미배부에서 제외)`); render(true); });
@@ -7490,7 +7504,7 @@ function renderBookGiveByBook(list){
   const card=(g,i)=>{ const left=g.tgt-g.done, on=sel&&sel.key===g.key, it=bkFindItem(g.academy,g.name);
     return `<button data-bgbk="${i}" style="text-align:left;border:2px solid ${on?'var(--pri)':left?'var(--line)':'#d1fae5'};background:${on?'#eef2ff':left?'#fff':'#f0fdf4'};border-radius:12px;padding:9px 11px;cursor:pointer;font-family:inherit;min-width:0">
       <div style="font-weight:800;font-size:.9rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(g.name)}</div>
-      <div style="font-size:.74rem;margin-top:3px;color:var(--sub)">${left?`<b style="color:#dc2626">${left}명 남음</b>`:'<b style="color:var(--ok)">✓ 다 줌</b>'} · ${g.rows.length}개 반${it?` · 재고 ${bkCalc(it).stock}`:''}</div></button>`; };
+      <div style="font-size:.74rem;margin-top:3px;color:var(--sub)">${left?`<b style="color:#dc2626">${left}명 남음</b>`:'<b style="color:var(--ok)">✓ 다 줌</b>'} · ${g.rows.length}개 반${it?` · 재고 ${bkCalc(it).stock}`:' · <span style="color:#b45309">재고 이름 다름</span>'}</div></button>`; };
   // ① 종류(드롭다운) → ② 과목 → 교재 카드. 검색어가 있으면 종류와 상관없이 전체에서 찾는다
   const cat=state.bgCat||'', subj=state.bgSubj||'';
   const inCat=g=>cat==='all'||g.cat===cat;
@@ -7520,7 +7534,7 @@ function renderBookGiveByBook(list){
   let nextI=G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
   h+=`<div class="ysec" style="padding:14px;border:2px solid var(--pri)">
     <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><div style="font-size:.76rem;color:var(--sub)">② 받은 학생 이름을 누르세요 (다시 누르면 취소)</div><div style="font-weight:900;font-size:1.15rem;margin-top:2px">${esc(sel.name)}</div>${it?bkBindChip(it):''}</div>
-      <div style="text-align:right"><div style="font-size:.8rem">${sel.done}/${sel.tgt}명 · <b style="color:${left?'#dc2626':'var(--ok)'}">${left?left+'명 남음':'완료 ✓'}</b></div>${st!=null?`<div style="font-size:.78rem;margin-top:2px;color:${st<left?'#dc2626':'var(--sub)'}">재고 ${st}권${st<left?' ⚠ 남은 학생보다 적음':''}</div>`:'<div style="font-size:.72rem;color:var(--sub);margin-top:2px">재고 품목 없음</div>'}</div></div>
+      <div style="text-align:right"><div style="font-size:.8rem">${sel.done}/${sel.tgt}명 · <b style="color:${left?'#dc2626':'var(--ok)'}">${left?left+'명 남음':'완료 ✓'}</b></div>${st!=null?`<div style="font-size:.78rem;margin-top:2px;color:${st<left?'#dc2626':'var(--sub)'}">재고 ${st}권${st<left?' ⚠ 남은 학생보다 적음':''}</div>`:'<div style="font-size:.72rem;color:var(--sub);margin-top:2px">재고 품목 없음</div>'}</div></div>${it?'':bkLinkHTML(sel.academy,sel.name)}
     <div style="height:6px;background:#eef1f6;border-radius:4px;margin:10px 0 4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--pri)"></div></div>
     ${bgClsPickHTML(sel,list)}${sel.rows.map((r,ri)=>[r,ri]).filter(([r])=>r.k===bgCurCls(sel)).map(([r,ri])=>`<div style="border-top:1px solid var(--line);padding:10px 0 4px">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px"><b>${esc(r.c.name)}</b> ${bdg(r.c.academy)}<span style="font-size:.74rem;color:var(--sub)">${esc(r.col.label)} · ${r.done.length}/${r.stus.length}</span>${r.miss.length?`<button class="btn small" data-bgball="${ri}" style="margin-left:auto">반 전체 받음</button>`:'<span style="margin-left:auto;color:var(--ok);font-size:.8rem;font-weight:800">✓ 반 완료</span>'}</div>
@@ -7530,6 +7544,7 @@ function renderBookGiveByBook(list){
   return h;
 }
 function bindBookGiveByBook(v){
+  bindBkLink(v);
   const G=window.__bgb||[]; const sel=G.find(g=>g.key===state.bgBook);
   const dt=()=>{ const d=v.querySelector('#bgDate'); return (d&&d.value)||state.bgDate||todayISO(); };
   const mo=v.querySelector('#bgMyOnly'); if(mo) mo.onchange=()=>{ state.myOnly=mo.checked; render(true); };
