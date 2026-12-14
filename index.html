@@ -17084,11 +17084,11 @@ function eaAiPrompt(d){
   "keyPoints": ["수업·보강에 활용할 핵심 포인트 3~6개 (각 한 문장)"],
   "categories": [
     {"name": "유형 카테고리명", "questions": [
-      {"no": "문항번호(예: 1, 서술형1)", "points": 배점(숫자), "difficulty": "하|중하|중|중상|상 중 하나", "summary": "문항이 묻는 내용·유형 한 줄(단원/출처 포함)", "source": "교과서|부교재|외부지문|기타 등 출처, 모르면 빈 문자열"}
+      {"no": "문항번호(예: 1, 서술형1)", "points": 배점(숫자), "difficulty": "하|중하|중|중상|상 중 하나", "stem": "시험지에 적힌 발문(문제 문장)을 글자 그대로 옮김(예: 다음 빈칸에 들어갈 말로 가장 적절한 것은?). 지문·보기·선택지는 빼고, 고치거나 요약하지 말 것", "summary": "문항이 묻는 내용·유형 한 줄(단원/출처 포함)", "source": "교과서|부교재|외부지문|기타 등 출처, 모르면 빈 문자열"}
     ]}
   ]
 }
-규칙: 카테고리 이름은 가능하면 다음 중에서 고르세요: ${catList} (맞지 않으면 새 이름을 쓰세요). 시험지의 모든 문항을 빠짐없이 포함하세요. 배점이 보이지 않으면 0으로 두세요. 난이도는 추정이므로 보수적으로 판단하세요.`;
+규칙: 카테고리 이름은 가능하면 다음 중에서 고르세요: ${catList} (맞지 않으면 새 이름을 쓰세요). 시험지의 모든 문항을 빠짐없이 포함하세요. stem은 시험지 문장을 그대로 베껴 쓰세요(맞춤법·문장부호 포함, 바꾸지 말 것). 배점이 보이지 않으면 0으로 두세요. 난이도는 추정이므로 보수적으로 판단하세요.`;
 }
 async function eaAiAnalyze(d, paper){
   const key=eaAiKey(); if(!key) throw new Error('AI 키가 없습니다(🔑 AI 키 버튼으로 입력해주세요)');
@@ -17120,7 +17120,7 @@ function eaApplyAiResult(d, r){
   const isHS=eaDept(d)==='고등';
   const cats=(r.categories||[]).filter(c=>c && Array.isArray(c.questions) && c.questions.length).map(c=>{
     const qs=c.questions.map(q=>({
-      id:eaNewId('eaq'), no:String(q.no==null?'':q.no), question:esc(String(q.summary||'')), origin:String(q.source||'').slice(0,80),
+      id:eaNewId('eaq'), no:String(q.no==null?'':q.no), question:esc(String(q.stem||q.summary||'')), origin:String(q.source||'').slice(0,80),
       points:(Number(q.points)>0?String(Number(q.points)):''), difficulty:(EA_DIFF_OPTIONS.includes(q.difficulty)?q.difficulty:'')
     }));
     const cat={name:String(c.name||'기타'), count:qs.length, questions:qs};
@@ -17298,10 +17298,8 @@ function eaCmpFormHTML(d){
   if(d.srcCompare) h+=eaCmpResultHTML(d.srcCompare, false);
   return h+'</div>';
 }
-// 원문 대조의 "유형"은 문제 유형(무엇을 묻는가)만 — 대화문·본문·외부지문 같은 출처 성격은 출처 칸에 따로 있으니 섞지 않는다
-const EA_CMP_CATS_MS=['어휘','어법','내용 이해','빈칸','주제·제목','순서·삽입','지칭','의사소통','서술형'];
 function eaCmpPrompt(d, plist){
-  const catList=(eaDept(d)==='고등'?EA_DEFAULT_CATEGORIES_HS:EA_CMP_CATS_MS).join(', ');
+  const catList=(eaDept(d)==='고등'?EA_DEFAULT_CATEGORIES_HS:EA_DEFAULT_CATEGORIES).join(', ');
   const src=plist.length ? plist.map(x=>`[${x.key}] ${x.label}\n${x.text}`).join('\n\n') : '(제공된 원문 없음)';
   return `당신은 한국 영어학원의 내신 분석 전문가입니다. 첨부한 파일들은 모두 "한 시험지"의 여러 쪽입니다(순서대로). 아래 [원문 목록]과 시험 문항을 하나씩 비교해서, 각 문항이 어느 원문에서 나왔는지와 얼마나 바꿨는지 판단하세요.
 ${d.school||d.grade||d.textbook?`[시험 정보] 학교: ${d.school||'-'} · 학년: ${d.grade||'-'} · 교과서: ${String(d.textbook||'-').slice(0,200)} · 시험범위: ${String(d.examRange||'-').slice(0,200)}\n`:''}
@@ -17315,19 +17313,18 @@ ${src}
   "keyPoints": ["수업·보강에 쓸 핵심 포인트 3~6개"],
   "questions": [
     {"no": "문항번호(예: 1, 서술형1)", "points": 배점(숫자, 안 보이면 0), "difficulty": "하|중하|중|중상|상", "category": "유형",
-     "summary": "문항이 묻는 내용 한 줄", "source": "가장 많이 겹치는 원문 번호(예: P3). 목록에 없으면 빈 문자열",
+     "stem": "시험지에 적힌 발문(문제 문장)을 글자 그대로 옮김(예: 다음 빈칸에 들어갈 말로 가장 적절한 것은?). 지문·보기·선택지는 빼고, 고치거나 요약하지 말 것", "summary": "문항이 묻는 내용 한 줄", "source": "가장 많이 겹치는 원문 번호(예: P3). 목록에 없으면 빈 문자열",
      "sourceNote": "source가 비었을 때 추정 출처(예: 모의고사 추정, 교과서 밖 지문). 있으면 빈 문자열",
      "match": 0~100 (문항 지문·보기 문장 중 원문과 같은 비율 추정), "change": "그대로|일부|많이", "changeNote": "어떻게 바꿨는지 짧게(예: 어휘 바꿈·문장 순서 섞음·요약)"}
   ]
 }
 규칙:
 - 시험지의 모든 문항을 빠짐없이, 번호 순서대로 넣으세요.
+- stem은 시험지의 발문을 그대로 베껴 쓰세요(맞춤법·문장부호 포함). 요약하거나 바꾸지 마세요.
 - source는 [원문 목록]의 번호만 쓰세요. 지어내지 마세요. 확실하지 않으면 빈 문자열로 두고 sourceNote에 추정을 적으세요.
 - change: 원문 문장을 거의 그대로 쓰면 "그대로", 일부 문장·어휘·순서를 바꾸면 "일부", 다시 쓰거나 요약·재구성했으면 "많이". 원문이 없으면 빈 문자열.
 - 어휘·문법 단독 문항도 예문이 원문 문장과 겹치면 그 원문을 source로 적으세요.
-- 유형(category)은 "문제가 무엇을 묻는가"로 정하고 다음 중에서만 고르세요: ${catList}
-- 유형에 출처 성격(대화문·본문·본문내용·외부지문·교과서·프린트 등)을 쓰지 마세요. 출처는 source/sourceNote에만 적습니다. 예) 대화문에서 낸 어법 문제 → "어법", 외부 지문의 내용 일치 문제 → "내용 이해".
-- 서술형(직접 써서 답하는 문항)은 묻는 내용과 상관없이 "서술형"으로 두세요.
+- 유형(category)은 가능하면 다음 중에서 고르세요: ${catList}
 - 난도는 추정이므로 보수적으로 판단하세요.`;
 }
 function eaCmpNormalize(r, plist){
@@ -17336,7 +17333,7 @@ function eaCmpNormalize(r, plist){
     const k=String(q.source||'').trim().toUpperCase().replace(/^\[|\]$/g,''); const hit=byKey[k];
     const ch=String(q.change||'').trim();
     return {no:String(q.no==null?'':q.no), points:(Number(q.points)>0?Number(q.points):0), difficulty:(EA_DIFF_OPTIONS.includes(q.difficulty)?q.difficulty:''),
-      category:String(q.category||'기타').slice(0,40), summary:String(q.summary||'').slice(0,300),
+      category:String(q.category||'기타').slice(0,40), summary:String(q.summary||'').slice(0,300), stem:String(q.stem||'').slice(0,500),
       type: hit ? (EA_CMP_KIND_TYPE[hit.kind]||'미확인') : '미확인', passageKey: hit?hit.key:'', passageId: hit?hit.id:'', sourceLabel: hit?hit.label:String(q.sourceNote||'').slice(0,80),
       match: hit ? Math.max(0,Math.min(100,Math.round(Number(q.match)||0))) : 0, change: hit && ['그대로','일부','많이'].includes(ch) ? ch : '', changeNote:String(q.changeNote||'').slice(0,120)};
   });
@@ -17373,8 +17370,8 @@ function eaCmpResultHTML(cmp, forReport){
     ${cmp.summary?`<div style="font-size:.84rem;line-height:1.55;white-space:pre-wrap;margin-bottom:6px">${esc(cmp.summary)}</div>`:''}
     ${(cmp.keyPoints||[]).length?`<ul style="margin:0 0 8px;padding-left:20px;font-size:.82rem;line-height:1.6">${cmp.keyPoints.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}
     <div style="overflow-x:auto;border:1px solid var(--line);border-radius:8px">
-    <table style="border-collapse:collapse;width:100%;min-width:640px"><thead><tr><th style="${th}">번호</th><th style="${th}">유형</th><th style="${th};text-align:left">묻는 내용</th><th style="${th};text-align:left">출처</th><th style="${th}">일치율</th><th style="${th}">변형</th><th style="${th}">난도</th><th style="${th}">배점</th></tr></thead><tbody>
-    ${(cmp.questions||[]).map(q=>`<tr><td style="${td};font-weight:800">${esc(q.no)}</td><td style="${td}">${esc(q.category)}</td><td style="${td};text-align:left">${esc(q.summary)}</td>
+    <table style="border-collapse:collapse;width:100%;min-width:640px"><thead><tr><th style="${th}">번호</th><th style="${th}">유형</th><th style="${th};text-align:left">문제</th><th style="${th};text-align:left">출처</th><th style="${th}">일치율</th><th style="${th}">변형</th><th style="${th}">난도</th><th style="${th}">배점</th></tr></thead><tbody>
+    ${(cmp.questions||[]).map(q=>`<tr><td style="${td};font-weight:800">${esc(q.no)}</td><td style="${td}">${esc(q.category)}</td><td style="${td};text-align:left">${esc(q.stem||q.summary)}${q.stem&&q.summary?`<div style="font-size:.7rem;color:var(--sub);margin-top:2px">${esc(q.summary)}</div>`:''}</td>
       <td style="${td};text-align:left"><span style="font-size:.66rem;font-weight:800;border-radius:5px;padding:1px 6px;background:${EA_CMP_TYPE_COLOR[q.type]||'#94a3b8'};color:#fff;margin-right:4px;white-space:nowrap">${esc(q.type)}</span>${esc(q.sourceLabel||'')}</td>
       <td style="${td}">${q.passageKey?q.match+'%':'—'}</td><td style="${td};color:${chgColor[q.change]||'#8b93a7'};font-weight:700" title="${esc(q.changeNote||'')}">${esc(q.change||'—')}</td><td style="${td}">${esc(q.difficulty||'')}</td><td style="${td}">${q.points||''}</td></tr>`).join('')}
     </tbody></table></div>
@@ -17413,7 +17410,7 @@ function eaCmpToCategories(cmp){
   const order=[], by={};
   (cmp.questions||[]).forEach(q=>{ const c=q.category||'기타'; if(!by[c]){ by[c]=[]; order.push(c); }
     const src=q.type==='미확인' ? ('미확인'+(q.sourceLabel?' ('+q.sourceLabel+')':'')) : q.sourceLabel;
-    by[c].push({no:q.no, points:q.points, difficulty:q.difficulty, summary:q.summary+(q.change?` [${q.type}·${q.change}${q.passageKey?' '+q.match+'%':''}]`:''), source:src}); });
+    by[c].push({no:q.no, points:q.points, difficulty:q.difficulty, summary:q.stem||q.summary, source:src}); });
   return order.map(name=>({name, questions:by[name]}));
 }
 function eaCmpBind(d, v, byId){
