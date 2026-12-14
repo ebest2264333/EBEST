@@ -17130,7 +17130,7 @@ function eaAiPrompt(d){
     ]}
   ]
 }
-규칙: 카테고리 이름은 가능하면 다음 중에서 고르세요: ${catList} (맞지 않으면 새 이름을 쓰세요). 시험지의 모든 문항을 빠짐없이 포함하세요. stem은 시험지 문장을 그대로 베껴 쓰세요(맞춤법·문장부호 포함, 바꾸지 말 것). 배점이 보이지 않으면 0으로 두세요. 난이도는 추정이므로 보수적으로 판단하세요.`;
+규칙: 카테고리 이름은 가능하면 다음 중에서 고르세요: ${catList} (맞지 않으면 새 이름을 쓰세요). 시험지의 모든 문항을 빠짐없이 포함하세요. stem·summary에 정답을 적지 마세요. stem은 시험지 문장을 그대로 베껴 쓰세요(맞춤법·문장부호 포함, 바꾸지 말 것). 배점이 보이지 않으면 0으로 두세요. 난이도는 추정이므로 보수적으로 판단하세요.`;
 }
 async function eaAiAnalyze(d, paper){
   const key=eaAiKey(); if(!key) throw new Error('AI 키가 없습니다(🔑 AI 키 버튼으로 입력해주세요)');
@@ -17158,11 +17158,16 @@ async function eaAiAnalyze(d, paper){
   try{ return JSON.parse(text.slice(i0,i1+1)); }catch(e){ throw new Error('AI 응답 형식이 올바르지 않습니다. 다시 시도해주세요.'); }
 }
 // AI가 읽어낸 문항들을 폼의 카테고리·문항 입력(번호·배점·난이도·문제 요약)으로 옮긴다
+// 문제 칸에는 발문만 — AI가 붙인 (정답 …)·[교과서·일부 80%] 같은 꼬리표는 떼어낸다
+function eaCleanStem(t){
+  return String(t||'').replace(/\s*[(（]\s*정답(?:[^()（）]|[(（][^()（）]*[)）])*[)）]/g,'')
+    .replace(/\s*\[(?:교과서|프린트·부교재|외부|미확인)[^\]]*\]/g,'').replace(/\s*정답\s*[:：]\s*\S+\s*$/,'').trim();
+}
 function eaApplyAiResult(d, r){
   const isHS=eaDept(d)==='고등';
   const cats=(r.categories||[]).filter(c=>c && Array.isArray(c.questions) && c.questions.length).map(c=>{
     const qs=c.questions.map(q=>({
-      id:eaNewId('eaq'), no:String(q.no==null?'':q.no), question:esc(String(q.stem||q.summary||'')), origin:String(q.source||'').slice(0,80),
+      id:eaNewId('eaq'), no:String(q.no==null?'':q.no), question:esc(eaCleanStem(q.stem||q.summary||'')), origin:String(q.source||'').slice(0,80),
       points:(Number(q.points)>0?String(Number(q.points)):''), difficulty:(EA_DIFF_OPTIONS.includes(q.difficulty)?q.difficulty:'')
     }));
     const cat={name:String(c.name||'기타'), count:qs.length, questions:qs};
@@ -17371,6 +17376,7 @@ ${src}
 }
 규칙:
 - 시험지의 모든 문항을 빠짐없이, 번호 순서대로 넣으세요.
+- stem·summary에 정답을 적지 마세요.
 - stem은 시험지의 발문을 그대로 베껴 쓰세요(맞춤법·문장부호 포함). 요약하거나 바꾸지 마세요.
 - source는 [원문 목록]의 번호만 쓰세요. 지어내지 마세요. 확실하지 않으면 빈 문자열로 두고 sourceNote에 추정을 적으세요.
 - change: 원문 문장을 거의 그대로 쓰면 "그대로", 일부 문장·어휘·순서를 바꾸면 "일부", 다시 쓰거나 요약·재구성했으면 "많이". 원문이 없으면 빈 문자열.
@@ -18992,7 +18998,7 @@ function renderEaForm(){
       </table>
       <div style="padding:8px 12px;border-top:1px dashed var(--line)"><button type="button" class="btn small" id="eaAddCatBtn">➕ 카테고리 추가</button></div>
     </div>
-    <div style="font-size:.82rem;font-weight:800;color:var(--sub);margin:16px 0 8px">문항별 세부 입력</div>`;
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 8px"><span style="font-size:.82rem;font-weight:800;color:var(--sub)">문항별 세부 입력</span><button type="button" class="btn small" id="eaCleanStemBtn" style="margin-left:auto" title="문제 칸에서 (정답 …)·[교과서·일부 80%] 같은 꼬리표를 지워요">🧹 문제 칸 꼬리표 지우기</button></div>`;
   const catNames=(d.categories||[]).map(c=>c.name);
   (d.categories||[]).forEach((cat,ci)=>{
     const color=eaCatColor(catNames, cat.name, d.dept);
@@ -19781,6 +19787,12 @@ function bindEaForm(){
     const shared=eaPersistResult(d,'aiAnalysis');
     if(state.eaDraft===d){ render(true); toast('🤖 AI 분석 완료 — '+(shared?'결과가 저장돼서 다른 선생님 화면에도 보여요':'새 분석이라 저장을 눌러야 보관·공유돼요')); }
   });
+  const cleanBtn=byId('eaCleanStemBtn');
+  if(cleanBtn) cleanBtn.onclick=()=>{
+    let n=0;
+    (d.categories||[]).forEach(c=>(c.questions||[]).forEach(q=>{ const t=eaCleanStem(q.question); if(t!==String(q.question||'').trim()){ q.question=t; n++; } }));
+    render(true); toast(n?`🧹 문제 ${n}개에서 꼬리표를 지웠어요 — 저장을 눌러야 보관돼요`:'지울 꼬리표가 없어요');
+  };
   const aiApplyBtn=byId('eaAiApplyBtn');
   if(aiApplyBtn) aiApplyBtn.onclick=()=>{
     const a=d.aiAnalysis; if(!a) return;
