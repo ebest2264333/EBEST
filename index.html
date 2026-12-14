@@ -7294,7 +7294,9 @@ function bgModel(list, myOnly){
   cls.forEach(c=>{ const k=ckey(c), stus0=effStudentsForGive(c);
     bgColsFor(c).forEach(col=>{ const gm=bgGivenMap(k,col.key), bm=bgBaseMap(k,col.key,col.book);
       const had=stus0.filter(s=>bm[s]&&!gm[s]); const stus=stus0.filter(s=>!had.includes(s)); // 이미 가지고 있는 학생은 배부 대상에서 뺀다
-      if(!stus.length) return; const done=stus.filter(s=>gm[s]); rows.push({c,k,col,stus,done,had,miss:stus.filter(s=>!gm[s])}); }); });
+      if(!stus.length) return; const done=stus.filter(s=>gm[s]);
+      const opt=/^(wb|tp):/.test(col.key); // 단어장·시험지는 원하는 학생만 받는 것이라 미배부로 잡지 않는다(배부한 수만 보여줌)
+      rows.push({c,k,col,stus,done,had,opt,miss:opt?[]:stus.filter(s=>!gm[s])}); }); });
   return rows;
 }
 // 지금 반마다 적힌 교재를 "학생들이 이미 가지고 있는 교재"로 표시(배부 필요 없음). 이후 교재명이 바뀐 칸·새로 온 학생만 미배부로 잡힌다
@@ -7335,16 +7337,16 @@ function renderBookStatus(list){
   const nm=bkNeedMap();
   if(view==='book'){
     const g=new Map();
-    rows.forEach(r=>{ const key=r.c.academy+'|'+bkNorm(r.col.book); const e=g.get(key)||{academy:r.c.academy,name:r.col.book,rows:[],tgt:0,done:0}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; g.set(key,e); });
-    const L=[...g.values()].sort((a,b)=>(b.tgt-b.done)-(a.tgt-a.done)||a.name.localeCompare(b.name,'ko'));
+    rows.forEach(r=>{ const key=r.c.academy+'|'+bkNorm(r.col.book); const e=g.get(key)||{academy:r.c.academy,name:r.col.book,rows:[],tgt:0,done:0,miss:0,opt:true}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; e.miss+=r.miss.length; if(!r.opt) e.opt=false; g.set(key,e); });
+    const L=[...g.values()].sort((a,b)=>(a.opt-b.opt)||b.miss-a.miss||a.name.localeCompare(b.name,'ko'));
     h+=`<div class="ysec" style="padding:0"><div class="bgwrap"><table class="bgt" style="width:100%"><thead><tr><th class="nm" style="min-width:180px">교재</th><th>반</th><th>배부</th><th>미배부</th><th>현재고</th><th>주문 중</th><th>다음달 필요</th></tr></thead><tbody>`;
-    L.forEach((e,i)=>{ const it=bkFindItem(e.academy,e.name); const c=it?bkCalc(it,nm):null; const miss=e.tgt-e.done;
+    L.forEach((e,i)=>{ const it=bkFindItem(e.academy,e.name); const c=it?bkCalc(it,nm):null; const miss=e.miss;
       h+=`<tr style="cursor:pointer" data-bsrow="${i}"><td class="nm" style="white-space:normal"><b>${esc(e.name)}</b>${it?bkBindChip(it):'<div style="font-size:.68rem;color:#b45309">재고 품목 없음</div>'}</td>
-        <td style="text-align:center">${e.rows.length}</td><td style="text-align:center">${e.done}/${e.tgt}</td>
-        <td style="text-align:center;font-weight:800;color:${miss?'#dc2626':'var(--ok)'}">${miss||'✓'}</td>
+        <td style="text-align:center">${e.rows.length}</td><td style="text-align:center">${e.opt?e.done+'명':e.done+'/'+e.tgt}</td>
+        <td style="text-align:center;font-weight:800;color:${miss?'#dc2626':'var(--ok)'}">${e.opt?'<span style="font-size:.7rem;font-weight:600;color:var(--sub)">필요한 학생만</span>':(miss||'✓')}</td>
         <td style="text-align:center;font-weight:800;color:${c&&c.low?'#dc2626':'var(--ink)'}">${c?c.stock:'-'}${c&&miss>c.stock?'<div style="font-size:.66rem;color:#dc2626;font-weight:700">미배부보다 적음</div>':''}</td>
         <td style="text-align:center">${c&&c.pend?c.pend:'-'}</td><td style="text-align:center">${c&&c.need?c.need:'-'}</td></tr>
-        <tr data-bsdet="${i}" style="display:none"><td colspan="7" style="background:#f8f9fc;text-align:left;white-space:normal">${e.rows.map(r=>`<div style="padding:3px 0;font-size:.8rem"><b>${esc(r.c.name)}</b> <span style="color:var(--sub)">${esc(r.col.label)} · ${r.done.length}/${r.stus.length}</span>${r.miss.length?` — <span style="color:#dc2626">미배부: ${r.miss.map(s=>esc(studentDisplayName(r.c.academy,s,r.c.name))).join(', ')}</span>`:' ✓'}</div>`).join('')}</td></tr>`; });
+        <tr data-bsdet="${i}" style="display:none"><td colspan="7" style="background:#f8f9fc;text-align:left;white-space:normal">${e.rows.map(r=>`<div style="padding:3px 0;font-size:.8rem"><b>${esc(r.c.name)}</b> <span style="color:var(--sub)">${esc(r.col.label)} · ${r.opt?r.done.length+'명 받음':r.done.length+'/'+r.stus.length}</span>${r.opt?'':r.miss.length?` — <span style="color:#dc2626">미배부: ${r.miss.map(s=>esc(studentDisplayName(r.c.academy,s,r.c.name))).join(', ')}</span>`:' ✓'}</div>`).join('')}</td></tr>`; });
     h+='</tbody></table></div></div>';
   } else {
     const byC=new Map(); rows.filter(r=>r.miss.length).forEach(r=>{ (byC.get(r.k)||byC.set(r.k,[]).get(r.k)).push(r); });
