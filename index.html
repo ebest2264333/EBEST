@@ -7347,7 +7347,8 @@ function bindBookStatus(v){
 function bkStocktakeOpen(){
   if(!isAdminRole()) return;
   const CF=state.bkCat||'all';
-  const items=bkItems().filter(it=>bkCatMatch(it,CF)&&bkBindFilterOk(it,CF)).sort((a,b)=>BK_CATS.indexOf(a.cat)-BK_CATS.indexOf(b.cat)||String(a.name).localeCompare(String(b.name),'ko'));
+  const pre=bkItems().filter(it=>bkCatMatch(it,CF)&&bkBindFilterOk(it,CF)); const TG=bkTagSel(pre);
+  const items=pre.filter(it=>bkTagFilterOk(it,TG)).sort((a,b)=>BK_CATS.indexOf(a.cat)-BK_CATS.indexOf(b.cat)||String(a.name).localeCompare(String(b.name),'ko'));
   if(!items.length){ toast('실사할 품목이 없어요'); return; }
   const nm=bkNeedMap(); const sys={}; items.forEach(it=>{ sys[it.id]=bkCalc(it,nm).stock; });
   const cnt={}; let camCtl=null, lastC='', lastAt=0;
@@ -7544,6 +7545,14 @@ function bkBindFilterHTML(CF, all){ if(CF!=='제본') return '';
   return '<div style="display:flex;flex-direction:column;gap:5px;background:#f8f9fc;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:-4px 0 10px">'+
     row('종류','bkBK',BIND_KINDS)+(years.length?row('년도','bkBY',years,v=>v+'년'):'')+(grades.length?row('학년','bkBG',grades):'')+
     (noInfo?'<div style="font-size:.72rem;color:#b45309">⚠ 제본 정보(종류·년도·학년 등)가 비어 있는 품목 '+noInfo+'개 — ✎ 수정에서 넣어주세요</div>':'')+'</div>'; }
+// 🏷 재고 표 과목 태그 보기 — 분류 칩 아래에서 RC·GR 같은 과목 태그로 한 번 더 나눠 본다(state.bkTag · '-'=과목 없음)
+function bkTagSel(items){ const t=state.bkTag||'all'; if(t==='all') return 'all'; if(t==='-') return items.some(it=>!(it.tags||[]).length)?t:'all'; return items.some(it=>(it.tags||[]).includes(t))?t:'all'; }
+function bkTagFilterOk(it,T){ if(!T||T==='all') return true; const tg=it.tags||[]; return T==='-'?!tg.length:tg.includes(T); }
+function bkTagFilterHTML(items,T){ const cnt={}; let none=0; items.forEach(it=>{ const tg=it.tags||[]; if(!tg.length) none++; tg.forEach(t=>cnt[t]=(cnt[t]||0)+1); });
+  const tags=Object.keys(cnt).sort((a,b)=>a.localeCompare(b,'ko')); if(!tags.length) return '';
+  const opts=[['all','전체',items.length]].concat(tags.map(t=>[t,t,cnt[t]])).concat(none?[['-','과목 없음',none]]:[]);
+  return '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;background:#f5f8ff;border:1px solid #d8e2fb;border-radius:10px;padding:7px 10px;margin:-4px 0 10px"><b style="font-size:.74rem;color:#2f4fb5;min-width:34px">🏷 과목</b>'+
+    opts.map(([v,l,n])=>'<button class="chip '+(T===v?'on':'')+'" data-bktag="'+esc(v)+'" style="font-size:.76rem;padding:3px 10px">'+esc(l)+' <span style="opacity:.65">'+n+'</span></button>').join('')+'</div>'; }
 function bkCatMatch(it,f){ if(!f||f==='all') return true; if(f==='제본'||f==='주문') return it.cat==='교재'&&it.sub===f; return it.cat===f; }
 // 🖨 제본 교재 세부 정보 — 종류(RC노트/내신 제본) · 년도 · 출판사 · 학년 · 학기 · 중간/기말 (it.bind 에 저장)
 const BIND_KINDS=['RC노트','내신 제본'];
@@ -7964,7 +7973,8 @@ function renderBookStock(){
   try{ if(bkPruneAuto()) save(); }catch(e){ console.warn(e); }
   const CF=state.bkCat||'all';
   const allItems=bkItems();
-  const items=allItems.filter(it=>bkCatMatch(it,CF)&&bkBindFilterOk(it,CF)).sort((a,b)=>(a.academy||'').localeCompare(b.academy||'')||BK_CATS.indexOf(a.cat)-BK_CATS.indexOf(b.cat)||String(a.sub||'').localeCompare(String(b.sub||''))||String(a.name).localeCompare(String(b.name),'ko'));
+  const preItems=allItems.filter(it=>bkCatMatch(it,CF)&&bkBindFilterOk(it,CF)); const TG=bkTagSel(preItems);
+  const items=preItems.filter(it=>bkTagFilterOk(it,TG)).sort((a,b)=>(a.academy||'').localeCompare(b.academy||'')||BK_CATS.indexOf(a.cat)-BK_CATS.indexOf(b.cat)||String(a.sub||'').localeCompare(String(b.sub||''))||String(a.name).localeCompare(String(b.name),'ko'));
   const NM=bkNeedMap(); const nmonth=state.bkMonth||shiftMonth(state.month,1);
   const lows=allItems.filter(it=>bkCalc(it,NM).low);
   let h='';
@@ -7979,7 +7989,8 @@ function renderBookStock(){
   const catChips=[['all','전체'],['단어장','단어장'],['시험책','시험책'],['교재','교재 전체'],['주문','└ 주문 교재'],['제본','└ 제본 교재'],['기타','기타']];
   h+=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${catChips.map(([k,l])=>`<button class="chip ${CF===k?'on':''}" data-bkcat="${k}">${l}</button>`).join('')}</div>`;
   h+=bkBindFilterHTML(CF, allItems);
-  const UNREG=bkUnregistered().filter(u=>CF==='all'||CF===u.cat||(u.cat==='교재'&&CF==='교재')); window.__bkUnreg=bkUnregistered();
+  h+=bkTagFilterHTML(preItems,TG);
+  const UNREG=bkUnregistered().filter(u=>(CF==='all'||CF===u.cat||(u.cat==='교재'&&CF==='교재'))&&(TG==='all'||TG==='-')); window.__bkUnreg=bkUnregistered();
   if(!items.length && !UNREG.length) return h+`<div class="empty">등록된 재고 품목이 없어요.${admin?' [+ 재고 품목 추가]로 시작하세요.':''}</div>`;
   const byAc={}; items.forEach(it=>{ (byAc[it.academy]=byAc[it.academy]||[]).push(it); });
   UNREG.forEach(u=>{ (byAc[u.academy]=byAc[u.academy]||[]).push(Object.assign({_virtual:true},u)); });
@@ -8074,6 +8085,7 @@ function bindBookStock(v){
     box.forEach(b=>b.addEventListener('focusout',e=>{ if(dirty && !(e.relatedTarget && b.contains(e.relatedTarget))){ dirty=false; setTimeout(bkRr,0); } }));
   }
   v.querySelectorAll('[data-bkcat]').forEach(b=>b.onclick=()=>{ state.bkCat=b.dataset.bkcat; bkRr(); });
+  v.querySelectorAll('[data-bktag]').forEach(b=>b.onclick=()=>{ state.bkTag=b.dataset.bktag; bkRr(); });
   v.querySelectorAll('[data-bkbf]').forEach(b=>b.onclick=()=>{ const [k,val]=b.dataset.bkbf.split('|'); state[k]=val; bkRr(); });
   v.querySelectorAll('[data-bkreg]').forEach(b=>b.onclick=()=>{
     const u=(window.__bkUnreg||[])[Number(b.dataset.bkreg)]; if(!u) return;
