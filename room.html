@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>강의실 통장</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#1c2433;--sub:#6b7690;--line:#e3e8f2;--in:#0e9f6e;--out:#d6453d;--acc:#4f46e5}
+@media (prefers-color-scheme:dark){:root{--bg:#10131c;--card:#1a1f2d;--ink:#eef1f8;--sub:#9aa5bd;--line:#2a3144;--in:#34d399;--out:#f87171;--acc:#818cf8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard','Malgun Gothic',system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:440px;margin:0 auto;padding:18px 16px 40px}
+.to{background:linear-gradient(135deg,#0e9f6e,#22b07d);color:#fff;border-radius:18px;padding:16px 18px}
+.to .l{font-size:.8rem;opacity:.9}.to .n{font-size:1.55rem;font-weight:900;margin-top:2px}
+.dark{background:linear-gradient(135deg,#1c2433,#3b4660)}
+.lab{font-weight:800;font-size:.9rem;margin:16px 2px 6px}
+input.f{width:100%;padding:13px;border:2px solid var(--line);border-radius:12px;font-size:1.15rem;font-weight:800;background:var(--card);color:var(--ink);font-family:inherit}
+input.f:focus{outline:none;border-color:var(--acc)}
+input.pin{letter-spacing:10px;text-align:center;font-size:1.5rem}
+.go{width:100%;margin-top:14px;padding:15px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-size:1.1rem;font-weight:900;font-family:inherit;cursor:pointer}
+.go:disabled{opacity:.5}
+.go.ghost{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
+.msg{color:var(--sub);text-align:center;padding:24px 8px;font-size:.92rem;line-height:1.6}
+.err{color:var(--out);font-size:.86rem;margin-top:10px;text-align:center;font-weight:700}
+.me{display:flex;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:.92rem}
+.amt{margin-top:12px;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:12px;text-align:center}
+.amt input{border:0;background:transparent;color:var(--ink);font-size:2rem;font-weight:900;text-align:center;width:60%;font-family:inherit}
+.amt input:focus{outline:none}
+.chips{display:flex;gap:6px;margin-top:8px}.chips button{flex:1;padding:9px 0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:800;font-family:inherit;font-size:.95rem}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.mi{position:relative;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 10px;text-align:left;font-family:inherit;color:var(--ink);cursor:pointer}
+.mi b{display:block;font-size:1rem}.mi span{font-size:.85rem;color:var(--sub)}
+.mi.on{border-color:var(--acc);background:rgba(79,70,229,.07)}
+.mi .q{position:absolute;top:-8px;right:-6px;background:var(--acc);color:#fff;border-radius:999px;min-width:24px;height:24px;font-size:.8rem;font-weight:900;display:grid;place-items:center;padding:0 6px}
+.mi .m{position:absolute;bottom:6px;right:8px;font-size:.75rem;color:var(--out);font-weight:800}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:12px;padding:2px 14px}
+.row{display:flex;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.row:last-child{border-bottom:0}
+.row .d{font-size:.74rem;color:var(--sub);min-width:60px}
+.row .r{flex:1}.row .a{font-weight:900;color:var(--in)}
+.row button{border:1.5px solid var(--out);color:var(--out);background:transparent;border-radius:8px;padding:4px 8px;font-weight:800;font-family:inherit;font-size:.78rem}
+.ok{text-align:center;padding:26px 0 8px}.ok .c{width:72px;height:72px;border-radius:50%;background:var(--in);color:#fff;font-size:2.4rem;display:grid;place-items:center;margin:0 auto 12px}
+.cls{display:flex;gap:6px;flex-wrap:wrap}.cls button{flex:1;min-width:80px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:800;font-family:inherit}
+.foot{margin-top:16px;text-align:center;font-size:.68rem;color:var(--sub);opacity:.6}
+</style></head>
+<body><div class="wrap" id="app"><div class="msg">불러오는 중…</div></div>
+<script>
+// 강의실 통장 — 아이가 강의실 QR을 찍고 영어 이름 + 비밀번호(원장님이 정해 준 4자리)로 자기 통장에서 보낸다.
+// 이름 칸에 staff + 스태프 코드를 치면 이 강의실이 받은 내역을 본다. 선생님 아이디로 로그인한 폰이면 내역에서 취소할 수 있다.
+var VER='r1214a';
+var DB='https://ebest-b41ce-default-rtdb.asia-southeast1.firebasedatabase.app';
+var T=(new URLSearchParams(location.search).get('r')||'').trim();
+var app=document.getElementById('app');
+var ROOM=null, S={step:'id', name:'', who:null, cands:null, pay:null, wal:null, amt:'', why:'', sel:{}, err:'', busy:false, res:null, staff:null};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fmt(n){return Number(n||0).toLocaleString('ko-KR');}
+function md(d){var p=String(d||'').split('-');return p.length>=3?(Number(p[1])+'/'+Number(p[2])):esc(d);}
+function hm(t){ if(!t) return ''; var d=new Date(t); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function fit(){ var phone=false; try{ phone=(navigator.maxTouchPoints>0)&&Math.min(screen.width,screen.height)<800; }catch(e){} app.style.zoom=phone?Math.max(1,Math.min(window.innerWidth/420,2.8)):1; }
+fit(); window.addEventListener('resize',fit);
+function get(path){ return fetch(DB+'/'+path+'.json',{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }); }
+// 대시보드와 같은 방식으로 만든 해시 (PBKDF2-SHA256)
+var ITER=60000;
+function pbkdf(text,salt){ var enc=new TextEncoder();
+  return crypto.subtle.importKey('raw',enc.encode(text),'PBKDF2',false,['deriveBits']).then(function(k){
+    return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(salt),iterations:ITER},k,256); }).then(function(b){
+    return Array.prototype.map.call(new Uint8Array(b),function(x){ return ('0'+x.toString(16)).slice(-2); }).join(''); }); }
+function nameKey(n){ return String(n||'').trim().toLowerCase().replace(/\s+/g,' '); }
+// 같은 폰에서 비밀번호를 계속 틀리면 잠깐 멈춘다
+function failInfo(){ try{ return JSON.parse(localStorage.getItem('room-fail')||'{"n":0,"t":0}'); }catch(e){ return {n:0,t:0}; } }
+function addFail(){ var f=failInfo(); if(Date.now()-f.t>10*60000) f={n:0,t:0}; f.n++; f.t=Date.now(); localStorage.setItem('room-fail',JSON.stringify(f)); return f; }
+function lockedLeft(){ var f=failInfo(); if(f.n<5) return 0; var left=f.t+10*60000-Date.now(); return left>0?left:0; }
+function clearFail(){ localStorage.removeItem('room-fail'); }
+
+// ── 선생님 아이디로 로그인한 폰이면 숨은 대시보드 창으로 받은 내역·취소 ──
+var TCH={on:false,who:'',rec:[]}, _fr=null, _pend={}, _bid=0;
+try{ var _s=JSON.parse(localStorage.getItem('academy-dash-v2')||'null');
+  if(T && _s && _s.login){
+    _fr=document.createElement('iframe'); _fr.src='index.html?bridge=1'; _fr.setAttribute('aria-hidden','true'); _fr.style.cssText='position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none;left:-9999px';
+    document.body.appendChild(_fr);
+    window.addEventListener('message',function(e){ if(e.origin!==location.origin) return; var m=e.data; if(!m) return;
+      if(m.wlr===1 && m.ready){ if(!TCH._asked){ TCH._asked=1; bridge({op:'list'}).then(function(r){ if(r&&r.ok&&r.rec){ TCH.on=true; TCH.who=r.who||''; TCH.rec=r.rec; draw(); } }); } return; }
+      if(m.wrr!==1) return; var f=_pend[m.id]; if(f){ delete _pend[m.id]; f(m); } });
+  } }catch(e){}
+function bridge(o){ return new Promise(function(res){ var id=++_bid; o.wrq=1; o.id=id; o.room=T; _pend[id]=res; try{ _fr.contentWindow.postMessage(o,location.origin); }catch(e){ res(null); } setTimeout(function(){ if(_pend[id]){ delete _pend[id]; res(null); } },25000); }); }
+function tCancel(id){ if(!confirm('이 보내기를 취소하고 아이 통장으로 돌려줄까요?')) return;
+  bridge({op:'cancel',entry:id}).then(function(r){ if(!r){ alert('응답이 없어요. 잠시 후 다시 눌러주세요.'); return; } if(r.err){ alert(r.err); return; } TCH.rec=r.rec||TCH.rec; draw(); }); }
+
+function load(){
+  if(!/^[a-z0-9]{16,48}$/.test(T)){ app.innerHTML='<div class="msg">QR 주소가 올바르지 않아요.<br>선생님께 말해 주세요.</div>'; return; }
+  get('walletRoom/'+encodeURIComponent(T)).then(function(d){
+    if(!d){ app.innerHTML='<div class="msg">이 강의실 통장은 더 이상 쓸 수 없어요.</div>'; return; }
+    ROOM=d; document.title=(d.n||'강의실')+' 통장'; draw();
+  }).catch(function(e){ app.innerHTML='<div class="msg">불러오지 못했어요.<br>인터넷을 확인하고 다시 시도해주세요.<br><button class="go ghost" style="width:auto;padding:9px 18px" onclick="load()">다시 시도</button><div style="font-size:.68rem;margin-top:8px">'+VER+' · '+esc(e&&e.message||e)+'</div></div>'; });
+}
+function head(){ return '<div class="to"><div class="l">받는 통장</div><div class="n">🏫 '+esc(ROOM.n||'')+'</div></div>'; }
+function menu(){ return (ROOM&&ROOM.m)||[]; }
+function menuTotal(){ var t=0; menu().forEach(function(x,i){ t+=(S.sel[i]||0)*x.p; }); return t; }
+function menuWhy(){ var a=[]; menu().forEach(function(x,i){ var q=S.sel[i]||0; if(q) a.push(x.n+(q>1?' ×'+q:'')); }); return a.join(', '); }
+function unitOf(){ return (S.wal&&S.wal.u)||''; }
+
+function draw(){
+  if(!ROOM) return; var h='';
+  if(S.step==='id'){
+    var lk=lockedLeft();
+    h=head()+'<div class="lab">누가 보내요?</div><input class="f" id="nm" placeholder="영어 이름" autocomplete="off" autocapitalize="off" value="'+esc(S.name)+'">'+
+      '<div class="lab">비밀번호 4자리</div><input class="f pin" id="pw" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">'+
+      (S.err?'<div class="err">'+esc(S.err)+'</div>':'')+
+      (lk?'<div class="err">비밀번호를 여러 번 틀렸어요. '+Math.ceil(lk/60000)+'분 뒤에 다시 해 주세요.</div>':'')+
+      '<button class="go" id="ok" '+(S.busy||lk?'disabled':'')+'>'+(S.busy?'확인 중…':'확인')+'</button>'+
+      '<div class="msg" style="padding:14px 4px 0;font-size:.8rem">비밀번호가 없으면 원장님께 말해서 정해요.</div>';
+  } else if(S.step==='cls'){
+    h=head()+'<div class="lab">반을 골라요</div><div class="msg" style="padding:0 0 10px;text-align:left;font-size:.82rem">같은 이름과 비밀번호를 쓰는 친구가 있어요.</div><div class="cls">'+
+      S.cands.map(function(c,i){ return '<button data-cls="'+i+'">'+esc(c.c||'반 없음')+(c.n?'<br><span style="font-weight:400;font-size:.8rem;color:var(--sub)">'+esc(c.n)+'</span>':'')+'</button>'; }).join('')+'</div><button class="go ghost" id="back">처음으로</button>';
+  } else if(S.step==='amt'){
+    var w=S.wal, m=menu(), useMenu=m.length&&!S.free, tot=useMenu?menuTotal():Number(String(S.amt).replace(/[^0-9]/g,''))||0;
+    h=head()+'<div class="me"><span>보내는 사람 <b>'+esc(w.e||S.name)+'</b> '+esc(w.n||'')+'</span><span>잔액 <b>'+fmt(w.bal)+'</b> '+esc(w.u||'')+'</span></div>';
+    if(useMenu){
+      h+='<div class="lab">무엇을 사요?</div><div class="menu">'+m.map(function(x,i){ var q=S.sel[i]||0; return '<button class="mi '+(q?'on':'')+'" data-mi="'+i+'"><b>'+esc(x.n)+'</b><span>'+fmt(x.p)+' '+esc(unitOf())+'</span>'+(q?'<i class="q">'+q+'</i><i class="m" data-mm="'+i+'">－</i>':'')+'</button>'; }).join('')+
+        '<button class="mi" id="free" style="border-style:dashed"><b>✏ 직접 입력</b><span>금액을 내가 쳐요</span></button></div>'+
+        '<div class="amt" style="margin-top:12px"><div style="font-size:.8rem;color:var(--sub)">합계</div><div style="font-size:2rem;font-weight:900">'+fmt(tot)+' <small style="font-size:1rem">'+esc(unitOf())+'</small></div></div>';
+    } else {
+      if(m.length) h+='<button class="go ghost" id="tomenu" style="margin-top:12px">← 메뉴에서 고르기</button>';
+      h+='<div class="amt"><input id="am" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="'+esc(S.amt)+'"> <b>'+esc(unitOf())+'</b></div>'+
+        '<div class="chips">'+[1,5,10,50].map(function(n){ return '<button data-add="'+n+'">+'+n+'</button>'; }).join('')+'<button data-add="0">지움</button></div>'+
+        '<input class="f" id="why" style="margin-top:8px;font-size:.95rem;font-weight:400" placeholder="무엇에 써요? (안 적어도 돼요)" value="'+esc(S.why)+'">';
+    }
+    var over=tot>Number(w.bal||0);
+    h+=(over?'<div class="err">잔액보다 많아요.</div>':'')+(S.err?'<div class="err">'+esc(S.err)+'</div>':'')+
+      '<button class="go" id="send" '+(!tot||over||S.busy?'disabled':'')+'>'+(S.busy?'보내는 중…':(tot?fmt(tot)+' '+esc(unitOf())+' 보내기':'보내기'))+'</button><button class="go ghost" id="back">처음으로</button>';
+  } else if(S.step==='done'){
+    var r=S.res||{};
+    h='<div class="ok"><div class="c">'+(r.pending?'…':'✓')+'</div><div style="font-size:1.25rem;font-weight:900">'+fmt(r.a)+' '+esc(unitOf())+(r.pending?' 보냈어요 (처리 중)':' 보냈어요')+'</div><div style="color:var(--sub);font-size:.9rem;margin-top:4px">🏫 '+esc(ROOM.n)+' 통장</div></div>'+
+      '<div class="list"><div class="row"><span class="r">'+esc((S.wal&&S.wal.e)||S.name)+' 잔액</span><b>'+(r.pending?'곧 반영돼요':fmt(r.bal))+'</b></div>'+(r.why?'<div class="row"><span class="r">내용</span><b>'+esc(r.why)+'</b></div>':'')+'</div>'+
+      (r.pending?'<div class="msg" style="padding:12px 4px 0;font-size:.8rem">학원 컴퓨터가 켜지면 바로 통장에 반영돼요.</div>':'')+
+      '<button class="go ghost" id="back">처음으로 (다음 친구)</button><div class="msg" style="padding:8px 0 0;font-size:.76rem">10초 뒤 처음 화면으로 돌아가요</div>';
+  } else if(S.step==='staff'){
+    var st=S.staff||{}, rec=st.rec||[], td=new Date(), today=td.getFullYear()+'-'+('0'+(td.getMonth()+1)).slice(-2)+'-'+('0'+td.getDate()).slice(-2);
+    var sumT={}, cntT=0; rec.forEach(function(x){ if(x.d===today){ sumT[x.u||'']=(sumT[x.u||'']||0)+x.a; cntT++; } });
+    var tt=Object.keys(sumT).map(function(u){ return fmt(sumT[u])+' '+esc(u); }).join(' · ')||'0';
+    h='<div class="to dark"><div class="l">'+esc(ROOM.n)+' · 스태프</div><div class="n">오늘 받은 것 '+tt+'</div><div style="font-size:.78rem;opacity:.85">오늘 '+cntT+'건 · 전체 '+rec.length+'건</div></div>'+
+      '<div class="list">'+(rec.length?rec.map(function(x){ return '<div class="row"><span class="d">'+md(x.d)+' '+hm(x.tm)+'</span><span class="r"><b>'+esc(x.e)+'</b> '+esc(x.c)+(x.r?' · '+esc(x.r):'')+'</span><span class="a">+'+fmt(x.a)+'</span></div>'; }).join(''):'<div class="msg">아직 받은 내역이 없어요.</div>')+'</div>'+
+      '<button class="go ghost" id="back">닫기</button>';
+  }
+  if(TCH.on && S.step!=='staff'){
+    h+='<div class="list" style="margin-top:18px;border:1.5px dashed var(--acc)"><div style="font-weight:800;font-size:.88rem;padding:10px 0 4px">🧑‍🏫 받은 내역 · 취소 <span style="font-weight:400;color:var(--sub);font-size:.74rem">('+esc(TCH.who)+' 로그인 · 아이 화면에는 안 보여요)</span></div>'+
+      (TCH.rec.length?TCH.rec.map(function(x){ return '<div class="row"><span class="d">'+md(x.d)+' '+hm(x.tm)+'</span><span class="r"><b>'+esc(x.e)+'</b> '+esc(x.k)+' '+esc(x.c)+(x.r?' · '+esc(x.r):'')+'</span><span class="a">+'+fmt(x.a)+'</span><button onclick="tCancel(\''+esc(x.id)+'\')">취소</button></div>'; }).join(''):'<div class="msg">아직 받은 내역이 없어요.</div>')+'</div>';
+  }
+  h+='<div class="foot">'+VER+'</div>';
+  app.innerHTML=h; bind();
+}
+function reset(){ clearTimeout(S._t); S={step:'id',name:'',who:null,cands:null,pay:null,wal:null,amt:'',why:'',sel:{},err:'',busy:false,res:null,staff:null}; draw(); var n=document.getElementById('nm'); if(n) n.focus(); }
+function bind(){
+  var q=function(id){ return document.getElementById(id); };
+  if(q('back')) q('back').onclick=reset;
+  if(S.step==='id'){
+    var go=function(){ S.name=q('nm').value.trim(); var pw=q('pw').value.trim(); S.err='';
+      if(!S.name){ S.err='영어 이름을 넣어 주세요.'; draw(); return; }
+      if(!/^\d{4}$/.test(pw)){ S.err='비밀번호는 숫자 4자리예요.'; draw(); q('pw').focus(); return; }
+      S.busy=true; draw();
+      if(nameKey(S.name)==='staff') return staffOpen(pw);
+      pbkdf('ebwp|'+(ROOM.ac||'')+'|'+nameKey(S.name)+'|'+pw,'ebest-wallet-pay').then(function(hh){ S.h=hh; return get('walletPay/'+hh); }).then(function(d){
+        S.busy=false;
+        var ks=d?Object.keys(d):[];
+        if(!ks.length){ var f=addFail(); S.err='이름이나 비밀번호가 맞지 않아요.'+(f.n>=3&&f.n<5?' ('+(5-f.n)+'번 더 틀리면 10분 동안 못 해요)':''); draw(); return; }
+        clearFail(); S.cands=ks.map(function(k){ return {k:k,c:d[k].c,n:d[k].n,t:d[k].t}; });
+        if(S.cands.length>1){ S.step='cls'; draw(); return; }
+        pick(S.cands[0]);
+      }).catch(function(e){ S.busy=false; S.err='확인하지 못했어요. 인터넷을 확인해 주세요. ('+(e&&e.message||e)+')'; draw(); });
+    };
+    q('ok').onclick=go; q('pw').onkeydown=function(e){ if(e.key==='Enter') go(); }; q('nm').onkeydown=function(e){ if(e.key==='Enter') q('pw').focus(); };
+    if(!S.name) setTimeout(function(){ var n=q('nm'); if(n&&document.activeElement!==n) n.focus(); },50);
+  } else if(S.step==='cls'){
+    Array.prototype.forEach.call(document.querySelectorAll('[data-cls]'),function(b){ b.onclick=function(){ pick(S.cands[Number(b.dataset.cls)]); }; });
+  } else if(S.step==='amt'){
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mi]'),function(b){ b.onclick=function(e){ var i=Number(b.dataset.mi); if(e.target&&e.target.dataset&&e.target.dataset.mm!=null){ S.sel[i]=Math.max(0,(S.sel[i]||0)-1); } else S.sel[i]=(S.sel[i]||0)+1; S.err=''; draw(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-add]'),function(b){ b.onclick=function(){ var n=Number(b.dataset.add); S.why=q('why').value; S.amt=n?String((parseInt(S.amt,10)||0)+n):''; draw(); }; });
+    if(q('am')) q('am').oninput=function(){ S.amt=this.value.replace(/[^0-9]/g,''); var c=this.selectionStart; draw(); var a=q('am'); a.focus(); try{ a.setSelectionRange(c,c); }catch(e){} };
+    if(q('why')) q('why').oninput=function(){ S.why=this.value; };
+    if(q('send')) q('send').onclick=send;
+    if(q('free')) q('free').onclick=function(){ S.free=true; S.sel={}; S.err=''; draw(); var a=q('am'); if(a) a.focus(); };
+    if(q('tomenu')) q('tomenu').onclick=function(){ S.free=false; S.amt=''; S.err=''; draw(); };
+  } else if(S.step==='done'){
+    clearTimeout(S._t); S._t=setTimeout(reset,10000);
+  }
+}
+function pick(c){
+  S.pay=c; S.busy=true; draw();
+  get('wallet/'+encodeURIComponent(c.t)).then(function(w){ S.busy=false; if(!w){ S.step='id'; S.err='통장을 찾을 수 없어요. 선생님께 말해 주세요.'; draw(); return; } S.wal=w; S.step='amt'; draw(); })
+    .catch(function(){ S.busy=false; S.step='id'; S.err='잔액을 불러오지 못했어요. 다시 해 주세요.'; draw(); });
+}
+function send(){
+  var m=menu(), um=m.length&&!S.free, a=um?menuTotal():Number(String(S.amt).replace(/[^0-9]/g,''))||0, why=um?menuWhy():String(S.why||'').trim();
+  if(!(a>0)) return; S.busy=true; S.err=''; draw();
+  fetch(DB+'/walletReq/'+encodeURIComponent(T)+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({h:S.h,k:S.pay.k,a:a,r:why.slice(0,40),at:Date.now()})})
+  .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(function(j){
+    var id=j&&j.name; var tries=0;
+    var poll=function(){ tries++;
+      get('walletRes/'+id).then(function(res){
+        if(res){ S.busy=false; if(res.err){ S.err=res.err; draw(); return; } S.res={a:a,bal:res.bal,why:why}; S.step='done'; draw(); return; }
+        if(tries<12) setTimeout(poll,1500); else { S.busy=false; S.res={a:a,why:why,pending:true}; S.step='done'; draw(); }
+      }).catch(function(){ if(tries<12) setTimeout(poll,1500); else { S.busy=false; S.res={a:a,why:why,pending:true}; S.step='done'; draw(); } });
+    };
+    setTimeout(poll,1200);
+  }).catch(function(e){ S.busy=false; S.err='보내지 못했어요. 인터넷을 확인해 주세요. ('+(e&&e.message||e)+')'; draw(); });
+}
+function staffOpen(code){
+  pbkdf('ebwr|'+T+'|'+code,'ebest-wallet-room').then(function(hh){ return get('walletRoomLog/'+encodeURIComponent(T)+'/'+hh); }).then(function(d){
+    S.busy=false; if(!d){ var f=addFail(); S.err='스태프 코드가 맞지 않아요.'; draw(); return; }
+    clearFail(); d.rec=(d.rec||[]).sort(function(a,b){ return (b.tm||0)-(a.tm||0); }); S.staff=d; S.step='staff'; draw();
+  }).catch(function(e){ S.busy=false; S.err='불러오지 못했어요. ('+(e&&e.message||e)+')'; draw(); });
+}
+load();
+</script></body></html>
