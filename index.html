@@ -9488,7 +9488,7 @@ function prevConsultMemoInMonth(c, s, field, pm){
   const k=ckey(c);
   // 1) 반 이름이 그대로면 바로 찾아진다
   const r=(pmRecords[k]||{})[s];
-  if(r&&r[field]) return {memo:r[field],date:r[dField]||''};
+  if(r&&r[field]) return {memo:r[field],date:r[dField]||'',prevClass:r.fromCls||''};
   // 2) 반 이름이 바뀌었을 수 있으니(학기마다 반 이름을 다시 짓는 경우가 많음), 지난달 이 학원의 다른 반들도
   //    이 학생의 이름(한글·영어)으로 뒤져서 찾는다 — 그래야 반 이름이 바뀌어도 학생 상담 이력이 안 끊긴다
   const stRec=matchStudentByRosterName(c.academy, s, c.name);
@@ -9499,7 +9499,7 @@ function prevConsultMemoInMonth(c, s, field, pm){
       const same = sname===s || (stRec && rosterNameMatchesStudent(sname, stRec.nameKo, stRec.nameEn));
       if(!same) continue;
       const rr=bucket[sname];
-      if(rr&&rr[field]) return {memo:rr[field], date:rr[dField]||'', prevClass:key.slice(c.academy.length+1).replace(/␟exam$/,'')};
+      if(rr&&rr[field]) return {memo:rr[field], date:rr[dField]||'', prevClass:rr.fromCls||key.slice(c.academy.length+1).replace(/␟exam$/,'')};
     }
   }
   return null;
@@ -9585,6 +9585,48 @@ function ensureRosterCarryOver(){
     if(changed){ save(); }
     __rosterCarrySeq=window.__saveSeq||0; return changed;
   }catch(e){ console.error('반 명단 이어받기 오류',e); return false; }
+}
+// 반을 옮긴 학생의 이번 달 상담 기록 따라가기 — 상담 기록은 records[달][반][학생]으로 저장돼서, 상담 후 반을 옮기면 기록이 옛 반에 남아 새 반에서는 안 보였다.
+// 옛 반 명단에 더는 없고 같은 달 다른 반(딱 한 곳)에 있는 학생이면 기록을 그 반으로 옮긴다. 상담 당시 반은 fromCls로 남겨 상담 이력에 그대로 보이게 한다.
+let __consultMoveSeq=-1;
+function ensureConsultFollowsMove(){
+  try{
+    const seq=window.__saveSeq||0; if(seq===__consultMoveSeq) return false;
+    let changed=false; const txt=v=>String(v==null?'':v).trim();
+    const has=r=>r && (r.done||r.sDone||txt(r.memo)||txt(r.sMemo));
+    const empty=v=>v==null||v===''||v===false||(Array.isArray(v)&&!v.length);
+    for(const m in (store.records||{})){
+      const recs=store.records[m]; if(!recs||typeof recs!=='object') continue;
+      academies().forEach(a=>{
+        const cls=(dataFor(a,m)||[]).filter(c=>c && !c._deleted && !c.examOnly); if(!cls.length) return;
+        const byKey={}; cls.forEach(c=>{ byKey[ckey(c)]=c; });
+        Object.keys(recs).forEach(key=>{
+          if(!key.startsWith(a+'|') || key.endsWith('␟exam')) return;
+          const bucket=recs[key]; if(!bucket||typeof bucket!=='object') return;
+          const src=byKey[key]; const srcName=key.slice(a.length+1);
+          Object.keys(bucket).forEach(sname=>{
+            const r=bucket[sname]; if(!has(r)) return;
+            if(src && (src.students||[]).some(n=>String(n).trim()===String(sname).trim())) return; // 아직 그 반 학생
+            const st=matchStudentByRosterName(a, sname, srcName); if(!st) return;
+            const hits=[]; cls.forEach(c=>{ if(ckey(c)===key) return; (c.students||[]).forEach(n=>{ if(rosterNameMatchesStudent(n, st.nameKo, st.nameEn) && matchStudentByRosterName(a, n, c.name)===st) hits.push({c,n}); }); });
+            if(hits.length!==1) return; // 옮긴 반을 하나로 못 정하면(동명이인 등) 건드리지 않는다
+            const dk=ckey(hits[0].c), dn=hits[0].n;
+            recs[dk]=recs[dk]||{}; const d=recs[dk][dn]=recs[dk][dn]||{};
+            for(const f in r){
+              if(empty(r[f])) continue;
+              if(empty(d[f])) d[f]=r[f];
+              else if((f==='memo'||f==='sMemo') && txt(d[f])!==txt(r[f]) && !txt(d[f]).includes(txt(r[f]))) d[f]=txt(d[f])+'\n'+txt(r[f]);
+            }
+            if(!d.fromCls) d.fromCls=r.fromCls||srcName;
+            delete bucket[sname]; if(!Object.keys(bucket).length) delete recs[key];
+            changed=true;
+          });
+        });
+      });
+    }
+    if(changed) save();
+    __consultMoveSeq=window.__saveSeq||0; return changed;
+  }catch(e){ console.error('상담 기록 반 이동 반영 오류',e); return false; }
 }
 // 휴원 예정일이 된 학생은 자동으로 휴원 처리한다 — 휴원 시작일·복귀 예정일·사유를 그대로 옮기고 반 명단에서 뺀다
 function ensureLeavesDue(){
@@ -10937,10 +10979,10 @@ function consultHistoryFor(st){
     const recs=store.records[m]||{}; const asn=(store.assign||{})[m]||{};
     for(const key in recs){
       if(!key.startsWith(a+'|')) continue;
-      const bucket=recs[key]||{}; const cls=key.slice(a.length+1).replace(/␟exam$/,'');
+      const bucket=recs[key]||{}; const clsK=key.slice(a.length+1).replace(/␟exam$/,'');
       for(const sname in bucket){
         if(!(sname===st.nameKo || rosterNameMatchesStudent(sname, st.nameKo, st.nameEn))) continue;
-        const r=bucket[sname]; if(!r) continue; const who=asn[key]!=null?tName(asn[key]):'';
+        const r=bucket[sname]; if(!r) continue; const who=asn[key]!=null?tName(asn[key]):''; const cls=r.fromCls||clsK;
         if(txt(r.memo)||r.done) out.push({kind:'parent', label:'학부모 상담', date:r.date||'', month:m, cls, memo:txt(r.memo), who, done:!!r.done});
         if(txt(r.sMemo)||r.sDone) out.push({kind:'student', label:'학생 상담', date:r.sDate||'', month:m, cls, memo:txt(r.sMemo), who, done:!!r.sDone, tags:Array.isArray(r.sTags)?r.sTags:[], share:!!r.sShare});
       }
@@ -22115,7 +22157,7 @@ function applySidebarLogo(){
   else { el.classList.remove('has'); delete el.dataset.src; el.textContent=ac?String(ac).charAt(0):'e'; }
 }
 function render(keepOpen){
-  try{ ensureNewStudentsOnStart(); ensureWithdrawalsDue(); ensureLeavesDue(); ensureRosterCarryOver(); }catch(e){}
+  try{ ensureNewStudentsOnStart(); ensureWithdrawalsDue(); ensureLeavesDue(); ensureRosterCarryOver(); ensureConsultFollowsMove(); }catch(e){}
   if(_ptrDown && Date.now()-_ptrDownAt<3000){ _pendingAuto=_autoRender && (_pendingRender===null || _pendingAuto); _pendingRender = (_pendingRender===null) ? !!keepOpen : (_pendingRender && !!keepOpen); return; }
   tabLegacyMap();
   try{ applyTeacherTheme(); document.body.setAttribute('data-tab', state.tab||''); }catch(e){ console.error('테마 적용 오류', e); }
