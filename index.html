@@ -18781,7 +18781,16 @@ function renderEaList(){
   if(!list.length) h+='<div class="empty" style="text-align:left">등록된 내신 분석이 없습니다. "➕ 새 분석 만들기"로 시작해보세요.</div>';
   h+='<div id="eaNoMatch" class="empty" style="display:none;font-size:.83rem;color:#8b93a7;padding:10px 0">검색 결과가 없습니다.</div>';
   const eaView=state.eaView==='list'?'list':'school';
-  h+=`<div class="seg" style="margin-bottom:12px"><button type="button" class="eaViewMode ${eaView==='school'?'on':''}" data-v="school">🏫 학교별</button><button type="button" class="eaViewMode ${eaView==='list'?'on':''}" data-v="list">📋 전체 목록</button></div>`;
+  // 년도 드롭다운 — 등록된 시험의 년도만 최근 순으로. 고른 년도의 시험만 학교별/전체 목록에 보인다.
+  const eaYears=[...new Set(list.map(eaYear).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
+  const hasNoYear=list.some(en=>!eaYear(en));
+  const eaY=state.eaYear||'';
+  if(eaY) list=list.filter(en=>eaY==='none'?!eaYear(en):eaYear(en)===eaY);
+  h+=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px"><div class="seg"><button type="button" class="eaViewMode ${eaView==='school'?'on':''}" data-v="school">🏫 학교별</button><button type="button" class="eaViewMode ${eaView==='list'?'on':''}" data-v="list">📋 전체 목록</button></div>
+    <select id="eaYearSel" style="padding:7px 10px;border:1.5px solid var(--line);border-radius:9px;font-family:inherit;font-size:.84rem;font-weight:700;background:#fff">
+      <option value="">📅 전체 년도</option>${eaYears.map(y=>`<option value="${esc(y)}" ${eaY===y?'selected':''}>${esc(y)}년</option>`).join('')}${hasNoYear?`<option value="none" ${eaY==='none'?'selected':''}>년도 미입력</option>`:''}
+    </select></div>`;
+  if(eaY && !list.length) h+='<div class="empty" style="text-align:left;font-size:.83rem">이 년도에 등록된 내신 분석이 없습니다.</div>';
   if(eaView==='school'){ h+=eaSchoolViewHTML(list)+'</div></div>'; return h; }
   list.forEach(en=>{
     const total=eaTotalQuestions(en);
@@ -18835,6 +18844,11 @@ function eaSchoolViewHTML(list){
         return `<div class="eagcol"><div class="eagh">${gr?gr+'학년':'학년 미입력'} <span style="font-weight:400;color:var(--sub)">${items.length}</span></div>${items.map(card).join('')||'<div class="eaempty">—</div>'}</div>`;
       }).join('')}</div></div>`;
   }).join('');
+}
+// 시험의 년도 — 시험일 앞 4자리, 없으면 시험명에 적힌 20xx. 내신 분석 목록의 년도 드롭다운에 쓴다.
+function eaYear(en){
+  const m=String(en.examDate||'').match(/^(\d{4})/) || String(en.examTitle||'').match(/(20\d{2})/);
+  return m?m[1]:'';
 }
 function renderEaForm(){
   const d=state.eaDraft;
@@ -19774,6 +19788,7 @@ function bindExamAnalysis(){
   }
   const newBtn=v.querySelector('#eaNewBtn'); if(newBtn) newBtn.onclick=()=>{ eaEnterForm(null); render(true); };
   v.querySelectorAll('.eaViewMode').forEach(b=>b.onclick=()=>{ state.eaView=b.dataset.v; render(true); });
+  const eaYearSel=document.getElementById('eaYearSel'); if(eaYearSel) eaYearSel.onchange=()=>{ state.eaYear=eaYearSel.value; render(true); };
   v.querySelectorAll('.eaViewBtn').forEach(b=>b.onclick=()=>{ state.eaViewId=b.dataset.id; state.eaStudentViewId=null; state.eaMode='view'; render(true); });
   v.querySelectorAll('.eaEditBtn').forEach(b=>b.onclick=()=>{ eaEnterForm(b.dataset.id); render(true); });
   v.querySelectorAll('.eaDelBtn').forEach(b=>b.onclick=()=>{
