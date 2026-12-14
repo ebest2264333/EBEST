@@ -1566,6 +1566,12 @@ function merge3(b,l,r){
   return l;                         // 같은 칸을 양쪽에서 바꿨으면 아직 안 올린 내 값(곧 서버로 올라감)
 }
 // 기준점 b와 내 값 l의 차이를 Firebase 다중 경로 업데이트 형식({ "attend/날짜/반/학생": 값|null })으로
+// 기준점이 없을 때: 내 값의 칸들을 경로 단위로(깊이 depth까지) 올린다 — 서버에만 있는 칸은 건드리지 않는다(삭제 없음)
+function cellAddOnly(l,pre,out,depth){
+  if(depth>0 && isPlainObj(l) && !('updatedAt' in l)){ for(const k in l) cellAddOnly(l[k], pre+'/'+k, out, depth-1); return; }
+  if(l!==undefined && l!==null) out[pre]=l;
+}
+const NO_DEL_FIELDS=['worklog','weekplan','worklogMonthly','worklogWeekly'];
 function cellDiff(b,l,pre,out){
   if(nEq(b,l)) return;
   if(isPlainObj(l) && isPlainObj(b) && !('updatedAt' in l)){
@@ -1641,7 +1647,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026121102;
+const APP_BUILD=2026121401;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -1761,9 +1767,15 @@ async function pushShared(){
       if(srvBuildSeen<APP_BUILD) body['fieldVer/__build']=APP_BUILD;
       changed.forEach(f=>{
         const loc=sanitizeKeysForFirebase(store[f]);
-        // 출결·숙제 같은 표 항목은 기준점과 달라진 칸만 올린다(다른 선생님이 바꾼 칸을 덮어쓰지 않도록). 기준점이 없거나 너무 많이 바뀌었으면 예전처럼 통째로.
-        const b=isCellField(f)?sbGet(f):undefined; let done=false;
-        if(isPlainObj(b)){ const out={}; cellDiff(b, loc, f, out); const n=Object.keys(out).length; if(n<=1500){ Object.assign(body, out); done=true; } }
+        // 출결·숙제 같은 표 항목은 기준점과 달라진 칸만 올린다(다른 선생님이 바꾼 칸을 덮어쓰지 않도록).
+        // [수정 2026-12-14] 예전엔 기준점이 없거나(이번에 켠 뒤 그 항목을 서버에서 한 번도 안 받음) 바뀐 칸이 1500개를 넘으면 항목을 통째로 올렸다.
+        // 그러면 이 기기에 일부만 있던 업무일지가 서버의 업무일지 전체를 덮어써서 다른 선생님 일지가 전부 지워졌다.
+        // 이제 표 항목은 절대 통째로 올리지 않는다: 기준점이 있으면 달라진 칸만, 없으면 이 기기에 있는 칸을 '더하기만' 한다(지우지 않음).
+        const cell=isCellField(f); const b=cell?sbGet(f):undefined; let done=false;
+        if(cell){ const out={};
+          if(isPlainObj(b)) cellDiff(b, loc, f, out); else cellAddOnly(loc, f, out, 2);
+          if(NO_DEL_FIELDS.includes(f)) for(const k in out){ if(out[k]===null && k.split('/').length<=3) delete out[k]; } // 업무일지·진도계획표는 날짜(주) 단위로 지우는 기능이 없다 → 통째 삭제 경로는 보내지 않는다
+          Object.assign(body, out); done=true; }
         if(!done) body[f]=loc;
         if(isCellField(f)) cellSent.push([f,loc]);
         if(REP_MERGE.includes(f)) repSent[f]=JSON.stringify(loc);
