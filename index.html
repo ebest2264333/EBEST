@@ -17213,11 +17213,20 @@ function eaPapersFormHTML(d){
   if(papers.length) h+=eaCmpFormHTML(d);
   return h+'</div>';
 }
-// AI 분석·원문 대조 결과 접기 — 접은 상태는 이 기기에 기억(state.fold, 기본은 펼침)
-function eaFoldOpen(key){ return (state.fold||{})[key]!==false; }
+// AI 분석·원문 대조 결과 접기 — 화면에 새로 들어올 때마다 둘 다 접힌 채로 시작하고,
+// 같은 화면에 있는 동안(다시 그리기·새로고침 포함)은 펼치고 접은 상태를 그대로 둔다(이 탭에만 기억, sessionStorage)
+function eaFoldMem(){ if(!state.eaFoldMem){ try{ state.eaFoldMem=JSON.parse(sessionStorage.getItem('ebest_eafold')||'{}')||{}; }catch(e){ state.eaFoldMem={}; } } return state.eaFoldMem; }
+function eaFoldSave(){ try{ sessionStorage.setItem('ebest_eafold', JSON.stringify(state.eaFoldMem||{})); }catch(e){} }
+function eaFoldOpen(key){ return eaFoldMem()[key]===true; }
+// 지금 보고 있는 화면(내신분석 보기/수정 + 어느 분석인지)이 바뀌면 접기 상태를 처음(모두 접힘)으로 돌린다
+function eaFoldSyncScreen(){
+  const ea=state.tab==='examrpt' && state.eaSub!=='passages' && state.eaSub!=='trend';
+  const sig=!ea?'':state.eaMode==='form'?'form:'+((state.eaDraft&&state.eaDraft.id)||''):state.eaMode==='view'?'view:'+(state.eaViewId||''):'list';
+  const m=eaFoldMem(); if(m._sig!==sig){ state.eaFoldMem={_sig:sig}; eaFoldSave(); }
+}
 const EA_FOLD_SUM='cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap;list-style:none';
 function eaFoldArrow(){ return '<span class="eaFoldArrow" style="display:inline-block;font-size:.7rem;color:var(--sub);transition:transform .15s">▶</span>'; }
-document.addEventListener('toggle', e=>{ const d=e.target; if(!d||!d.dataset||!d.dataset.eafold) return; state.fold=state.fold||{}; state.fold[d.dataset.eafold]=d.open; try{ localStorage.setItem('ebest_fold',JSON.stringify(state.fold)); }catch(err){} }, true);
+document.addEventListener('toggle', e=>{ const d=e.target; if(!d||!d.dataset||!d.dataset.eafold) return; eaFoldMem()[d.dataset.eafold]=d.open; eaFoldSave(); }, true);
 (function(){ const st=document.createElement('style'); st.textContent='details[data-eafold]>summary::-webkit-details-marker{display:none}details[data-eafold][open]>summary .eaFoldArrow{transform:rotate(90deg)}'; document.head.appendChild(st); })();
 // AI 분석·원문 대조가 끝나면 이미 저장된 내신 분석에는 그 결과만 바로 저장 → 다른 선생님 화면에도 보인다(돈 들인 결과가 저장 안 눌러서 사라지지 않게)
 // 다른 입력칸(수정 중인 내용)은 건드리지 않고 결과 칸만 넣는다. 새로 만드는 중인 분석은 아직 목록에 없어서 저장을 눌러야 공유된다.
@@ -22160,6 +22169,7 @@ function render(keepOpen){
   try{ ensureNewStudentsOnStart(); ensureWithdrawalsDue(); ensureLeavesDue(); ensureRosterCarryOver(); ensureConsultFollowsMove(); }catch(e){}
   if(_ptrDown && Date.now()-_ptrDownAt<3000){ _pendingAuto=_autoRender && (_pendingRender===null || _pendingAuto); _pendingRender = (_pendingRender===null) ? !!keepOpen : (_pendingRender && !!keepOpen); return; }
   tabLegacyMap();
+  try{ eaFoldSyncScreen(); }catch(e){}
   try{ applyTeacherTheme(); document.body.setAttribute('data-tab', state.tab||''); }catch(e){ console.error('테마 적용 오류', e); }
   try{ applySidebarLogo(); }catch(e){}
   requestAnimationFrame(()=>{ try{ tlTick(); homeFoldInit(); }catch(e){ console.error('홈 화면 표시 오류', e); } });
