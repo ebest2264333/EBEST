@@ -17157,19 +17157,33 @@ function eaPapersFormHTML(d){
       </span></div>`;
   });
   if(a){
-    h+=`<div style="margin-top:10px;border-top:1.5px solid var(--line);padding-top:10px">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+    h+=`<details data-eafold="eaAi" ${eaFoldOpen('eaAi')?'open':''} style="margin-top:10px;border-top:1.5px solid var(--line);padding-top:10px">
+      <summary style="${EA_FOLD_SUM};margin-bottom:6px">${eaFoldArrow()}
         <span style="font-size:.82rem;font-weight:800">🤖 AI 분석 결과</span>
         <span style="font-size:.7rem;color:var(--sub)">${new Date(a.at||Date.now()).toLocaleString('ko-KR')} · ${esc(a.model||'')}</span>
         <button type="button" class="btn primary small" id="eaAiApplyBtn" style="margin-left:auto">📥 문항 입력에 반영</button>
-      </div>
+      </summary>
       <div style="font-size:.84rem;line-height:1.55;white-space:pre-wrap">${esc(a.summary||'')}</div>
       ${(a.keyPoints||[]).length?`<ul style="margin:8px 0 0;padding-left:20px;font-size:.82rem;line-height:1.6">${a.keyPoints.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}
       <div style="font-size:.72rem;color:var(--sub);margin-top:8px">※ AI가 읽어낸 추정 결과예요. "문항 입력에 반영"을 누르면 아래 카테고리·문항이 이 결과로 채워지니 확인 후 수정해서 저장하세요.</div>
-    </div>`;
+    </details>`;
   }
   if(papers.length) h+=eaCmpFormHTML(d);
   return h+'</div>';
+}
+// AI 분석·원문 대조 결과 접기 — 접은 상태는 이 기기에 기억(state.fold, 기본은 펼침)
+function eaFoldOpen(key){ return (state.fold||{})[key]!==false; }
+const EA_FOLD_SUM='cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap;list-style:none';
+function eaFoldArrow(){ return '<span class="eaFoldArrow" style="display:inline-block;font-size:.7rem;color:var(--sub);transition:transform .15s">▶</span>'; }
+document.addEventListener('toggle', e=>{ const d=e.target; if(!d||!d.dataset||!d.dataset.eafold) return; state.fold=state.fold||{}; state.fold[d.dataset.eafold]=d.open; try{ localStorage.setItem('ebest_fold',JSON.stringify(state.fold)); }catch(err){} }, true);
+(function(){ const st=document.createElement('style'); st.textContent='details[data-eafold]>summary::-webkit-details-marker{display:none}details[data-eafold][open]>summary .eaFoldArrow{transform:rotate(90deg)}'; document.head.appendChild(st); })();
+// AI 분석·원문 대조가 끝나면 이미 저장된 내신 분석에는 그 결과만 바로 저장 → 다른 선생님 화면에도 보인다(돈 들인 결과가 저장 안 눌러서 사라지지 않게)
+// 다른 입력칸(수정 중인 내용)은 건드리지 않고 결과 칸만 넣는다. 새로 만드는 중인 분석은 아직 목록에 없어서 저장을 눌러야 공유된다.
+function eaPersistResult(d, field){
+  const list=store.examAnalysis||[]; const idx=list.findIndex(e=>e.id===d.id);
+  if(d._isNew || idx<0) return false;
+  list[idx][field]=JSON.parse(JSON.stringify(d[field]));
+  list[idx].updatedAt=Date.now(); save(); return true;
 }
 // 리포트(보기) 화면의 시험지·AI 분석 영역
 function eaAiReportHTML(entry){
@@ -17180,9 +17194,12 @@ function eaAiReportHTML(entry){
     <div style="padding:12px 14px">`;
   if(papers.length) h+=`<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:${a?'10':'0'}px">${papers.map(p=>`<a href="${esc(stoUrl(p))}" target="_blank" rel="noopener" style="font-size:.84rem;font-weight:700;color:#2e5fb7;text-decoration:none;word-break:break-all">📄 ${esc(p.fileName)} <span style="font-weight:400;color:var(--sub);font-size:.72rem">${eaFmtSize(p.size||0)}</span></a>`).join('')}</div>`;
   if(a){
-    h+=`<div style="font-size:.86rem;line-height:1.6;white-space:pre-wrap">${esc(a.summary||'')}</div>
+    h+=`<details data-eafold="eaAi" ${eaFoldOpen('eaAi')?'open':''}${papers.length?' style="border-top:1px dashed var(--line);padding-top:8px"':''}>
+      <summary style="${EA_FOLD_SUM};margin-bottom:6px">${eaFoldArrow()}<span style="font-size:.82rem;font-weight:800">🤖 AI 분석 결과</span><span style="font-size:.7rem;color:var(--sub)">${esc(a.model||'')} · ${new Date(a.at||Date.now()).toLocaleDateString('ko-KR')}</span></summary>
+      <div style="font-size:.86rem;line-height:1.6;white-space:pre-wrap">${esc(a.summary||'')}</div>
       ${(a.keyPoints||[]).length?`<ul style="margin:8px 0 0;padding-left:20px;font-size:.84rem;line-height:1.65">${a.keyPoints.map(k=>`<li>${esc(k)}</li>`).join('')}</ul>`:''}
-      <div style="font-size:.7rem;color:var(--sub);margin-top:8px">AI 추정 분석 · ${esc(a.model||'')} · ${new Date(a.at||Date.now()).toLocaleDateString('ko-KR')}</div>`;
+      <div style="font-size:.7rem;color:var(--sub);margin-top:8px">AI 추정 분석 · ${esc(a.model||'')} · ${new Date(a.at||Date.now()).toLocaleDateString('ko-KR')}</div>
+    </details>`;
   }
   if(entry.srcCompare) h+=eaCmpResultHTML(entry.srcCompare, true);
   return h+'</div></div>';
@@ -17339,12 +17356,12 @@ function eaCmpResultHTML(cmp, forReport){
   const th='padding:6px 8px;font-size:.72rem;color:var(--sub);background:#f7f9fc;border-bottom:1.5px solid var(--line);text-align:center;white-space:nowrap';
   const td='padding:5px 8px;font-size:.78rem;border-bottom:1px solid var(--line);text-align:center;vertical-align:top';
   const chgColor={'그대로':'#15803d','일부':'#c27c0e','많이':'#b91c1c'};
-  let h=`<div style="margin-top:10px">
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+  let h=`<details data-eafold="eaCmp" ${eaFoldOpen('eaCmp')?'open':''} style="margin-top:10px${forReport?';border-top:1px dashed var(--line);padding-top:8px':''}">
+    <summary style="${EA_FOLD_SUM};margin-bottom:6px">${eaFoldArrow()}
       <span style="font-size:.82rem;font-weight:800">🔎 원문 대조 결과</span>
       <span style="font-size:.7rem;color:var(--sub)">${new Date(cmp.at||Date.now()).toLocaleString('ko-KR')} · ${esc(eaCmpModelInfo(cmp.model).label.split(' (')[0])}${cmp.won?' · 약 '+psFmtN(Math.max(1,Math.round(cmp.won)))+'원':''} · 원문 ${(cmp.passages||[]).length}개 대조</span>
       ${forReport?'':'<button type="button" class="btn primary small" id="eaCmpApplyBtn" style="margin-left:auto">📥 문항 입력에 반영</button><button type="button" class="btn small" id="eaCmpDelBtn" style="color:#c0392b">🗑 대조 결과 지우기</button>'}
-    </div>
+    </summary>
     <div style="font-size:.74rem;color:var(--sub);margin-bottom:3px">출처별 비중 (${usePts?'배점':'문항 수'} 기준)</div>
     <div style="display:flex;border-radius:7px;overflow:hidden;border:1px solid var(--line);margin-bottom:4px">${bar||'<div style="padding:4px 8px;font-size:.74rem;color:var(--sub)">문항 없음</div>'}</div>
     <div style="font-size:.74rem;line-height:1.8">${legend}</div>
@@ -17358,7 +17375,7 @@ function eaCmpResultHTML(cmp, forReport){
       <td style="${td}">${q.passageKey?q.match+'%':'—'}</td><td style="${td};color:${chgColor[q.change]||'#8b93a7'};font-weight:700" title="${esc(q.changeNote||'')}">${esc(q.change||'—')}</td><td style="${td}">${esc(q.difficulty||'')}</td><td style="${td}">${q.points||''}</td></tr>`).join('')}
     </tbody></table></div>
     ${forReport?'':'<div style="font-size:.72rem;color:var(--sub);margin-top:6px">※ AI 추정 결과예요. "문항 입력에 반영"을 누르면 아래 카테고리·문항이 이 결과(출처 포함)로 채워져요. 확인·수정 후 저장하세요.</div>'}
-  </div>`;
+  </details>`;
   return h;
 }
 async function eaCmpRun(d, onStep){
@@ -17422,7 +17439,8 @@ function eaCmpBind(d, v, byId){
       d.srcCompare=await eaCmpRun(d, step);
       if(d.srcCompare.cut) alert('AI 답변이 길어서 끝부분이 잘렸을 수 있어요. 빠진 문항이 있으면 Sonnet으로 다시 해 보세요.');
     }catch(e){ alert('원문 대조에 실패했어요: '+((e&&e.message)||e)); const b=document.getElementById('eaCmpRunBtn'); if(b){ b.disabled=false; b.textContent=orig; } return; }
-    if(state.eaDraft===d){ render(true); toast('🔎 원문 대조 완료 (약 '+psFmtN(Math.max(1,Math.round(d.srcCompare.won||0)))+'원) — 저장을 눌러야 보관돼요'); }
+    const shared=eaPersistResult(d,'srcCompare');
+    if(state.eaDraft===d){ render(true); toast('🔎 원문 대조 완료 (약 '+psFmtN(Math.max(1,Math.round(d.srcCompare.won||0)))+'원) — '+(shared?'결과가 저장돼서 다른 선생님 화면에도 보여요':'새 분석이라 저장을 눌러야 보관·공유돼요')); }
   };
   const dl=byId('eaCmpDelBtn'); if(dl) dl.onclick=()=>{ if(!d.srcCompare||!confirm('원문 대조 결과를 지울까요?\n아래에 입력된 문항과 채점은 그대로 있어요. 저장을 눌러야 완전히 지워져요.')) return; delete d.srcCompare; refresh(); toast('🗑 대조 결과를 지웠어요 — 저장을 눌러야 완전히 지워져요'); };
   const ap=byId('eaCmpApplyBtn'); if(ap) ap.onclick=()=>{
@@ -19065,7 +19083,7 @@ function eaReportBody(entry, opts){
         <div style="font-size:1.4rem;font-weight:800;color:${ac.color}">${esc(entry.targetScore!=null?entry.targetScore:100)}점</div>
       </div>
     </div>`;
-  h+=eaAiReportHTML(entry);
+  if(!opts.forPrint) h+=eaAiReportHTML(entry); // 시험지·AI 분석·원문 대조는 화면(보는 사람용)에만, 인쇄에는 빼기
   if(cats.length && dept==='고등'){
     // 고등부는 엑셀 내신 분석표처럼, 카테고리별 요약표와 원형 그래프를 하나의 격식있는 패널로 묶어 보여준다
     const countData=cats.map(c=>({name:c.name, value:(c.questions||[]).length, color:eaCatColor(catNames,c.name,dept), suffix:'개'}));
@@ -19708,7 +19726,8 @@ function bindEaForm(){
         meta:{school:r.school||'', grade:r.grade||'', examTitle:r.examTitle||'', examRange:r.examRange||''}};
       try{ eaTrendUpsertFromPaper(d, p, r); }catch(e2){} // 동향 분석 리포트 탭에도 자동 저장
     }catch(e){ alert('AI 분석에 실패했습니다: '+((e&&e.message)||e)); btn.disabled=false; btn.textContent=orig; return; }
-    if(state.eaDraft===d){ render(true); toast('🤖 AI 분석 완료'); }
+    const shared=eaPersistResult(d,'aiAnalysis');
+    if(state.eaDraft===d){ render(true); toast('🤖 AI 분석 완료 — '+(shared?'결과가 저장돼서 다른 선생님 화면에도 보여요':'새 분석이라 저장을 눌러야 보관·공유돼요')); }
   });
   const aiApplyBtn=byId('eaAiApplyBtn');
   if(aiApplyBtn) aiApplyBtn.onclick=()=>{
@@ -22018,7 +22037,7 @@ function reportHTML(){
       const tr=(state.etMode==='view')?eaTrendFind(state.etViewId):null;
       body='<style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>'+(tr?eaTrendReportBody(tr):'<div class="empty">인쇄할 동향 분석 리포트를 먼저 열어주세요. (목록에서 "👁 리포트 보기"를 누른 뒤 인쇄)</div>');
     } else
-    body=(eaSid && eaEntry && (eaEntry.students||[]).some(s=>s.id===eaSid)) ? eaStudentReportBody(eaEntry, eaSid) : eaReportBody(eaEntry, eaPrintOptsFor(eaEntry));
+    body=(eaSid && eaEntry && (eaEntry.students||[]).some(s=>s.id===eaSid)) ? eaStudentReportBody(eaEntry, eaSid) : eaReportBody(eaEntry, {...eaPrintOptsFor(eaEntry), forPrint:true});
   }
   else if(state.tab==='seat'){ body=seatPrintHTML(); }
   else { body=repSet(); }
