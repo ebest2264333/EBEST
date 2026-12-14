@@ -7284,14 +7284,32 @@ function bgColsFor(c){
   return out;
 }
 function bgGivenMap(k,key){ const r=((store.bookGiven||{})[k]||{})[subjKey(key)]; return (r&&r.students)||{}; } // 읽기 전용(빈 기록을 새로 만들지 않음)
+// "이미 가지고 있는 교재" 기준 — [📋 현황]의 "지금 교재는 받은 걸로 보기"를 누른 순간의 교재명·학생을 그 칸 기록(bookGiven[반][칸].base)에 남긴다.
+// 칸의 교재명이 그때와 같으면 그때 있던 학생은 배부할 필요 없음(기존 교재)으로 본다. 교재가 바뀌면(새 교재) 기준은 무시돼 모두 배부 대상, 나중에 들어온 학생도 배부 대상.
+function bgBaseMap(k,key,book){ const r=((store.bookGiven||{})[k]||{})[subjKey(key)]; const b=r&&r.base; return (b&&b.book&&b.book===bkNorm(book)&&b.stus)||{}; }
 function bgModel(list, myOnly){
   const lt=loginTeacher(); let cls=(list||[]).filter(c=>!c._deleted && effStudentsForGive(c).length);
   if(myOnly && lt) cls=cls.filter(c=>bgTeaches(c,lt));
   const rows=[];
-  cls.forEach(c=>{ const k=ckey(c), stus=effStudentsForGive(c);
-    bgColsFor(c).forEach(col=>{ const gm=bgGivenMap(k,col.key); const done=stus.filter(s=>gm[s]); rows.push({c,k,col,stus,done,miss:stus.filter(s=>!gm[s])}); }); });
+  cls.forEach(c=>{ const k=ckey(c), stus0=effStudentsForGive(c);
+    bgColsFor(c).forEach(col=>{ const gm=bgGivenMap(k,col.key), bm=bgBaseMap(k,col.key,col.book);
+      const had=stus0.filter(s=>bm[s]&&!gm[s]); const stus=stus0.filter(s=>!had.includes(s)); // 이미 가지고 있는 학생은 배부 대상에서 뺀다
+      if(!stus.length) return; const done=stus.filter(s=>gm[s]); rows.push({c,k,col,stus,done,had,miss:stus.filter(s=>!gm[s])}); }); });
   return rows;
 }
+// 지금 반마다 적힌 교재를 "학생들이 이미 가지고 있는 교재"로 표시(배부 필요 없음). 이후 교재명이 바뀐 칸·새로 온 학생만 미배부로 잡힌다
+function bgMarkBase(list){
+  let n=0; (list||[]).filter(c=>!c._deleted).forEach(c=>{ const k=ckey(c), stus=effStudentsForGive(c); if(!stus.length) return;
+    bgColsFor(c).forEach(col=>{ const g=bookGivenFor(k,col.key); const st={}; stus.forEach(s=>{ if(!g.students[s]){ st[s]=1; n++; } });
+      g.base={book:bkNorm(col.book), stus:Object.assign({}, (g.base&&g.base.book===bkNorm(col.book)&&g.base.stus)||{}, st), at:Date.now()}; g.updatedAt=Date.now(); }); });
+  return n;
+}
+function bgClearBase(list){
+  let n=0; (list||[]).filter(c=>!c._deleted).forEach(c=>{ const r=(store.bookGiven||{})[ckey(c)]; if(!r) return;
+    Object.values(r).forEach(g=>{ if(g&&g.base){ g.base=null; g.updatedAt=Date.now(); n++; } }); });
+  return n;
+}
+function bgHasBase(list){ return (list||[]).some(c=>Object.values((store.bookGiven||{})[ckey(c)]||{}).some(g=>g&&g.base&&g.base.book)); }
 // 교재 배부·출결부·숙제 체크표의 "내 수업" — 내가 가르치는 반이거나, 내가 가르치는 반과 합반된 반(과목·담당이 한쪽 반에만 적혀 있어도 둘 다 나오게)
 // 합반된 반에 자기 학생이 없으면(학생이 모두 상대 반에 있으면) 같은 학생이 두 번 나오지 않게 상대 반 쪽에만 보여준다
 function bgTeaches(c,lt){ if(teacherTeaches(c,lt)) return true; if(!(c.students||[]).length || (lt&&c.academy!==lt.a)) return false;
@@ -7308,8 +7326,12 @@ function renderBookStatus(list){
   let h=`<div class="todaybar"><span class="wd">📋 교재 현황</span>${lt?`<label class="hwlab"><input type="checkbox" id="bsMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
     <span style="margin-left:auto;font-size:.84rem">미배부 <b style="color:${missTot?'#dc2626':'var(--ok)'};font-size:1.05rem">${missTot}</b>건</span></div>`;
   h+=bkMismatchHTML();
+  if(isAdminRole()){ const hb=bgHasBase(list);
+    h+=`<div class="ysec" style="margin-bottom:10px;padding:9px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.8rem;border-color:#c7d2fe;background:#f5f7ff">
+      <span style="flex:1;min-width:220px;color:var(--sub)">배부는 <b style="color:var(--ink)">새 교재</b>일 때만 필요해요. 지금 적힌 교재를 학생들이 이미 가지고 있으면 아래 버튼을 누르세요 — 앞으로 <b style="color:var(--ink)">교재명이 바뀐 칸</b>과 <b style="color:var(--ink)">새로 온 학생</b>만 미배부로 잡혀요.</span>
+      <button class="btn small primary" data-bsbase>✅ 지금 교재는 받은 걸로 보기</button>${hb?'<button class="btn small" data-bsbaseoff title="기존 교재 표시를 모두 지워요">되돌리기</button>':''}</div>`; }
   h+=`<div style="display:flex;gap:6px;margin-bottom:10px">${[['book','📚 교재 기준'],['miss','🙋 미배부 학생'+(missTot?` (${missTot})`:'')]].map(([k,l])=>`<button class="chip ${view===k?'on':''}" data-bsview="${k}">${l}</button>`).join('')}</div>`;
-  if(!rows.length) return h+'<div class="empty">배부할 교재가 적힌 반이 없어요. [📦 배부]에서 반마다 교재명을 먼저 적어주세요.</div>';
+  if(!rows.length) return h+'<div class="empty">배부할 교재가 없어요. (새 교재가 없거나, [📦 배부]에서 반마다 교재명을 아직 안 적었어요)</div>';
   const nm=bkNeedMap();
   if(view==='book'){
     const g=new Map();
@@ -7337,6 +7359,11 @@ function renderBookStatus(list){
 }
 function bindBookStatus(v){
   bindBkMismatch(v);
+  const bsList=()=>classesFor(state.month).filter(c=>!c._deleted&&!c.examOnly&&(state.ac==='all'||c.academy===state.ac));
+  v.querySelectorAll('[data-bsbase]').forEach(b=>b.onclick=()=>{ if(!confirm('지금 반마다 적힌 교재는 학생들이 이미 가지고 있는 것으로 볼까요?\n(아직 체크 안 된 학생이 미배부에서 빠져요. 교재명이 바뀌거나 새 학생이 오면 다시 미배부로 잡혀요)')) return;
+    const n=bgMarkBase(bsList()); save(); toast(`기존 교재로 표시했어요 (${n}건 미배부에서 제외)`); render(true); });
+  v.querySelectorAll('[data-bsbaseoff]').forEach(b=>b.onclick=()=>{ if(!confirm('기존 교재 표시를 모두 지울까요? 체크 안 된 학생이 다시 미배부로 잡혀요.')) return;
+    bgClearBase(bsList()); save(); toast('되돌렸어요'); render(true); });
   const mo=v.querySelector('#bsMyOnly'); if(mo) mo.onchange=()=>{ state.myOnly=mo.checked; render(true); };
   v.querySelectorAll('[data-bsview]').forEach(b=>b.onclick=()=>{ state.bsView=b.dataset.bsview; render(true); });
   v.querySelectorAll('[data-bsrow]').forEach(tr=>tr.onclick=()=>{ const d=v.querySelector(`[data-bsdet="${tr.dataset.bsrow}"]`); if(d) d.style.display=d.style.display==='none'?'':'none'; });
