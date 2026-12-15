@@ -2562,7 +2562,7 @@ function deleteClassAction(a,m,id){
   // (안 그러면 반·교재 탭에서는 반이 사라졌는데 학생 명단 [반별] 보기에는 그 반 이름이 유령처럼 계속 남아있게 됨)
   const stillExists = classesFor(state.month).some(c=>c.academy===a && !c.examOnly && c.name===className && c._id!==id);
   if(!stillExists){
-    const affected=store.students.filter(s=>!s._deleted && s.academy===a && (s.className||'').trim()===className);
+    const affected=store.students.filter(s=>!s._deleted && s.academy===a && (s.status||'재원')!=='퇴원' && (s.className||'').trim()===className); // 퇴원생은 반 기록만 남은 것이라 묻지 않는다
     if(affected.length && confirm(`학생 명단에 "${className}" 반으로 등록된 학생이 ${affected.length}명 있습니다.\n이 학생들의 반 배정도 함께 해제(미배정)할까요?\n(취소하면 학생 명단은 그대로 두고 반만 삭제됩니다)`)){
       affected.forEach(s=>{ s.className=''; s.updatedAt=Date.now(); });
     }
