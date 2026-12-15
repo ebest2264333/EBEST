@@ -170,6 +170,14 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;font-size:.73rem;color
 .cs-p .cshd label{color:var(--ebest)}
 .cs-s .cshd label{color:var(--icon)}
 .cshd input[type=date]{margin-left:auto;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit;font-size:.74rem;color:var(--sub)}
+/* 한 달에 상담을 두 번 이상 할 때 선생님이 직접 추가하는 상담 칸 */
+.csmore{display:flex;flex-direction:column;gap:4px;border-top:1px dashed var(--line);padding-top:6px;margin-top:2px}
+.csmore-hd{display:flex;align-items:center;gap:8px;font-size:.76rem;font-weight:800;color:var(--sub)}
+.csmore-hd input[type=date]{margin-left:auto;border:1px solid var(--line);border-radius:8px;padding:3px 6px;font-family:inherit;font-size:.74rem;color:var(--sub)}
+.csmore-del{border:none;background:transparent;color:#a0a7b8;cursor:pointer;font-size:.82rem;padding:2px 4px;font-family:inherit}
+.csmore-del:hover{color:#dc2626}
+.csmore-add{align-self:flex-start;border:1px dashed #c3c9d6;background:#fff;color:#5b6480;border-radius:8px;padding:3px 10px;font-size:.74rem;font-weight:700;cursor:pointer;font-family:inherit}
+.csmore-add:hover{border-color:var(--ink);color:var(--ink)}
 .srow .cs-s input[type=checkbox]{accent-color:var(--icon)}
 .srow .cs-p input[type=checkbox]{accent-color:var(--ebest)}
 .cs-ref{font-size:.76rem;color:var(--ink);background:#f6f7f9;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
@@ -9756,6 +9764,16 @@ function classProgress(c, kind){
 }
 /* ---------- 학생 상담 (학부모 상담과 같은 반·명단·담당 · 기록은 같은 칸에 s로 시작하는 이름으로 따로) ----------
    records[달][반][학생] = {done,memo,date (학부모)  ·  sDone,sMemo,sDate,sTags,sShare (학생)} */
+// 한 달에 상담을 두 번 이상 하면 선생님이 [+ 상담 칸 추가]로 칸을 더 만든다 — 학부모는 r.more, 학생은 r.sMore에 [{date,memo}]로 쌓는다
+function cMore(r, f){ const v=r&&r[f]; return (Array.isArray(v)?v:(v&&typeof v==='object'?Object.values(v):[])).filter(x=>x&&typeof x==='object'); }
+function cMoreHTML(r, kind, k, s, dis, label){
+  const f=kind==='s'?'sMore':'more'; const list=cMore(r,f);
+  const at=(i)=>`data-mk="${esc(k)}" data-mn="${esc(s)}" data-mkind="${kind}" data-mi="${i}"`;
+  const items=list.map((x,i)=>`<div class="csmore">
+      <div class="csmore-hd"><span>${i+2}차 ${esc(label)}</span><input type="date" title="${i+2}차 ${esc(label)} 일자" data-mdate="1" ${at(i)} value="${esc(x.date||'')}" ${dis}>${dis?'':`<button type="button" class="csmore-del" data-mdel="1" ${at(i)} title="이 상담 칸 지우기" aria-label="${i+2}차 ${esc(label)} 칸 지우기">✕</button>`}</div>
+      <textarea placeholder="${i+2}차 ${esc(label)} 내역…" data-mmemo="1" ${at(i)} ${dis}>${esc(x.memo||'')}</textarea></div>`).join('');
+  return items+(dis?'':`<button type="button" class="csmore-add" data-madd="1" data-mk="${esc(k)}" data-mn="${esc(s)}" data-mkind="${kind}">+ ${esc(label)} 칸 추가</button>`);
+}
 const STU_TAGS=['학습 태도','숙제','교우 관계','목표·진로','고민·컨디션'];
 function consultView(){ const v=state.cview||localStorage.getItem('ebest_cview')||'all'; return ['all','parent','student'].includes(v)?v:'all'; }
 function consultViewBar(pp, sp){
@@ -9807,6 +9825,7 @@ function studentRow(k, s, showClass, c, readOnly){
     <div class="cscell">
       ${refNote}${prevRef('sMemo','학생 상담')}${parentRef}
       <textarea placeholder="학생 상담 내역… (학생이 직접 말한 고민·목표 위주로)" data-smemo="1" ${sa} ${dis}>${esc(r.sMemo||'')}</textarea>
+      ${cMoreHTML(r,'s',k,s,dis,'학생 상담')}
       ${stuExtras}
     </div>
     <input type="date" class="sdtin" title="학생 상담일자" ${sa} value="${esc(r.sDate||'')}" ${dis} style="border:1px solid var(--line);border-radius:8px;padding:5px 7px;font-family:inherit;font-size:.78rem;color:var(--sub)"></div>`;
@@ -9818,6 +9837,7 @@ function studentRow(k, s, showClass, c, readOnly){
     <div style="display:flex;flex-direction:column;gap:5px">
       ${refPre}${refNote}${prevRef('memo','상담')}${shareRef}
       <textarea placeholder="상담 내역…" ${ka} ${dis}>${esc(r.memo||'')}</textarea>
+      ${cMoreHTML(r,'p',k,s,dis,'상담')}
     </div>
     <input type="date" class="dtin" title="상담일자" ${ka} value="${esc(r.date||'')}" ${dis} style="border:1px solid var(--line);border-radius:8px;padding:5px 7px;font-family:inherit;font-size:.78rem;color:var(--sub)"></div>`;
   }
@@ -9828,11 +9848,13 @@ function studentRow(k, s, showClass, c, readOnly){
       <div class="cshd"><label><input type="checkbox" ${ka} ${r.done?'checked':''} ${dis}> 학부모 상담</label><input type="date" class="dtin" title="학부모 상담일자" ${ka} value="${esc(r.date||'')}" ${dis}></div>
       ${refPre}${refNote}${prevRef('memo','학부모 상담',true)}${shareRef}
       <textarea placeholder="학부모 상담 내역…" ${ka} ${dis}>${esc(r.memo||'')}</textarea>
+      ${cMoreHTML(r,'p',k,s,dis,'학부모 상담')}
     </div>
     <div class="cscell cs-s">
       <div class="cshd"><label><input type="checkbox" class="scb" ${sa} ${r.sDone?'checked':''} ${dis}> 학생 상담</label><input type="date" class="sdtin" title="학생 상담일자" ${sa} value="${esc(r.sDate||'')}" ${dis}></div>
       ${refNote}${prevRef('sMemo','학생 상담',true)}
       <textarea placeholder="학생 상담 내역…" data-smemo="1" ${sa} ${dis}>${esc(r.sMemo||'')}</textarea>
+      ${cMoreHTML(r,'s',k,s,dis,'학생 상담')}
       ${stuExtras}
     </div></div>`;
 }
@@ -11058,6 +11080,8 @@ function consultHistoryFor(st){
         const r=bucket[sname]; if(!r) continue; const who=asn[key]!=null?tName(asn[key]):''; const cls=r.fromCls||clsK;
         if(txt(r.memo)||r.done) out.push({kind:'parent', label:'학부모 상담', date:r.date||'', month:m, cls, memo:txt(r.memo), who, done:!!r.done});
         if(txt(r.sMemo)||r.sDone) out.push({kind:'student', label:'학생 상담', date:r.sDate||'', month:m, cls, memo:txt(r.sMemo), who, done:!!r.sDone, tags:Array.isArray(r.sTags)?r.sTags:[], share:!!r.sShare});
+        cMore(r,'more').forEach((x,i)=>{ if(txt(x.memo)) out.push({kind:'parent', label:`학부모 상담 (${i+2}차)`, date:x.date||'', month:m, cls, memo:txt(x.memo), who, done:true}); });
+        cMore(r,'sMore').forEach((x,i)=>{ if(txt(x.memo)) out.push({kind:'student', label:`학생 상담 (${i+2}차)`, date:x.date||'', month:m, cls, memo:txt(x.memo), who, done:true}); });
       }
     }
   }
@@ -11215,6 +11239,17 @@ function bindConsult(){
     const on=r.sTags.includes(t); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
     r.updatedAt=Date.now(); await saveAndSync();
   });
+  // ---- 추가 상담 칸(한 달에 두 번 이상) ----
+  const mRec=(el)=>{ const rec=mRecords(); const k=el.dataset.mk, s=el.dataset.mn; rec[k]=rec[k]||{}; rec[k][s]=rec[k][s]||{}; const r=rec[k][s]; const f=el.dataset.mkind==='s'?'sMore':'more'; r[f]=cMore(r,f); return {r,list:r[f]}; };
+  v.querySelectorAll('button[data-madd]').forEach(b=>b.onclick= async (e)=>{ e.stopPropagation(); const {r,list}=mRec(b); list.push({date:todayISO(), memo:''}); r.updatedAt=Date.now(); await saveAndSync(); render(true);
+    const ta=document.querySelectorAll(`#view textarea[data-mmemo][data-mk="${CSS.escape(b.dataset.mk)}"][data-mn="${CSS.escape(b.dataset.mn)}"][data-mkind="${b.dataset.mkind}"]`); if(ta.length) ta[ta.length-1].focus(); });
+  v.querySelectorAll('input[data-mdate]').forEach(d=>d.onchange= async ()=>{ const {r,list}=mRec(d); const x=list[+d.dataset.mi]; if(!x) return; x.date=d.value; r.updatedAt=Date.now(); await saveAndSync(); });
+  v.querySelectorAll('textarea[data-mmemo]').forEach(t=>t.onchange= async ()=>{ const {r,list}=mRec(t); const x=list[+t.dataset.mi]; if(!x) return;
+    const prev=x.memo||''; if(prev.trim().length>=3 && !t.value.trim() && !confirm('이미 적혀있던 상담 메모("'+(prev.length>30?prev.slice(0,30)+'…':prev)+'")를 완전히 지우시겠어요?')){ t.value=prev; return; }
+    x.memo=t.value; r.updatedAt=Date.now(); await saveAndSync(); });
+  v.querySelectorAll('button[data-mdel]').forEach(b=>b.onclick= async (e)=>{ e.stopPropagation(); const {r,list}=mRec(b); const i=+b.dataset.mi; const x=list[i]; if(!x) return;
+    if(String(x.memo||'').trim() && !confirm('이 상담 칸에 적힌 내용("'+(x.memo.length>30?x.memo.slice(0,30)+'…':x.memo)+'")까지 지울까요?')) return;
+    list.splice(i,1); r.updatedAt=Date.now(); await saveAndSync(); render(true); });
   v.querySelectorAll('input[data-sshare][data-sk]').forEach(cb=>cb.onchange= async ()=>{ const r=sRec(cb); r.sShare=cb.checked; r.updatedAt=Date.now(); await saveAndSync(); render(true); });
 
   v.querySelectorAll('details[data-fold]').forEach(d=>d.addEventListener('toggle',()=>{ state.fold[d.dataset.fold]=d.open; try{ localStorage.setItem('ebest_fold',JSON.stringify(state.fold)); }catch(e){} }));
@@ -20023,6 +20058,7 @@ function archData(){
       for(const s in store.records[mo][k]){
         const r=store.records[mo][k][s]; if(!r) continue;
         if(r.done||r.memo) consults.push({mo,a,name,s,t,date:r.date||'',memo:r.memo||''});
+        cMore(r,'more').forEach(x=>{ if(String(x.memo||'').trim()) consults.push({mo,a,name,s,t,date:x.date||'',memo:x.memo}); });
       }
     }
   }
@@ -21949,7 +21985,7 @@ function repConsult(list){
       h+=`<table style="width:100%;border-collapse:collapse;${rF}"><tr>${rTH('학생')}${rTH('완료')}${rTH('날짜')}${rTH('상담 내용')}</tr>`;
       c.students.forEach((s,i)=>{
         const r=rec[s]||{}; const z=i%2?'background:#f7f9fc;':'';
-        h+=`<tr>${rTD('<b>'+esc(s)+'</b>',z+'white-space:nowrap;width:130px')}${rTD(r.done?'<span style="color:#0e9f6e;font-weight:bold">✔</span>':'',z+'text-align:center;width:40px')}${rTD(esc(r.date||''),z+'white-space:nowrap;width:80px')}${rTD(esc(r.memo||''),z)}</tr>`;
+        h+=`<tr>${rTD('<b>'+esc(s)+'</b>',z+'white-space:nowrap;width:130px')}${rTD(r.done?'<span style="color:#0e9f6e;font-weight:bold">✔</span>':'',z+'text-align:center;width:40px')}${rTD(esc(r.date||''),z+'white-space:nowrap;width:80px')}${rTD(esc(r.memo||'')+cMore(r,'more').filter(x=>String(x.memo||'').trim()).map((x,j)=>`<br><b>${j+2}차${x.date?' ('+esc(x.date)+')':''}</b> ${esc(x.memo)}`).join(''),z)}</tr>`;
       });
       h+='</table>';
     } else {
