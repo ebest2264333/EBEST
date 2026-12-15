@@ -906,7 +906,7 @@ if(!store.bookCfg) store.bookCfg={orderDay:20}; // 교재 재고 설정 — orde
 if(!store.bookBilling) store.bookBilling=[]; // 교재비 청구 완료 기록 {id,sk(학생키),upTo(이 시각까지 배부분 청구),amount,count,date,by,_deleted}
 if(!store.bookOrders) store.bookOrders=[]; // 주문 대기 {id,itemId,qty,date,eta,received,receivedAt,by,_deleted}
 if(!store.bookNeed) store.bookNeed={}; // 다음달 교재 소요 — {YYYY-MM: {반키|과목키: {teacher:true, by, at}}} 교사용 필요 체크
-if(!store.logos) store.logos={}; if(!store.walletLog) store.walletLog=[]; if(!store.walletTokens) store.walletTokens=[]; // 학원 화폐 내역·QR 코드
+if(!store.logos) store.logos={}; if(!store.walletLog) store.walletLog=[]; if(!store.walletTokens) store.walletTokens=[]; if(!store.walletRooms) store.walletRooms=[]; if(!store.walletPins) store.walletPins=[]; // 학원 화폐 내역·QR 코드·강의실 통장·아이 보내기 비밀번호
 if(!store.bookStock) store.bookStock=[]; // 교재 재고 품목 {id,academy,name,cat,min,base(기준일),_deleted}
 if(!store.bookStockLog) store.bookStockLog=[]; // 입고·출고 기록 {id,itemId,type:'in'|'out',qty,date,memo,by}
 if(!store.bookGiveLog) store.bookGiveLog=[]; // 교재 배부 내역(언제·누구에게·무슨 교재) — 같은 교재를 여러 번 배부해도 매번 남는다
@@ -1167,7 +1167,7 @@ if(!store.examAnalysis) store.examAnalysis=[]; // 내신 분석 — {id, academy
 if(!store.absentNotes) store.absentNotes={}; // 날짜별 결석생 요약의 '특이사항' 자유 메모 {YYYY-MM-DD: text}
 if(!store.passages || typeof store.passages!=='object' || Array.isArray(store.passages)) store.passages={}; // 지문 저장소 — {id:{id, kind:'tb'|'print'|'ext', grade, book, lesson, part, school, title, text, src, createdAt, updatedAt, updatedBy, _deleted}} · 원문 대조용 원문. id를 키로 쓰는 맵이라 바뀐 지문만 동기화됨
 if(!store.examTrends) store.examTrends=[]; // 동향 분석 리포트 — {id, academy, school, grade, title, memo, source:'ai'|'upload', entryIds, snaps, files, report:{headline,strategy,metrics,changes,teaching}, aiModel, createdAt, updatedAt, createdBy, _deleted} · 내신 분석 탭 안의 두 번째 탭, AI로 만든 리포트는 자동 저장
-const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
+const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','walletRooms','walletPins','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
 // syllabus(실러버스)는 PDF/한글/워드 첨부가 커서 별도 경로(/syllabus)로, 낮은 빈도로만 동기화합니다 — 그래야 매 5초/매 입력마다 전체를 전송하지 않습니다.
 // 반 자료·학생 명단처럼 "삭제"가 중요한 항목은 병합하지 않고 통째로 교체한다(마지막 저장이 우선).
 // 병합 방식(mergeById)에는 삭제라는 개념이 없어서, 지운 반·학생이 다른 기기 자료와 합쳐지며 계속 되살아나기 때문.
@@ -22563,7 +22563,7 @@ function wlUnit(s){ const d=wlDept(s); if(!d) return null; if(d==='초등') retu
 function wlEntries(sid){ return (store.walletLog||[]).filter(x=>!x._deleted && x.studentId===sid).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0)); }
 function wlBal(sid){ return wlEntries(sid).reduce((t,x)=>t+(x.type==='in'?1:-1)*(Number(x.amount)||0),0); }
 // 사유를 안 적으면 입력한 선생님의 담당 과목으로만 기록한다(과목을 못 찾으면 선생님 이름)
-function wlLabel(x){ const r=String(x.reason||'').trim(); return r || x.subj || x.by || '-'; }
+function wlLabel(x){ const r=String(x.reason||'').trim(); if(x.roomName) return x.roomName+(r?' · '+r:''); return r || x.subj || x.by || '-'; }
 function wlSubjFor(s, lt){
   if(!lt) return '';
   const nm=String(lt.t.name||'').trim().toLowerCase(); const cn=classNameInMonth(s,state.month); if(!cn) return '';
@@ -22948,7 +22948,241 @@ function wlRows(){
   rows.sort((a,b)=>(acs.indexOf(a.s.academy)-acs.indexOf(b.s.academy))||(wlClassRank(maps,a.s)-wlClassRank(maps,b.s))||String(classNameInMonth(a.s,state.month)||'').localeCompare(String(classNameInMonth(b.s,state.month)||''),'ko',{numeric:true})||(a.s.nameKo||'').localeCompare(b.s.nameKo||'','ko'));
   return rows;
 }
+/* ---------- 🏫 강의실 통장 — 아이가 강의실 QR(room.html)을 찍고 영어 이름 + 비밀번호 4자리로 직접 보낸다 ----------
+   walletRooms: {id, academy, name, code(스태프 코드 4자리), token(QR 주소), createdAt, updatedAt, _deleted}
+   walletPins : {id:학생id, pin(원장님이 받아 적은 4자리), updatedAt}
+   서버 공개 칸(주소를 알아야만 읽힘, 목록은 못 봄):
+     walletPay/<h>             h = PBKDF2(학원|영어이름|비밀번호) → {<학생id>:{c:반, t:학생 통장 토큰}}  (이름·비번이 같은 아이가 둘이면 반을 고르게)
+     walletReq/<강의실토큰>/<id> 아이가 보낸 요청 {h,k,a,r,at} → 열려 있는 대시보드가 처리하고 지운 뒤 walletRes/<id> 에 결과를 남긴다
+     walletRoom/<강의실토큰>     {n:강의실 이름, ac}
+     walletRoomLog/<강의실토큰>/<코드해시>  스태프가 이름 칸에 staff + 코드를 치면 보는 받은 내역 */
+const WR_ITER=60000;
+async function wrPbkdf(text, salt){
+  const enc=new TextEncoder(); const key=await crypto.subtle.importKey('raw',enc.encode(text),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(salt),iterations:WR_ITER},key,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function wrNameKey(n){ return String(n||'').trim().toLowerCase().replace(/\s+/g,' '); }
+function wrPayHash(ac,nameEn,pin){ return wrPbkdf('ebwp|'+ac+'|'+wrNameKey(nameEn)+'|'+pin,'ebest-wallet-pay'); }
+function wrCodeHash(token,code){ return wrPbkdf('ebwr|'+token+'|'+code,'ebest-wallet-room'); }
+function wrRooms(){ return (store.walletRooms||[]).filter(r=>!r._deleted && (state.ac==='all'||MODE==='all'?true:r.academy===MODE)); }
+function wrPin(sid){ const r=(store.walletPins||[]).find(x=>x.id===sid); return r&&r.pin?String(r.pin):''; }
+function wrUrl(tk){ return location.origin+routeBase()+'room.html?r='+tk; }
+function wrEntries(roomId){ return (store.walletLog||[]).filter(x=>!x._deleted && x.roomId===roomId).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)); }
+function wrMonthSum(roomId,month){ const o={}; wrEntries(roomId).forEach(x=>{ if(String(x.date||'').slice(0,7)!==month) return; const s=store.students.find(y=>y.id===x.studentId); const u=(s&&wlUnit(s))||{name:'코인'}; o[u.name]=(o[u.name]||0)+(Number(x.amount)||0); }); return o; }
+function wrSumTxt(o){ const k=Object.keys(o); return k.length?k.map(n=>`${n==='달러'?'💵':wlSymHtml({name:n})} ${o[n].toLocaleString()}`).join(' · '):'0'; }
+const WR_EASY=['0000','1111','2222','3333','4444','5555','6666','7777','8888','9999','1234','4321','0123','1212','1004','2580','0987','9876'];
+async function wrPut(path,val){ const r=await fbFetch(wlDbBase()+'/'+path+'.json?print=silent',{method:val===null?'DELETE':'PUT',headers:{'Content-Type':'application/json'},body:val===null?undefined:JSON.stringify(val)},15000); if(!r.ok) throw new Error('HTTP '+r.status); return true; }
+// 아이 비밀번호를 서버에 올린다 — 바꾸기 전 비밀번호(old)로 만든 칸은 지운다
+async function wrPublishPin(sid, oldPin, oldNameEn){
+  const s=store.students.find(x=>x.id===sid); if(!s || !syncOn()) return false;
+  const tk=wlToken(sid,true); const pin=wrPin(sid); const en=String(s.nameEn||'').trim();
+  try{
+    if(oldPin){ const oh=await wrPayHash(s.academy, oldNameEn!=null?oldNameEn:en, oldPin); await wrPut('walletPay/'+oh+'/'+sid,null); }
+    if(pin && en){ const h=await wrPayHash(s.academy,en,pin); await wrPut('walletPay/'+h+'/'+sid,{c:classNameInMonth(s,todayISO().slice(0,7))||'',n:wlMask(s.nameKo),t:tk}); }
+    await wlPublish(sid); return true;
+  }catch(e){ return false; }
+}
+async function wrPublishRoom(roomId, oldCode){
+  const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r || !syncOn()) return false;
+  try{
+    if(r._deleted){ await wrPut('walletRoom/'+r.token,null); if(r.code) await wrPut('walletRoomLog/'+r.token+'/'+(await wrCodeHash(r.token,r.code)),null); return true; }
+    await wrPut('walletRoom/'+r.token,{n:r.name,ac:r.academy,m:(r.menu||[]).filter(x=>x&&x.n&&x.p>0).map(x=>({n:x.n,p:x.p}))});
+    if(oldCode && oldCode!==r.code) await wrPut('walletRoomLog/'+r.token+'/'+(await wrCodeHash(r.token,oldCode)),null);
+    if(r.code){
+      const rec=wrEntries(roomId).slice(0,500).map(x=>{ const s=store.students.find(y=>y.id===x.studentId)||{}; const u=wlUnit(s)||{name:''};
+        return {d:x.date, tm:x.createdAt||0, e:String(s.nameEn||'').trim()||wlMask(s.nameKo), c:classNameInMonth(s,String(x.date||'').slice(0,7))||'', a:Number(x.amount)||0, u:u.name, r:String(x.reason||'')}; });
+      await wrPut('walletRoomLog/'+r.token+'/'+(await wrCodeHash(r.token,r.code)),{n:r.name,upd:new Date().toISOString(),rec});
+    }
+    return true;
+  }catch(e){ return false; }
+}
+const _wrT={};
+function wrPublishSoon(roomId){ clearTimeout(_wrT[roomId]); _wrT[roomId]=setTimeout(()=>wrPublishRoom(roomId),500); }
+// 아이가 보낸 요청 처리 — 로그인해서 열려 있는 대시보드가 있으면 몇 초 안에 처리된다 (여러 대가 열려 있어도 요청 id로 한 번만 기록)
+let _wrBusy=false;
+async function wrProcess(){
+  if(_wrBusy || !syncOn() || window.parent!==window || document.hidden && Math.random()<.5) return;
+  if(!(isAdminRole()||loginTeacher())) return;
+  const rooms=(store.walletRooms||[]).filter(r=>!r._deleted && r.token); if(!rooms.length) return;
+  _wrBusy=true;
+  try{
+    for(const room of rooms){
+      let q=null; try{ const rs=await fbFetch(wlDbBase()+'/walletReq/'+room.token+'.json',null,12000); if(!rs.ok) continue; q=await rs.json(); }catch(e){ continue; }
+      if(!q || typeof q!=='object') continue;
+      let touched=false;
+      for(const id of Object.keys(q)){
+        const x=q[id]||{}; let res;
+        const lid='rq'+id;
+        if((store.walletLog||[]).some(y=>y.id===lid)){ const e0=store.walletLog.find(y=>y.id===lid); res={ok:1,bal:wlBal(e0.studentId)}; }
+        else{
+          const s=store.students.find(y=>y.id===x.k && !y._deleted); const pin=s?wrPin(s.id):'';
+          const amt=Math.floor(Number(x.a));
+          let ok=false; if(s && pin){ try{ ok=(await wrPayHash(s.academy,s.nameEn,pin))===x.h; }catch(e){} }
+          if(!ok) res={err:'이름이나 비밀번호가 맞지 않아요.'};
+          else if(!(amt>0)) res={err:'금액을 1 이상으로 넣어 주세요.'};
+          else if(amt>wlBal(s.id)) res={err:'잔액이 부족해요. (지금 '+wlBal(s.id).toLocaleString()+')'};
+          else {
+            store.walletLog=store.walletLog||[];
+            const now=Date.now();
+            store.walletLog.push({id:lid, studentId:s.id, academy:s.academy, date:todayISO(), type:'out', amount:amt, reason:String(x.r||'').trim().slice(0,40), by:'학생이 보냄', subj:'', roomId:room.id, roomName:room.name, createdAt:now, updatedAt:now});
+            save(); wlPublishSoon(s.id); touched=true;
+            res={ok:1,bal:wlBal(s.id)};
+          }
+        }
+        try{ await wrPut('walletRes/'+id,Object.assign({at:Date.now()},res)); await wrPut('walletReq/'+room.token+'/'+id,null); }catch(e){}
+      }
+      if(touched){ wrPublishSoon(room.id); try{ render(true); }catch(e){} }
+    }
+  }finally{ _wrBusy=false; }
+}
+setInterval(wrProcess,5000);
+function wrRoomNameOptions(){
+  const out=new Set();
+  try{ classesFor(state.month).forEach(c=>(c.subjects||[]).forEach(sb=>{ const r=String(sb.room||'').trim(); if(r) out.add(r); })); }catch(e){}
+  return [...out].sort((a,b)=>a.localeCompare(b,'ko',{numeric:true}));
+}
+function wrNewCode(){ let c; do{ c=String(Math.floor(Math.random()*10000)).padStart(4,'0'); }while(WR_EASY.includes(c)); return c; }
+function wrOpenAdd(){
+  if(!isAdminRole()) return;
+  const opts=wrRoomNameOptions();
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🏫 강의실 추가</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <div style="margin-top:12px;font-size:.84rem;font-weight:700">강의실 이름</div>
+    <input id="wrN" list="wrNL" placeholder="예: 3 강의실" style="${WL_INP};margin-top:4px"><datalist id="wrNL">${opts.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+    ${MODE==='all'?`<div style="margin-top:10px;font-size:.84rem;font-weight:700">학원</div><select id="wrA" style="${WL_INP};margin-top:4px">${academies().map(a=>`<option value="${a}" ${state.ac===a?'selected':''}>${esc(a)}</option>`).join('')}</select>`:''}
+    <div style="margin-top:10px;font-size:.84rem;font-weight:700">스태프 코드 (숫자 4자리)</div>
+    <input id="wrC" inputmode="numeric" maxlength="4" value="${wrNewCode()}" style="${WL_INP};margin-top:4px;letter-spacing:4px;font-weight:800">
+    <button class="btn primary" id="wrGo" style="width:100%;margin-top:14px">만들기</button>`);
+  ov.querySelector('#wrGo').onclick=()=>{
+    const name=ov.querySelector('#wrN').value.trim(); const code=ov.querySelector('#wrC').value.trim();
+    if(!name){ alert('강의실 이름을 넣어 주세요.'); return; }
+    if(!/^\d{4}$/.test(code)){ alert('스태프 코드는 숫자 4자리로 넣어 주세요.'); return; }
+    const ac=MODE==='all'?(ov.querySelector('#wrA')||{}).value||academies()[0]:MODE;
+    if(wrRooms().some(r=>r.academy===ac && r.name===name)){ alert('같은 이름의 강의실 통장이 이미 있어요.'); return; }
+    const now=Date.now(); const r={id:genStudentId(), academy:ac, name, code, token:wlNewToken(), menu:[], createdAt:now, updatedAt:now};
+    store.walletRooms=store.walletRooms||[]; store.walletRooms.push(r); save();
+    wrPublishRoom(r.id).then(ok=>{ if(!ok) toast('⚠ 서버에 못 올렸어요 — Firebase 규칙에 walletRoom 칸을 열었는지 확인해주세요'); });
+    ov.remove(); render(true); wrOpenQr(r.id);
+  };
+}
+function wrOpenQr(roomId){
+  const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return; const url=wrUrl(r.token);
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🏫 ${esc(r.name)} 통장 QR</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <div style="width:230px;max-width:100%;margin:12px auto 0">${wlQrSvg(url)}</div>
+    <input type="text" readonly value="${esc(url)}" onclick="this.select()" style="${WL_INP};margin-top:10px;font-size:.72rem">
+    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" id="wrCopy">📋 주소 복사</button><button class="btn small" id="wrPrint">🖨 인쇄</button></div>`);
+  ov.querySelector('#wrCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); }catch(e){ toast(url); } };
+  ov.querySelector('#wrPrint').onclick=()=>{ const w=window.open('','_blank'); if(!w) return;
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.name)} 통장 QR</title><style>body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c2433;text-align:center}.c{margin:20mm auto;width:150mm;border:4px solid #0e9f6e;border-radius:10mm;padding:12mm}h1{font-size:30pt;margin:2mm 0 6mm}svg{width:95mm;height:95mm}p{font-size:16pt;font-weight:800;color:#0e9f6e;margin:6mm 0 0}small{display:block;font-size:11pt;color:#6b7690;margin-top:2mm}</style><div class="c"><div style="font-size:13pt;color:#6b7690;font-weight:700">E-BEST 학원 화폐</div><h1>🏫 ${esc(r.name)} 통장</h1>${wlQrSvg(url)}<p>폰으로 찍고 영어 이름과 비밀번호로 보내요</p><small>비밀번호는 원장님께 말해서 정해요</small></div><script>onload=()=>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
+}
+function wrOpenLedger(roomId){
+  const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return;
+  const ents=wrEntries(roomId); const admin=isAdminRole(); const mon=todayISO().slice(0,7);
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🏫 ${esc(r.name)} 받은 내역</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <div style="margin:10px 0;padding:12px;border-radius:12px;background:#ecfdf5;text-align:center"><div style="font-size:.78rem;color:var(--sub)">이번 달 받은 것</div><div style="font-size:1.5rem;font-weight:900">${wrSumTxt(wrMonthSum(roomId,mon))}</div></div>
+    ${admin?`<div style="display:flex;gap:6px;align-items:center;font-size:.84rem;margin-bottom:8px">스태프 코드 <b style="letter-spacing:3px">${esc(r.code||'')}</b><span style="flex:1"></span><button class="btn small" id="wrMenu">🍜 메뉴·가격</button><button class="btn small" id="wrCode">코드 바꾸기</button><button class="btn small" id="wrDelRoom" style="color:#c0392b">통장 지우기</button></div>`:''}
+    <div>${ents.length?ents.map(x=>{ const s=store.students.find(y=>y.id===x.studentId)||{}; const tm=x.createdAt?new Date(x.createdAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):''; return `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)">
+      <span style="color:var(--sub);font-size:.74rem;min-width:62px">${esc(String(x.date||'').slice(5).replace('-','/'))} ${esc(tm)}</span>
+      <span style="flex:1;font-size:.84rem"><b>${esc(s.nameEn||'')}</b> ${esc(s.nameKo||'')} <span style="color:var(--sub)">${esc(classNameInMonth(s,String(x.date||'').slice(0,7))||'')}${x.reason?' · '+esc(x.reason):''}</span></span>
+      <b style="color:#0e9f6e">+${(Number(x.amount)||0).toLocaleString()}</b>
+      <button class="btn small" data-wrcancel="${x.id}" style="padding:2px 7px;font-size:.7rem">취소</button></div>`; }).join(''):'<div style="color:var(--sub);font-size:.82rem;padding:8px 0">아직 받은 내역이 없어요.</div>'}</div>`);
+  ov.querySelectorAll('[data-wrcancel]').forEach(b=>b.onclick=()=>{ if(!confirm('이 보내기를 취소하고 아이 통장으로 돌려줄까요?')) return; const err=wrCancel(b.dataset.wrcancel); if(err){ alert(err); return; } wrOpenLedger(roomId); render(true); });
+  const cb=ov.querySelector('#wrCode'); if(cb) cb.onclick=()=>{ const c=prompt('새 스태프 코드 (숫자 4자리)',wrNewCode()); if(c==null) return; if(!/^\d{4}$/.test(c.trim())){ alert('숫자 4자리로 넣어 주세요.'); return; } const old=r.code; r.code=c.trim(); r.updatedAt=Date.now(); save(); wrPublishRoom(r.id,old); toast('스태프 코드를 바꿨어요'); wrOpenLedger(roomId); };
+  const mb=ov.querySelector('#wrMenu'); if(mb) mb.onclick=()=>wrOpenMenu(roomId);
+  const db=ov.querySelector('#wrDelRoom'); if(db) db.onclick=()=>{ if(!confirm(`'${r.name}' 통장을 지울까요?\n받은 내역은 아이 통장에 그대로 남고, 이 강의실 QR은 더 이상 안 열려요.`)) return; r._deleted=true; r.updatedAt=Date.now(); save(); wrPublishRoom(r.id); ov.remove(); render(true); };
+}
+// 잘못 받은 것 취소 — 대시보드나, 선생님 아이디로 로그인한 폰으로 강의실 QR을 찍었을 때만
+function wrCancel(id){
+  const x=(store.walletLog||[]).find(y=>y.id===id && !y._deleted); if(!x) return '내역을 찾을 수 없어요';
+  if(!(isAdminRole()||loginTeacher())) return '선생님 아이디로 로그인해야 취소할 수 있어요';
+  x._deleted=true; x.updatedAt=Date.now(); x.canceledBy=(loginTeacher()?loginTeacher().t.name:'관리자'); save(); wlPublishSoon(x.studentId); if(x.roomId) wrPublishSoon(x.roomId); return '';
+}
+function wrRename(roomId){
+  if(!isAdminRole()) return; const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return;
+  const n=prompt('강의실 이름',r.name); if(n==null) return; const name=n.trim(); if(!name) return;
+  if(wrRooms().some(x=>x.id!==r.id && x.academy===r.academy && x.name===name)){ alert('같은 이름의 강의실이 이미 있어요.'); return; }
+  r.name=name; r.updatedAt=Date.now(); save(); wrPublishRoom(r.id); render(true);
+}
+function wrOpenMenu(roomId){
+  if(!isAdminRole()) return; const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return;
+  let rows=(r.menu||[]).map(x=>({n:x.n,p:String(x.p)})); if(!rows.length) rows=[{n:'',p:''}];
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🍜 ${esc(r.name)} 메뉴·가격</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <div style="font-size:.78rem;color:var(--sub);margin-top:6px">아이 화면에 메뉴가 나오고, '직접 입력'으로 금액을 쳐서 보낼 수도 있어요.</div><div id="wrMR"></div>`);
+  const box=ov.querySelector('#wrMR');
+  const keep=()=>{ box.querySelectorAll('[data-mrow]').forEach(el=>{ const i=Number(el.dataset.mrow); rows[i]={n:el.querySelector('[data-mn]').value,p:el.querySelector('[data-mp]').value}; }); };
+  const draw=()=>{
+    box.innerHTML=rows.map((x,i)=>`<div data-mrow="${i}" style="display:flex;gap:6px;margin-top:8px"><input data-mn value="${esc(x.n)}" placeholder="메뉴 (예: 컵라면)" style="${WL_INP};flex:2"><input data-mp value="${esc(x.p)}" inputmode="numeric" placeholder="가격" style="${WL_INP};flex:1;text-align:center;font-weight:800"><button class="btn small" data-mdel="${i}" style="color:#c0392b">✕</button></div>`).join('')+
+      `<button class="btn small" id="wrMAdd" style="margin-top:8px">＋ 메뉴 추가</button><button class="btn primary" id="wrMGo" style="width:100%;margin-top:12px">저장</button>`;
+    box.querySelectorAll('[data-mdel]').forEach(b=>b.onclick=()=>{ keep(); rows.splice(Number(b.dataset.mdel),1); if(!rows.length) rows=[{n:'',p:''}]; draw(); });
+    box.querySelector('#wrMAdd').onclick=()=>{ keep(); rows.push({n:'',p:''}); draw(); const ins=box.querySelectorAll('[data-mn]'); ins[ins.length-1].focus(); };
+    box.querySelector('#wrMGo').onclick=()=>{ keep();
+      const m=rows.map(x=>({n:String(x.n||'').trim().slice(0,30),p:Math.floor(Number(String(x.p||'').replace(/[^0-9]/g,'')))})).filter(x=>x.n||x.p);
+      const bad=m.filter(x=>!x.n||!(x.p>0)); if(bad.length){ alert('메뉴 이름과 가격(1 이상)을 모두 넣어 주세요.'); return; }
+      r.menu=m.slice(0,40); r.updatedAt=Date.now(); save(); wrPublishRoom(r.id); toast('메뉴를 저장했어요'); ov.remove(); render(true); };
+  };
+  draw();
+}
+function wrOpenPin(sid){
+  if(!isAdminRole()) return; const s=store.students.find(x=>x.id===sid); if(!s) return; const cur=wrPin(sid);
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🔒 ${wlName(s)} 보내기 비밀번호</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <div style="font-size:.8rem;color:var(--sub);margin-top:8px;line-height:1.5">아이가 강의실 QR을 찍고 <b>영어 이름(${esc(s.nameEn||'없음')})</b>과 이 비밀번호를 넣으면 보낼 수 있어요.${s.nameEn?'':'<br><b style="color:#c0392b">영어 이름이 없어서 아직 보낼 수 없어요. 학생 명단에서 영어 이름을 먼저 넣어 주세요.</b>'}</div>
+    <input id="wrP" inputmode="numeric" maxlength="4" value="${esc(cur)}" placeholder="숫자 4자리" style="${WL_INP};margin-top:10px;font-size:1.4rem;font-weight:800;text-align:center;letter-spacing:8px">
+    <div style="display:flex;gap:6px;margin-top:12px"><button class="btn primary" id="wrPGo" style="flex:1">저장</button>${cur?'<button class="btn" id="wrPDel" style="color:#c0392b">비밀번호 지우기</button>':''}</div>`);
+  const done=(old)=>{ wrPublishPin(sid,old).then(ok=>{ if(!ok) toast('⚠ 서버에 못 올렸어요 — Firebase 규칙에 walletPay 칸을 열었는지 확인해주세요'); }); ov.remove(); render(true); };
+  ov.querySelector('#wrPGo').onclick=()=>{ const p=ov.querySelector('#wrP').value.trim(); if(!/^\d{4}$/.test(p)){ alert('숫자 4자리로 넣어 주세요.'); return; } if(WR_EASY.includes(p) && !confirm('너무 쉬운 번호예요. 그래도 쓸까요?')) return;
+    store.walletPins=(store.walletPins||[]).filter(x=>x.id!==sid); store.walletPins.push({id:sid,pin:p,updatedAt:Date.now()}); save(); toast('비밀번호를 저장했어요'); done(cur); };
+  const dl=ov.querySelector('#wrPDel'); if(dl) dl.onclick=()=>{ const r=(store.walletPins||[]).find(x=>x.id===sid); if(r){ r.pin=''; r.updatedAt=Date.now(); } save(); done(cur); };
+}
+// 🎉 달러 파티 탭 — 강의실(처음엔 1~9 강의실)마다 통장·메뉴·가격·스태프 코드
+function wrSeed(){
+  if(!isAdminRole() || (store.walletRooms||[]).length) return;
+  const now=Date.now(); const acs=MODE==='all'?academies():[MODE];
+  store.walletRooms=[]; acs.forEach(ac=>{ for(let i=1;i<=9;i++) store.walletRooms.push({id:'room-'+ac+'-'+i, academy:ac, name:i+' 강의실', code:wrNewCode(), token:wlNewToken(), menu:[], createdAt:now+i, updatedAt:now+i}); });
+  save(); store.walletRooms.forEach(r=>wrPublishRoom(r.id));
+}
+function renderWalletParty(){
+  wrSeed();
+  const rooms=wrRooms().slice().sort((x,y)=>String(x.name).localeCompare(String(y.name),'ko',{numeric:true})); const admin=isAdminRole(); const mon=todayISO().slice(0,7);
+  let h=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:10px;line-height:1.6">아이가 강의실 QR을 찍고 <b>영어 이름 + 비밀번호</b>로 자기 통장에서 보내요. 메뉴를 골라도 되고 금액을 직접 쳐도 돼요.<br>스태프는 같은 화면 이름 칸에 <b>staff</b>, 비밀번호 칸에 그 강의실 <b>스태프 코드</b>를 넣으면 받은 내역을 봐요. 잘못 받은 건 선생님 아이디로 로그인한 폰으로 QR을 찍어 취소해요.${admin?' 아이 비밀번호는 학생 통장 탭의 🔒 버튼에서 정해요.':''}</div>`;
+  h+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px">`+rooms.map(r=>{
+    const last=wrEntries(r.id)[0]; const ls=last&&store.students.find(y=>y.id===last.studentId); const m=r.menu||[];
+    return `<div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:6px"><b style="font-size:1.05rem">🏫 ${esc(r.name)}</b>${MODE==='all'?' '+bdg(r.academy):''}<span style="flex:1"></span>${admin?`<button class="btn small" data-wrren="${r.id}" title="이름 바꾸기">✏</button>`:''}</div>
+      <div style="display:flex;justify-content:space-between;font-size:.84rem"><span style="color:var(--sub)">${mon.slice(5).replace(/^0/,'')}월 받은 것</span><b>${wrSumTxt(wrMonthSum(r.id,mon))}</b></div>
+      <div style="font-size:.76rem;color:var(--sub)">${last?`최근 ${esc(String(last.date).slice(5).replace('-','/'))} ${esc((ls&&ls.nameEn)||'')} +${(Number(last.amount)||0).toLocaleString()}`:'아직 받은 내역 없음'} · 스태프 코드 <b style="letter-spacing:2px;color:var(--ink)">${admin?esc(r.code||''):'••••'}</b></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;min-height:24px">${m.length?m.map(x=>`<span style="background:#fff7e0;border:1px solid #f5d77a;border-radius:999px;padding:2px 9px;font-size:.78rem">${esc(x.n)} <b>${x.p}</b></span>`).join(''):'<span style="font-size:.76rem;color:var(--sub)">메뉴 없음 · 아이가 금액을 직접 쳐요</span>'}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${admin?`<button class="btn small" data-wrmenu="${r.id}">🍜 메뉴·가격</button>`:''}<button class="btn small" data-wrled="${r.id}">내역</button><button class="btn small" data-wrqr="${r.id}">QR</button></div></div>`; }).join('')+
+    (admin?`<button class="btn" data-wradd style="min-height:120px;border:2px dashed var(--line);background:transparent;font-weight:800">＋ 강의실 추가</button>`:'')+`</div>`;
+  if(!rooms.length && !admin) h+='<div class="empty">아직 강의실 통장이 없어요.</div>';
+  return h;
+}
+function bindWalletRooms(v){
+  v.querySelectorAll('[data-wrled]').forEach(b=>b.onclick=()=>wrOpenLedger(b.dataset.wrled));
+  v.querySelectorAll('[data-wrqr]').forEach(b=>b.onclick=()=>wrOpenQr(b.dataset.wrqr));
+  v.querySelectorAll('[data-wrpin]').forEach(b=>b.onclick=()=>wrOpenPin(b.dataset.wrpin));
+  const ad=v.querySelector('[data-wradd]'); if(ad) ad.onclick=()=>wrOpenAdd();
+  v.querySelectorAll('[data-wrmenu]').forEach(b=>b.onclick=()=>wrOpenMenu(b.dataset.wrmenu));
+  v.querySelectorAll('[data-wrren]').forEach(b=>b.onclick=()=>wrRename(b.dataset.wrren));
+}
+/* 강의실 QR(room.html)을 선생님 아이디로 로그인한 폰으로 찍으면, 숨은 창(?bridge=1)으로 받은 내역을 보고 취소한다 */
+window.addEventListener('message',e=>{
+  try{
+    if(e.origin!==location.origin) return; const m=e.data; if(!m||m.wrq!==1) return;
+    const rep=o=>{ try{ e.source.postMessage(Object.assign({wrr:1,id:m.id},o),location.origin); }catch(x){} };
+    if(!(isAdminRole()||loginTeacher())){ rep({ok:false,why:'login'}); return; }
+    const room=(store.walletRooms||[]).find(x=>x.token===m.room && !x._deleted); if(!room){ rep({ok:false,why:'noroom'}); return; }
+    if(m.op==='cancel'){ const x=(store.walletLog||[]).find(y=>y.id===m.entry); if(!x||x.roomId!==room.id){ rep({ok:true,err:'내역을 찾을 수 없어요'}); return; } const err=wrCancel(m.entry); if(err){ rep({ok:true,err}); return; } }
+    const lt=loginTeacher();
+    const rec=wrEntries(room.id).slice(0,60).map(x=>{ const s=store.students.find(y=>y.id===x.studentId)||{}; return {id:x.id,d:x.date,tm:x.createdAt||0,e:String(s.nameEn||'').trim(),k:s.nameKo||'',c:classNameInMonth(s,String(x.date||'').slice(0,7))||'',a:Number(x.amount)||0,r:x.reason||''}; });
+    rep({ok:true,who:lt?lt.t.name:'관리자',rec});
+  }catch(x){}
+});
+function wlSubTabs(){ const t=state.wlTab||'stu'; const B=(k,l)=>`<button class="btn ${t===k?'primary':''}" data-wltab="${k}" style="font-weight:800">${l}</button>`; return `<div style="display:flex;gap:6px;margin-bottom:12px">${B('stu','💰 학생 통장')}${B('party','🎉 달러 파티')}</div>`; }
 function renderWallet(){
+  if(state.wlTab==='party') return wlSubTabs()+renderWalletParty();
+  return wlSubTabs()+renderWalletStu();
+}
+function renderWalletStu(){
   state.wlClassBy=state.wlClassBy||{};
   const all=store.students.filter(s=>!s._deleted && s.status==='재원' && (state.ac==='all'||s.academy===state.ac)).map(s=>({s,u:wlUnit(s)})).filter(x=>x.u);
   const omaps=wlOrderMaps(); const oacs=academies();
@@ -22972,7 +23206,7 @@ function renderWallet(){
   let h=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
     <input type="search" id="wlSearch" value="${esc(state.wlQ||'')}" placeholder="🔍 이름 검색 (Enter)" style="padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;min-width:150px">
     <span style="font-size:.82rem;color:var(--sub);font-weight:700">${rows.length}명${sum['달러']?` · 💵 ${sum['달러'].toLocaleString()}달러`:''}${sum['코인']?` · ${wlSymHtml({name:'코인'})} ${sum['코인'].toLocaleString()}코인`:''}${mh.length?` · 중·고등부 평균 <b style="color:var(--pri)">${avgOf(mh).toLocaleString()}</b>코인`:''}</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" data-wlprintall>🖨 현재 목록 카드 인쇄 (${rows.length}명)</button><button class="btn" data-wlprintsel>🖨 선택한 학생 카드 인쇄 (<span id="wlSelN">${rows.filter(x=>(state.wlSel||{})[x.s.id]).length}</span>명)</button><button class="btn" data-wlrepub>🔄 QR 전체 다시 올리기</button>${admin?'<button class="btn" data-wlimgs>🖼 저금통 그림</button>':''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn" data-wlprintall>🖨 현재 목록 카드 인쇄 (${rows.length}명)</button><button class="btn primary" data-wlbulk>＋ 여러 명 한번에 적립</button><button class="btn" data-wlprintsel>🖨 선택한 학생 카드 인쇄 (<span id="wlSelN">${rows.filter(x=>(state.wlSel||{})[x.s.id]).length}</span>명)</button><button class="btn" data-wlrepub>🔄 QR 전체 다시 올리기</button>${admin?'<button class="btn" data-wlimgs>🖼 저금통 그림</button>':''}
     <span style="font-size:.76rem;color:var(--sub);align-self:center">초등부는 달러, 중등·고등부는 코인이에요 · 적립·사용은 모든 선생님이 입력할 수 있어요 · 사유는 안 적어도 돼요(비우면 담당 과목으로 기록)</span></div>`;
   if(!rows.length) return h+'<div class="empty">표시할 학생이 없어요. (반이 정해진 재원생만 나와요)</div>';
   // 초등부 · 중등부 · 고등부로 나눠 각각 접었다 펼 수 있게 (기본은 모두 펼침 — 마지막 상태를 이 기기에 기억)
@@ -22997,7 +23231,7 @@ function renderWallet(){
       <td style="${TD};color:var(--sub);white-space:nowrap">${esc(classNameInMonth(s,state.month)||'미배정')}</td>
       <td style="${TD};font-weight:900;white-space:nowrap;${bal<0?'color:#c0392b':''}">${wlSymHtml(u)} ${bal.toLocaleString()} <span style="font-weight:400;color:var(--sub);font-size:.74rem">${u.name}</span></td>
       <td style="${TD};font-size:.78rem;color:var(--sub)">${last?`${esc(String(last.date).slice(5).replace('-','/'))} ${last.type==='in'?'+':'−'}${(Number(last.amount)||0).toLocaleString()} · ${esc(wlLabel(last))}`:'-'}</td>
-      <td class="wlact" style="${TD};white-space:nowrap"><button class="btn small" data-wlopen="${s.id}|in" title="적립">＋</button> <button class="btn small" data-wlopen="${s.id}|out" title="사용">－</button><br><button class="btn small" data-wlopen="${s.id}|led">내역</button> <button class="btn small" data-wlqr="${s.id}">QR</button></td></tr>`;
+      <td class="wlact" style="${TD};white-space:nowrap"><button class="btn small" data-wlopen="${s.id}|in" title="적립">＋</button> <button class="btn small" data-wlopen="${s.id}|out" title="사용">－</button><br><button class="btn small" data-wlopen="${s.id}|led">내역</button> <button class="btn small" data-wlqr="${s.id}">QR</button>${admin?` <button class="btn small" data-wrpin="${s.id}" title="보내기 비밀번호" style="${wrPin(s.id)?'':'opacity:.45'}">🔒</button>`:''}</td></tr>`;
     });
     h+='</tbody></table></div></details>';
   });
@@ -23006,6 +23240,8 @@ function renderWallet(){
 }
 function bindWallet(){
   const v=document.getElementById('view');
+  v.querySelectorAll('[data-wltab]').forEach(b=>b.onclick=()=>{ state.wlTab=b.dataset.wltab; render(true); });
+  if(state.wlTab==='party'){ bindWalletRooms(v); return; }
   // 부마다 반을 따로 고른다(중등부 JM1 + 고등부 고2를 동시에 보기 등)
   v.querySelectorAll('[data-wlclassdept]').forEach(cs=>cs.onchange=()=>{ state.wlClassBy=state.wlClassBy||{}; state.wlClassBy[cs.dataset.wlclassdept]=cs.value; render(true); });
   v.querySelectorAll('[data-wlsortdept]').forEach(cs=>cs.onchange=()=>{ state.wlSortBy=state.wlSortBy||{}; state.wlSortBy[cs.dataset.wlsortdept]=cs.value; render(true); });
@@ -23021,6 +23257,52 @@ function bindWallet(){
   const ps=v.querySelector('[data-wlprintsel]'); if(ps) ps.onclick=()=>{ const ids=wlRows().map(x=>x.s.id).filter(i=>(state.wlSel||{})[i]); if(!ids.length){ alert('왼쪽 체크박스로 학생을 먼저 골라주세요.'); return; } wlPrintQrs(ids); };
   const gi=v.querySelector('[data-wlimgs]'); if(gi) gi.onclick=()=>wlOpenImgs();
   const rp=v.querySelector('[data-wlrepub]'); if(rp) rp.onclick=()=>wlRepublishAll(null,false);
+  v.querySelectorAll('[data-wrpin]').forEach(b=>b.onclick=()=>wrOpenPin(b.dataset.wrpin));
+  const bk=v.querySelector('[data-wlbulk]'); if(bk) bk.onclick=()=>wlBulkGive(wlRows().map(x=>x.s.id).filter(i=>(state.wlSel||{})[i]));
+}
+// 여러 명에게 한번에 적립 (게임 이긴 아이들 5달러씩 등) — 이름 검색 → 고르기를 반복해서 모은 뒤 같은 금액·사유로 한 줄씩 기록
+function wlBulkGive(ids){
+  let pick=[...(ids||[])]; let amtV='', whyV='';
+  const all=store.students.filter(s=>!s._deleted && s.status==='재원' && (state.ac==='all'||s.academy===state.ac) && wlUnit(s));
+  const cls=s=>classNameInMonth(s,state.month)||'';
+  const nm=s=>`<b>${esc(s.nameEn||s.nameKo)}</b>${s.nameEn?` <span style="color:var(--sub)">${esc(s.nameKo||'')}</span>`:''} <span style="background:#eef1f7;border-radius:6px;padding:1px 6px;font-size:.74rem;color:#4a5570">${esc(cls(s)||'반 없음')}</span>`;
+  // 검색 칸은 한 번만 그리고(한글 입력이 끊기지 않게), 아래 결과·고른 목록만 다시 그린다
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>＋ 여러 명 한번에 적립</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <input id="wbQ" type="search" placeholder="🔍 이름 검색 (영어·한글·반)" autocomplete="off" style="${WL_INP};margin-top:10px;font-size:1rem"><div id="wbHits"></div><div id="wbRest"></div>`);
+  const Q=ov.querySelector('#wbQ'), H=ov.querySelector('#wbHits'), box=ov.querySelector('#wbRest');
+  let hits=[];
+  const add=id=>{ if(!pick.includes(id)) pick.push(id); Q.value=''; drawHits(); draw(); Q.focus(); };
+  const drawHits=()=>{
+    const qq=Q.value.trim().toLowerCase();
+    hits=qq?all.filter(s=>!pick.includes(s.id) && [s.nameEn,s.nameKo,cls(s)].some(v=>v&&String(v).toLowerCase().includes(qq))).slice(0,12):[];
+    H.innerHTML=qq?`<div style="margin-top:4px;border:1px solid var(--line);border-radius:10px;max-height:220px;overflow:auto">${hits.length?hits.map((s,i)=>`<button data-wbpick="${s.id}" style="display:block;width:100%;text-align:left;padding:9px 10px;border:0;border-bottom:1px solid #eef0f5;background:${i===0?'#f5f6ff':'#fff'};font-family:inherit;font-size:.9rem;cursor:pointer">${nm(s)}</button>`).join(''):'<div style="padding:10px;color:var(--sub);font-size:.84rem">찾는 학생이 없어요.</div>'}</div>`:'';
+    H.querySelectorAll('[data-wbpick]').forEach(b=>b.onclick=()=>add(b.dataset.wbpick));
+  };
+  const draw=()=>{
+    const list=pick.map(id=>all.find(x=>x.id===id)).filter(Boolean);
+    const units=[...new Set(list.map(s=>(wlUnit(s)||{}).name).filter(Boolean))];
+    box.innerHTML=`<div style="margin-top:10px;font-size:.84rem;font-weight:700">고른 학생 ${list.length}명</div>
+      <div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;min-height:30px">${list.length?list.map(s=>`<span style="display:inline-flex;align-items:center;gap:4px;background:#f3f5fa;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 10px;font-size:.84rem">${nm(s)}<button data-wbdel="${s.id}" style="border:0;background:#dfe3ec;border-radius:50%;width:20px;height:20px;line-height:18px;cursor:pointer;font-weight:900">×</button></span>`).join(''):'<span style="color:var(--sub);font-size:.82rem">위에서 이름을 검색해 골라요 (Enter로 맨 위 학생 고르기)</span>'}</div>
+      <div style="margin-top:12px;font-size:.84rem;font-weight:700">한 명당 금액${units.length?' ('+units.map(esc).join('·')+')':''}</div>
+      <input id="wbA" inputmode="numeric" value="${esc(amtV)}" placeholder="예: 5" style="${WL_INP};margin-top:4px;font-size:1.3rem;font-weight:800;text-align:center">
+      <div style="display:flex;gap:6px;margin-top:6px">${[1,5,10,50].map(n=>`<button class="btn small" data-wbadd="${n}" style="flex:1">+${n}</button>`).join('')}</div>
+      <input id="wbR" value="${esc(whyV)}" placeholder="사유 (예: 게임 우승 · 비우면 담당 과목)" style="${WL_INP};margin-top:8px">
+      <button class="btn primary" id="wbGo" style="width:100%;margin-top:12px" ${list.length?'':'disabled'}>${list.length}명에게 적립</button>`;
+    const A=box.querySelector('#wbA'), R=box.querySelector('#wbR');
+    A.oninput=()=>{ amtV=A.value; }; R.oninput=()=>{ whyV=R.value; };
+    box.querySelectorAll('[data-wbdel]').forEach(b=>b.onclick=()=>{ pick=pick.filter(x=>x!==b.dataset.wbdel); draw(); drawHits(); });
+    box.querySelectorAll('[data-wbadd]').forEach(b=>b.onclick=()=>{ A.value=String((parseInt(A.value,10)||0)+Number(b.dataset.wbadd)); amtV=A.value; });
+    box.querySelector('#wbGo').onclick=()=>{
+      const amt=String(amtV||'').replace(/[^0-9]/g,''); if(!(Number(amt)>0)){ alert('금액을 넣어 주세요.'); return; }
+      if(!confirm(`${list.length}명에게 ${Number(amt).toLocaleString()}씩 적립할까요?`)) return;
+      let ok=0; const bad=[]; list.forEach(s=>{ const err=wlAdd(s.id,'in',amt,whyV,''); if(err) bad.push((s.nameEn||s.nameKo)+': '+err); else ok++; });
+      ov.remove(); state.wlSel={}; render(true);
+      if(bad.length) alert(`${ok}명 적립 · ${bad.length}명 실패\n`+bad.join('\n')); else toast(`✅ ${ok}명에게 적립했어요`);
+    };
+  };
+  Q.oninput=drawHits;
+  Q.onkeydown=e=>{ if(e.key==='Enter' && !e.isComposing){ e.preventDefault(); drawHits(); if(hits[0]) add(hits[0].id); } };
+  draw(); setTimeout(()=>Q.focus(),30);
 }
 
 /* 학생 QR을 로그인한 기기로 찍었을 때 뜨는 "빠른 입출금" 전체 화면 — 폰에서 크게 보이도록 화면 폭에 맞춰 키움 */
