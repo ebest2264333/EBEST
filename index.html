@@ -7562,7 +7562,7 @@ function bgModel(list, myOnly){
       const had=stus0.filter(s=>bm[s]&&!gm[s]); const stus=stus0.filter(s=>!had.includes(s)); // 이미 가지고 있는 학생은 배부 대상에서 뺀다
       if(!stus.length) return; const done=stus.filter(s=>gm[s]);
       const opt=/^(wb|tp):/.test(col.key); // 단어장·시험지는 원하는 학생만 받는 것이라 미배부로 잡지 않는다(배부한 수만 보여줌)
-      rows.push({c,k,col,stus,done,had,opt,miss:opt?[]:stus.filter(s=>!gm[s])}); }); });
+      const miss=stus.filter(s=>!gm[s]); rows.push({c,k,col,stus,done,had,opt,miss,need:opt?[]:miss}); }); }); // miss=아직 안 받은 학생(배부 화면 체크용), need=미배부로 셀 학생(단어장·시험지는 0)
   return rows;
 }
 // 지금 반마다 적힌 교재를 "학생들이 이미 가지고 있는 교재"로 표시(배부 필요 없음). 이후 교재명이 바뀐 칸·새로 온 학생만 미배부로 잡힌다
@@ -7586,11 +7586,11 @@ function bgTeaches(c,lt){ if(teacherTeaches(c,lt)) return true; if(!(c.students|
       const p=x.mergedWith&&by(x.mergedWith); if(p) q.push(p); all.forEach(y=>{ if(y.mergedWith && y.mergedWith===x._id) q.push(y); }); } }catch(e){ console.warn('합반 확인 실패', e); }
   return false; }
 function editMergeArr(c){ return editArr(c.academy, c._src||state.month).filter(x=>!x._deleted).map(x=>Object.assign({_src:c._src||state.month},x)); }
-function bgMissingCount(list){ try{ return bgModel(list,false).reduce((n,r)=>n+r.miss.length,0); }catch(e){ return 0; } }
+function bgMissingCount(list){ try{ return bgModel(list,false).reduce((n,r)=>n+r.need.length,0); }catch(e){ return 0; } }
 function renderBookStatus(list){
   const lt=loginTeacher(); const view=state.bsView||'book';
   const rows=bgModel(list, !!(lt && state.myOnly));
-  const missTot=rows.reduce((n,r)=>n+r.miss.length,0);
+  const missTot=rows.reduce((n,r)=>n+r.need.length,0);
   let h=`<div class="todaybar"><span class="wd">📋 교재 현황</span>${lt?`<label class="hwlab"><input type="checkbox" id="bsMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
     <span style="margin-left:auto;font-size:.84rem">미배부 <b style="color:${missTot?'#dc2626':'var(--ok)'};font-size:1.05rem">${missTot}</b>건</span></div>`;
   h+=bkMismatchHTML();
@@ -7603,7 +7603,7 @@ function renderBookStatus(list){
   const nm=bkNeedMap();
   if(view==='book'){
     const g=new Map();
-    rows.forEach(r=>{ const key=r.c.academy+'|'+bkNorm(r.col.book); const e=g.get(key)||{academy:r.c.academy,name:r.col.book,rows:[],tgt:0,done:0,miss:0,opt:true}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; e.miss+=r.miss.length; if(!r.opt) e.opt=false; g.set(key,e); });
+    rows.forEach(r=>{ const key=r.c.academy+'|'+bkNorm(r.col.book); const e=g.get(key)||{academy:r.c.academy,name:r.col.book,rows:[],tgt:0,done:0,miss:0,opt:true}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; e.miss+=r.need.length; if(!r.opt) e.opt=false; g.set(key,e); });
     const L=[...g.values()].sort((a,b)=>(a.opt-b.opt)||b.miss-a.miss||a.name.localeCompare(b.name,'ko'));
     h+=`<div class="ysec" style="padding:0"><div class="bgwrap"><table class="bgt" style="width:100%"><thead><tr><th class="nm" style="min-width:180px">교재</th><th>반</th><th>배부</th><th>미배부</th><th>현재고</th><th>주문 중</th><th>다음달 필요</th></tr></thead><tbody>`;
     L.forEach((e,i)=>{ const it=bkFindItem(e.academy,e.name); const c=it?bkCalc(it,nm):null; const miss=e.miss;
@@ -7615,7 +7615,7 @@ function renderBookStatus(list){
         <tr data-bsdet="${i}" style="display:none"><td colspan="7" style="background:#f8f9fc;text-align:left;white-space:normal">${e.rows.map(r=>`<div style="padding:3px 0;font-size:.8rem"><b>${esc(r.c.name)}</b> <span style="color:var(--sub)">${esc(r.col.label)} · ${r.opt?r.done.length+'명 받음':r.done.length+'/'+r.stus.length}</span>${r.opt?'':r.miss.length?` — <span style="color:#dc2626">미배부: ${r.miss.map(s=>esc(studentDisplayName(r.c.academy,s,r.c.name))).join(', ')}</span>`:' ✓'}</div>`).join('')}</td></tr>`; });
     h+='</tbody></table></div></div>';
   } else {
-    const byC=new Map(); rows.filter(r=>r.miss.length).forEach(r=>{ (byC.get(r.k)||byC.set(r.k,[]).get(r.k)).push(r); });
+    const byC=new Map(); rows.filter(r=>r.need.length).forEach(r=>{ (byC.get(r.k)||byC.set(r.k,[]).get(r.k)).push(r); });
     if(!byC.size) return h+'<div class="empty">🎉 미배부 학생이 없어요.</div>';
     h+='<div class="attgrid">';
     byC.forEach(rs=>{ const c=rs[0].c;
@@ -7713,6 +7713,7 @@ function bgBookGroups(list){
 }
 // 교재 종류: 단어장(wb) · 시험책(tp) · 일반 교재(book) · 제본 교재(bind) — 재고 품목 분류를 우선, 없으면 이름으로 짐작
 const BG_CATS=[['wb','📖 단어장'],['tp','📝 시험책'],['book','📘 일반 교재'],['bind','🖨 제본 교재']];
+function bgOptG(g){ return g.rows.every(r=>r.opt); } // 단어장·시험지 — 필요한 학생만 받으므로 "남음"으로 세지 않는다
 function bgGroupCat(g){ const k=g.rows[0].col.key; if(k.startsWith('wb:')) return 'wb'; if(k.startsWith('tp:')) return 'tp';
   const it=bkFindItem(g.academy,g.name); if(it) return it.cat==='단어장'?'wb':it.cat==='시험책'?'tp':(it.sub==='제본'?'bind':'book');
   return /제본|RC\s*노트|자체/i.test(g.name)?'bind':'book'; }
@@ -7745,8 +7746,16 @@ function bgAddBookToClass(k, cat, name){
   return true;
 }
 function bgNoBookCount(list){ let n=0; (list||[]).filter(c=>!c._deleted&&effStudentsForGive(c).length).forEach(c=>{ bgSubjectsFor(c).forEach(s=>{ if(!String(s.book||'').trim()) n++; }); }); return n; }
+// 재고에 있는 단어장·시험책은 아직 어느 반에도 정해지지 않았어도 목록에 보여준다 — 고르면 [➕ 다른 반에도 주기]로 반을 골라 줄 수 있다
+function bgStockOnlyGroups(G){
+  const out=[]; const used=new Set(G.map(g=>{ const it=bkFindItem(g.academy,g.name); return it?it.id:null; }).filter(Boolean));
+  (store.bookStock||[]).forEach(it=>{ if(it._deleted||used.has(it.id)) return; if(state.ac!=='all'&&it.academy!==state.ac) return;
+    const cat=it.cat==='단어장'?'wb':it.cat==='시험책'?'tp':null; if(!cat) return;
+    out.push({key:it.academy+'|'+bkNorm(it.name),academy:it.academy,name:it.name,rows:[],tgt:0,done:0,cat,subs:[],stockOnly:true}); });
+  return out.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+}
 function renderBookGiveByBook(list){
-  const lt=loginTeacher(); const G=bgBookGroups(list); window.__bgb=G;
+  const lt=loginTeacher(); const G=bgBookGroups(list).concat(bgStockOnlyGroups(bgBookGroups(list))); window.__bgb=G;
   const q=bkNorm(state.bgbQ||''); const sel=G.find(g=>g.key===state.bgBook)||null;
   const md=d=>{ const m=String(d||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(+m[1])+'/'+(+m[2]):''; };
   let h=`<div class="todaybar"><span class="wd">📦 교재별 배부</span>${lt?`<label class="hwlab"><input type="checkbox" id="bgMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
@@ -7757,16 +7766,16 @@ function renderBookGiveByBook(list){
   const card=(g,i)=>{ const left=g.tgt-g.done, on=sel&&sel.key===g.key, it=bkFindItem(g.academy,g.name);
     return `<button data-bgbk="${i}" style="text-align:left;border:2px solid ${on?'var(--pri)':left?'var(--line)':'#d1fae5'};background:${on?'#eef2ff':left?'#fff':'#f0fdf4'};border-radius:12px;padding:9px 11px;cursor:pointer;font-family:inherit;min-width:0">
       <div style="font-weight:800;font-size:.9rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(g.name)}</div>
-      <div style="font-size:.74rem;margin-top:3px;color:var(--sub)">${left?`<b style="color:#dc2626">${left}명 남음</b>`:'<b style="color:var(--ok)">✓ 다 줌</b>'} · ${g.rows.length}개 반${it?` · 재고 ${bkCalc(it).stock}`:' · <span style="color:#b45309">재고 이름 다름</span>'}</div></button>`; };
+      <div style="font-size:.74rem;margin-top:3px;color:var(--sub)">${g.stockOnly?'<span>아직 정한 반 없음</span>':bgOptG(g)?`<b style="color:var(--pri)">${g.done}명 받음</b> · 필요한 학생만`:left?`<b style="color:#dc2626">${left}명 남음</b>`:'<b style="color:var(--ok)">✓ 다 줌</b>'} ${g.stockOnly?'':'· '+g.rows.length+'개 반'}${it?` · 재고 ${bkCalc(it).stock}`:' · <span style="color:#b45309">재고 이름 다름</span>'}</div></button>`; };
   // ① 종류(드롭다운) → ② 과목 → 교재 카드. 검색어가 있으면 종류와 상관없이 전체에서 찾는다
   const cat=state.bgCat||'', subj=state.bgSubj||'';
   const inCat=g=>cat==='all'||g.cat===cat;
-  const catOpt=([k,l])=>{ const gs=G.filter(g=>k==='all'||g.cat===k); const left=gs.reduce((n,g)=>n+g.tgt-g.done,0); return `<option value="${k}" ${cat===k?'selected':''}>${l}${gs.length?` (${gs.length}종${left?' · '+left+'명 남음':''})`:' (없음)'}</option>`; };
+  const catOpt=([k,l])=>{ const gs=G.filter(g=>k==='all'||g.cat===k); const left=gs.reduce((n,g)=>n+(bgOptG(g)?0:g.tgt-g.done),0); return `<option value="${k}" ${cat===k?'selected':''}>${l}${gs.length?` (${gs.length}종${left?' · '+left+'명 남음':''})`:' (없음)'}</option>`; };
   const catSel=`<select id="bgbCat" style="padding:7px 10px;border:2px solid ${cat?'var(--line)':'var(--pri)'};border-radius:8px;font-weight:800;font-family:inherit">${cat?'':'<option value="" selected>교재 종류 고르기 ▾</option>'}${BG_CATS.map(catOpt).join('')}${catOpt(['all','전체 보기'])}</select>`;
   const subjList=(cat==='book'||cat==='bind'||cat==='all')?(()=>{ const cnt=new Map(); G.filter(inCat).forEach(g=>g.subs.forEach(s=>cnt.set(s,(cnt.get(s)||0)+1))); return [...cnt.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).map(x=>x[0]); })():[];
   const subjChips=subjList.length>1?`<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:8px"><b style="font-size:.76rem;color:var(--sub)">과목</b>${[''].concat(subjList).map(s=>`<button class="chip ${subj===s?'on':''}" data-bgbsubj="${esc(s)}" style="font-size:.78rem;padding:3px 11px">${s?esc(s):'전체'}</button>`).join('')}</div>`:'';
   const shown=G.map((g,i)=>[g,i]).filter(([g])=>q?bkNorm(g.name).includes(q):(cat&&inCat(g)&&(!subj||g.subs.includes(subj))));
-  const todo=shown.filter(([g])=>g.tgt>g.done), done=shown.filter(([g])=>g.tgt<=g.done);
+  const todo=shown.filter(([g])=>g.tgt>g.done||g.stockOnly), done=shown.filter(([g])=>g.tgt<=g.done&&!g.stockOnly);
   const grid=arr=>'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">'+arr.map(([g,i])=>card(g,i)).join('')+'</div>';
   const cardsHTML=(todo.length?grid(todo):'<div style="font-size:.84rem;color:var(--ok);padding:6px">🎉 남은 배부가 없어요</div>')
     +(done.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:.8rem;color:var(--sub);font-weight:700">✓ 다 나눠준 교재 ${done.length}개</summary><div style="margin-top:8px">${grid(done)}</div></details>`:'');
@@ -7782,12 +7791,12 @@ function renderBookGiveByBook(list){
   </div>`;
   if(!sel) return h+`<div class="empty" style="padding:26px">👆 위에서 교재를 고르거나 바코드를 찍으면, 그 교재를 받을 학생이 나와요.</div>`;
   // ② 학생 누르기
-  const it=bkFindItem(sel.academy,sel.name); const st=it?bkCalc(it).stock:null; const left=sel.tgt-sel.done; const pct=sel.tgt?Math.round(sel.done/sel.tgt*100):0;
+  const it=bkFindItem(sel.academy,sel.name); const st=it?bkCalc(it).stock:null; const left=bgOptG(sel)?0:sel.tgt-sel.done; const pct=sel.tgt?Math.round(sel.done/sel.tgt*100):0;
   const nx=g=>g.key!==sel.key && g.tgt>g.done; const sameF=g=>(!cat||cat==='all'||g.cat===cat)&&(!subj||g.subs.includes(subj));
   let nextI=G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
   h+=`<div class="ysec" style="padding:14px;border:2px solid var(--pri)">
     <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><div style="font-size:.76rem;color:var(--sub)">② 받은 학생 이름을 누르세요 (다시 누르면 취소)</div><div style="font-weight:900;font-size:1.15rem;margin-top:2px">${esc(sel.name)}</div>${it?bkBindChip(it):''}</div>
-      <div style="text-align:right"><div style="font-size:.8rem">${sel.done}/${sel.tgt}명 · <b style="color:${left?'#dc2626':'var(--ok)'}">${left?left+'명 남음':'완료 ✓'}</b></div>${st!=null?`<div style="font-size:.78rem;margin-top:2px;color:${st<left?'#dc2626':'var(--sub)'}">재고 ${st}권${st<left?' ⚠ 남은 학생보다 적음':''}</div>`:'<div style="font-size:.72rem;color:var(--sub);margin-top:2px">재고 품목 없음</div>'}</div></div>${it?'':bkLinkHTML(sel.academy,sel.name)}
+      <div style="text-align:right"><div style="font-size:.8rem">${bgOptG(sel)?`<b style="color:var(--pri)">${sel.done}명 받음</b> · 필요한 학생만`:`${sel.done}/${sel.tgt}명 · <b style="color:${left?'#dc2626':'var(--ok)'}">${left?left+'명 남음':'완료 ✓'}</b>`}</div>${st!=null?`<div style="font-size:.78rem;margin-top:2px;color:${st<left?'#dc2626':'var(--sub)'}">재고 ${st}권${st<left?' ⚠ 남은 학생보다 적음':''}</div>`:'<div style="font-size:.72rem;color:var(--sub);margin-top:2px">재고 품목 없음</div>'}</div></div>${it?'':bkLinkHTML(sel.academy,sel.name)}
     <div style="height:6px;background:#eef1f6;border-radius:4px;margin:10px 0 4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--pri)"></div></div>
     ${bgClsPickHTML(sel,list)}${sel.rows.map((r,ri)=>[r,ri]).filter(([r])=>r.k===bgCurCls(sel)).map(([r,ri])=>`<div style="border-top:1px solid var(--line);padding:10px 0 4px">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px"><b>${esc(r.c.name)}</b> ${bdg(r.c.academy)}<span style="font-size:.74rem;color:var(--sub)">${esc(r.col.label)} · ${r.done.length}/${r.stus.length}</span>${r.miss.length?`<button class="btn small" data-bgball="${ri}" style="margin-left:auto">반 전체 받음</button>`:'<span style="margin-left:auto;color:var(--ok);font-size:.8rem;font-weight:800">✓ 반 완료</span>'}</div>
