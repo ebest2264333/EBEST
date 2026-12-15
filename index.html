@@ -23099,9 +23099,20 @@ function wrCancel(id){
 }
 function wrRename(roomId){
   if(!isAdminRole()) return; const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return;
-  const n=prompt('강의실 이름',r.name); if(n==null) return; const name=n.trim(); if(!name) return;
-  if(wrRooms().some(x=>x.id!==r.id && x.academy===r.academy && x.name===name)){ alert('같은 이름의 강의실이 이미 있어요.'); return; }
-  r.name=name; r.updatedAt=Date.now(); save(); wrPublishRoom(r.id); render(true);
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🏫 강의실 수정</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <div style="margin-top:12px;font-size:.84rem;font-weight:700">강의실 이름</div>
+    <input id="wrEN" value="${esc(r.name)}" style="${WL_INP};margin-top:4px">
+    <div style="margin-top:10px;font-size:.84rem;font-weight:700">스태프 코드 (숫자 4자리)</div>
+    <input id="wrEC" inputmode="numeric" maxlength="4" value="${esc(r.code||'')}" style="${WL_INP};margin-top:4px;letter-spacing:4px;font-weight:800">
+    <div style="font-size:.76rem;color:var(--sub);margin-top:4px">코드를 바꾸면 예전 코드로는 더 이상 받은 내역을 못 봐요.</div>
+    <button class="btn primary" id="wrEGo" style="width:100%;margin-top:14px">저장</button>`);
+  ov.querySelector('#wrEGo').onclick=()=>{
+    const name=ov.querySelector('#wrEN').value.trim(), code=ov.querySelector('#wrEC').value.trim();
+    if(!name){ alert('강의실 이름을 넣어 주세요.'); return; }
+    if(!/^\d{4}$/.test(code)){ alert('스태프 코드는 숫자 4자리로 넣어 주세요.'); return; }
+    if(wrRooms().some(x=>x.id!==r.id && x.academy===r.academy && x.name===name)){ alert('같은 이름의 강의실이 이미 있어요.'); return; }
+    const old=r.code; r.name=name; r.code=code; r.updatedAt=Date.now(); save(); wrPublishRoom(r.id,old); toast('저장했어요'); ov.remove(); render(true);
+  };
 }
 function wrOpenMenu(roomId){
   if(!isAdminRole()) return; const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return;
@@ -23147,7 +23158,7 @@ function renderWalletParty(){
   h+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px">`+rooms.map(r=>{
     const last=wrEntries(r.id)[0]; const ls=last&&store.students.find(y=>y.id===last.studentId); const m=r.menu||[];
     return `<div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
-      <div style="display:flex;align-items:center;gap:6px"><b style="font-size:1.05rem">🏫 ${esc(r.name)}</b>${MODE==='all'?' '+bdg(r.academy):''}<span style="flex:1"></span>${admin?`<button class="btn small" data-wrren="${r.id}" title="이름 바꾸기">✏</button>`:''}</div>
+      <div style="display:flex;align-items:center;gap:6px"><b style="font-size:1.05rem">🏫 ${esc(r.name)}</b>${MODE==='all'?' '+bdg(r.academy):''}<span style="flex:1"></span>${admin?`<button class="btn small" data-wrren="${r.id}">수정</button>`:''}</div>
       <div style="display:flex;justify-content:space-between;font-size:.84rem"><span style="color:var(--sub)">${mon.slice(5).replace(/^0/,'')}월 받은 것</span><b>${wrSumTxt(wrMonthSum(r.id,mon))}</b></div>
       <div style="font-size:.76rem;color:var(--sub)">${last?`최근 ${esc(String(last.date).slice(5).replace('-','/'))} ${esc((ls&&ls.nameEn)||'')} +${(Number(last.amount)||0).toLocaleString()}`:'아직 받은 내역 없음'} · 스태프 코드 <b style="letter-spacing:2px;color:var(--ink)">${admin?esc(r.code||''):'••••'}</b></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;min-height:24px">${m.length?m.map(x=>`<span style="background:#fff7e0;border:1px solid #f5d77a;border-radius:999px;padding:2px 9px;font-size:.78rem">${esc(x.n)} <b>${x.p}</b></span>`).join(''):'<span style="font-size:.76rem;color:var(--sub)">메뉴 없음 · 아이가 금액을 직접 쳐요</span>'}</div>
