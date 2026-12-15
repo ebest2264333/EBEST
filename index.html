@@ -2688,6 +2688,53 @@ function roStuLabel(st){ return st.nameKo+(st.nameEn?' ('+st.nameEn+')':''); }
 function roPending(a){ const t=mbToday(), out=[]; (store.students||[]).forEach(st=>{ if(!st||st._deleted||st.academy!==a||!Array.isArray(st.cls)) return;
   st.cls.forEach((mb,i)=>{ if((mb.f && mb.f>t) || (mb.k==='n' && (!mb.t || mb.t>=t))) out.push({st,mb,i}); }); });
   return out.sort((x,y)=>String(x.mb.f).localeCompare(String(y.mb.f))||x.st.nameKo.localeCompare(y.st.nameKo,'ko')); }
+// 🏫 학교별 내신 기간: 학생 명단의 학교·학년으로 묶어서, 줄마다 기간과 내신반을 정하면 그 학생들을 한꺼번에 내신반 기간으로 넣는다
+function roSchoolKey(st){ const sc=String(st.school||'').trim().replace(/\s+/g,'').replace(/학교$/,''); const g=(String(st.grade||'').match(/\d/)||[''])[0]; return {sc, g}; }
+// 예전 반 이름 끝의 A·B로 그 학생이 A반인지 B반인지 짐작한다(가장 최근 달 기준)
+function roGuessAB(st){ const a=st.academy; const ks=Object.keys(store.uploads||{}).filter(k=>k.slice(8)===a).sort().reverse();
+  for(const k of ks){ for(const c of (store.uploads[k]||[])){ if(!c||c._deleted) continue; const m=String(c.name||'').match(/([AB])$/i); if(!m) continue;
+    if((c.students||[]).some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name)===st)) return m[1].toUpperCase(); } }
+  return 'A'; }
+function roSchoolOpen(){
+  if(!isAdminRole()) return; const a=academies().includes(state.ac)?state.ac:academies()[0], m0=effectiveCurrentMonth(), t=mbToday();
+  if(!mbReady){ alert('서버 최신 자료를 아직 받지 못했어요. 잠시 뒤 다시 눌러 주세요.'); return; }
+  const live=mbLiveArr(a,m0).filter(c=>!c.examOnly).sort((x,y)=>classOrderCmp(a,x.name,y.name)||String(x.name).localeCompare(String(y.name),'ko',{numeric:true}));
+  const studs=(store.students||[]).filter(st=>st&&!st._deleted&&st.academy===a&&(st.status||'재원')==='재원'&&Array.isArray(st.cls));
+  const G={}, odd=[]; studs.forEach(st=>{ const {sc,g}=roSchoolKey(st); if(!sc||!/[중고]$/.test(sc)){ if(!sc||!/초$/.test(sc)) odd.push(st); return; } const k=sc+'|'+g; (G[k]=G[k]||{sc,g,list:[]}).list.push(st); });
+  const groups=Object.values(G).sort((x,y)=>(x.sc.endsWith('고')-y.sc.endsWith('고'))||x.sc.localeCompare(y.sc,'ko')||String(x.g).localeCompare(String(y.g)));
+  const nowCls=st=>stuMbsOn(st,t).map(mb=>mbClassIn(a,m0,mb)).filter(Boolean).map(c=>c.name).join(', ');
+  const opt=(sel)=>'<option value=""></option>'+live.map(c=>`<option value="${esc(c._id)}"${sel===c._id?' selected':''}>${esc(c.name)}</option>`).join('');
+  const ov=bkModal('🏫 학교별 내신 기간',`<div style="font-size:.8rem;color:var(--sub);line-height:1.6">학생 명단의 <b>학교·학년</b>으로 묶었어요. 줄마다 시험 기간과 내신반을 고르면 그 학생들이 그 기간 동안 내신반에만 나와요(기간이 끝나면 저절로 원래 반). A반·B반을 고르면 학생마다 예전 반 이름(…A/…B)으로 나눠 두었어요. ▸를 눌러 학생별로 A·B를 바꾸거나 뺄 수 있어요(B반을 안 고르면 모두 A반).</div>
+    <div style="max-height:56vh;overflow:auto;border:1px solid #d0d5dd">${groups.map((gr,i)=>`<div data-rsg="${i}" style="border-top:1px solid #eef0f3;padding:6px 8px">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem"><button type="button" class="btn small" data-rst="${i}">▸</button><b style="min-width:110px">${esc(gr.sc)} ${esc(gr.g?gr.g+'학년':'학년?')}</b><span style="color:var(--sub)">${gr.list.length}명</span>
+        <input type="date" data-rsf="${i}"> ~ <input type="date" data-rsto="${i}"> A반 <select data-rsc="${i}">${opt('')}</select> B반 <select data-rscb="${i}">${opt('')}</select> <span data-rsn="${i}" style="color:var(--sub);font-size:.78rem"></span>
+        <label title="체크하면 내신 기간에도 일반반에 같이 나와요"><input type="checkbox" data-rsb="${i}"> 일반반도 같이</label></div>
+      <div data-rsd="${i}" style="display:none;margin:6px 0 0 34px">${gr.list.map((st,j)=>`<div style="display:flex;gap:8px;align-items:center;font-size:.82rem;padding:1px 0"><span style="min-width:130px">${esc(roStuLabel(st))}</span><span style="color:var(--sub);min-width:70px">${esc(nowCls(st)||'반 없음')}</span><select data-rss="${i}:${j}"><option value="A"${roGuessAB(st)==='A'?' selected':''}>A반</option><option value="B"${roGuessAB(st)==='B'?' selected':''}>B반</option><option value="-">빼기</option>${live.map(c=>`<option value="${esc(c._id)}">${esc(c.name)}</option>`).join('')}</select></div>`).join('')}</div></div>`).join('')}</div>
+    ${odd.length?`<div style="font-size:.8rem;color:#8a5a00">학교가 비었거나 알아보기 어려운 학생 ${odd.length}명: ${odd.map(st=>esc(st.nameKo)+(st.school?'('+esc(st.school)+')':'')).join(', ')} — 학생 명단에서 학교를 고치면 여기에 나와요.</div>`:''}
+    <div id="rsMsg" style="font-size:.8rem;font-weight:700;min-height:1.2em"></div>`,()=>{ go(); return false; },'적용');
+  ov.firstElementChild.style.maxWidth='760px';
+  const q=s=>ov.querySelector(s), msg=(x,bad)=>{ const e=q('#rsMsg'); e.textContent=x; e.style.color=bad?'#c0392b':'var(--pri)'; };
+  const cnt=()=>groups.forEach((gr,i)=>{ let A=0,B=0; gr.list.forEach((st,j)=>{ const v=q(`[data-rss="${i}:${j}"]`).value; if(v==='A') A++; else if(v==='B') B++; }); q(`[data-rsn="${i}"]`).textContent='A '+A+' · B '+B; });
+  ov.querySelectorAll('[data-rss]').forEach(x=>x.onchange=cnt); cnt();
+  ov.querySelectorAll('[data-rst]').forEach(b=>b.onclick=()=>{ const d=q(`[data-rsd="${b.dataset.rst}"]`); const open=d.style.display==='none'; d.style.display=open?'':'none'; b.textContent=open?'▾':'▸'; });
+  const go=async()=>{
+    const plan=[]; let bad='';
+    groups.forEach((gr,i)=>{ const f=q(`[data-rsf="${i}"]`).value, tt=q(`[data-rsto="${i}"]`).value, cA=q(`[data-rsc="${i}"]`).value, cB=q(`[data-rscb="${i}"]`).value, both=q(`[data-rsb="${i}"]`).checked;
+      const per=gr.list.map((st,j)=>({st, v:q(`[data-rss="${i}:${j}"]`).value}));
+      const pick=v=>v==='A'?(cA||cB):v==='B'?(cB||cA):(v==='-'?'':v);
+      if(!cA && !cB && !per.some(p=>p.v.length>1)) return;
+      if(!f||!tt||tt<f){ bad=bad||(gr.sc+' '+gr.g+'학년: 시작·끝 날짜를 골라 주세요'); return; }
+      per.forEach(p=>{ const c=live.find(x=>x._id===pick(p.v)); if(c) plan.push({st:p.st,c,f,t:tt,both,lab:gr.sc+gr.g}); }); });
+    if(bad){ msg(bad,true); return; } if(!plan.length){ msg('내신반을 고른 줄이 없어요.',true); return; }
+    const sum={}; plan.forEach(p=>{ const k=p.lab+' → '+p.c.name+' ('+p.f+'~'+p.t+')'; sum[k]=(sum[k]||0)+1; });
+    if(!confirm(plan.length+'명을 내신반 기간으로 넣을까요?\n\n'+Object.entries(sum).map(([k,v])=>k+' '+v+'명').join('\n'))) return;
+    if(syncOn()){ msg('서버 최신 자료를 받는 중…'); try{ await refreshReplaceFieldsFromServer(['uploads','students']); }catch(e){ msg('서버에 연결하지 못해서 바꾸지 않았어요.',true); return; } }
+    let n=0; plan.forEach(p=>{ const st=(store.students||[]).find(x=>x.id===p.st.id); if(!st||!Array.isArray(st.cls)) return; const g=p.c.gid||p.c._id;
+      if(st.cls.some(mb=>mb.k==='n' && mb.g===g && mb.f===p.f && mb.t===p.t)) return;
+      st.cls.push({g, n:p.c.name, k:'n', f:p.f, t:p.t, both:!!p.both}); st.updatedAt=Date.now(); n++; });
+    save(); ov.remove(); render(true); toast('✅ '+n+'명을 내신반 기간으로 넣었어요');
+  };
+}
 function roOpen(){
   if(!isAdminRole()) return; const a=academies().includes(state.ac)?state.ac:academies()[0], m0=effectiveCurrentMonth(), t=mbToday();
   if(!mbReady){ alert('서버 최신 자료를 아직 받지 못했어요. 잠시 뒤 다시 눌러 주세요.'); return; }
@@ -2698,7 +2745,7 @@ function roOpen(){
   studs.filter(st=>!nowCls(st).length).forEach(st=>rows.push({st,c:''}));
   const opt='<option value=""></option>'+live.map(c=>`<option value="${esc(c._id)}">${esc(c.name)}</option>`).join('');
   const pend=roPending(a);
-  const ov=bkModal('🧭 반 개편·내신반',`<div style="font-size:.8rem;color:var(--sub);line-height:1.6"><b>새 반</b> 칸에서 반을 고른 학생만 바뀌어요. 같은 학생이 두 줄이면 두 반에 다니는 학생이에요.</div>
+  const ov=bkModal('🧭 반 개편·내신반',`<div style="font-size:.8rem;color:var(--sub);line-height:1.6"><b>새 반</b> 칸에서 반을 고른 학생만 바뀌어요. 같은 학생이 두 줄이면 두 반에 다니는 학생이에요. <button type="button" class="btn small" id="roSch">🏫 학교별 내신 기간</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.85rem">
       <label><input type="radio" name="roK" value="g" checked> 반 옮기기</label><label><input type="radio" name="roK" value="n"> 내신반 기간</label>
       <label>시작 <input type="date" id="roF" value="${t}"></label><label id="roTL" style="display:none">끝 <input type="date" id="roT"></label>
@@ -2710,6 +2757,7 @@ function roOpen(){
     <div id="roMsg" style="font-size:.8rem;font-weight:700;min-height:1.2em"></div>`,()=>{ go(); return false; },'적용');
   ov.firstElementChild.style.maxWidth='640px';
   const $=s=>ov.querySelector(s), kind=()=>(ov.querySelector('[name=roK]:checked')||{}).value||'g', msg=(x,bad)=>{ const e=$('#roMsg'); e.textContent=x; e.style.color=bad?'#c0392b':'var(--pri)'; };
+  $('#roSch').onclick=()=>{ ov.remove(); roSchoolOpen(); };
   $('#roFil').onchange=e=>{ const v=e.target.value; ov.querySelectorAll('[data-roc]').forEach(tr=>{ tr.style.display=(!v||tr.dataset.roc===v)?'':'none'; }); };
   ov.querySelectorAll('[name=roK]').forEach(r=>r.onchange=()=>{ const n=kind()==='n'; $('#roTL').style.display=n?'':'none'; $('#roBL').style.display=n?'':'none'; });
   ov.querySelectorAll('[data-rox]').forEach(b=>b.onclick=()=>{ const p=pend[+b.dataset.rox]; if(!p||!confirm(p.st.nameKo+' 학생의 이 예정을 취소할까요?')) return;
