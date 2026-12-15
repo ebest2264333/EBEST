@@ -15801,16 +15801,10 @@ function importSubmission(pack){
 
 /* ---------- 학생 통계 (신입·퇴원·재원) ---------- */
 function enrGet(a,m){ store.enrollment[a]=store.enrollment[a]||{}; return store.enrollment[a][m]=store.enrollment[a][m]||{}; }
-function enrGoneAt(st,m){ // m월 말 기준으로 퇴원·휴원 상태인 학생인지 (상태 변경 기록으로 판단)
-  const sl=(st.sl||[]).filter(e=>e && (e.m||String(e.d||'').slice(0,7))<=m);
-  if(sl.length) return sl[sl.length-1].s==='퇴원' || sl[sl.length-1].s==='휴원';
-  // 상태 기록이 없는 예전 학생은 지금 상태를 이번 달에만 반영한다
-  return m===effectiveCurrentMonth() && (st.status==='퇴원' || st.status==='휴원');
-}
 function autoJae(a,m){
   const d=dataFor(a,m); if(!d) return null;
   // 반마다 인원을 더하지 않고 학생 한 명을 한 번만 센다 — 한 학생이 내신반과 일반반 두 반에 있을 수 있어서.
-  // 반 명단 이름으로 학생 명단의 실제 학생을 찾아 그 학생 기준으로 겹침을 없애고, 그달 말에 퇴원·휴원인 학생은 재원에서 뺀다.
+  // 반 명단 이름으로 학생 명단의 실제 학생을 찾아 그 학생 기준으로 겹침만 없앤다 (그달에 다닌 학생은 퇴원·휴원했어도 그달 인원에 그대로 센다).
   // (명단이 아예 없는, 인원수만 적어둔 예전 자료에 한해서만 count로 보충)
   const seen=new Set(); let n=0;
   d.forEach(c=>{
@@ -15820,7 +15814,6 @@ function autoJae(a,m){
       let st=null; try{ st=matchStudentByRosterName(a,nm,c.name); }catch(e){}
       const key=st?'id:'+st.id:'nm:'+String(nm).trim();
       if(seen.has(key)) return; seen.add(key);
-      if(st && enrGoneAt(st,m)) return;
       n++;
     });
   });
