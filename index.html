@@ -2704,23 +2704,43 @@ function roSchoolOpen(){
   const groups=Object.values(G).sort((x,y)=>(x.sc.endsWith('고')-y.sc.endsWith('고'))||x.sc.localeCompare(y.sc,'ko')||String(x.g).localeCompare(String(y.g)));
   const nowCls=st=>stuMbsOn(st,t).map(mb=>mbClassIn(a,m0,mb)).filter(Boolean).map(c=>c.name).join(', ');
   const opt=(sel)=>'<option value=""></option>'+live.map(c=>`<option value="${esc(c._id)}"${sel===c._id?' selected':''}>${esc(c.name)}</option>`).join('');
-  const ov=bkModal('🏫 학교별 내신 기간',`<div style="font-size:.8rem;color:var(--sub);line-height:1.6">학생 명단의 <b>학교·학년</b>으로 묶었어요. 줄마다 시험 기간과 내신반을 고르면 그 학생들이 그 기간 동안 내신반에만 나와요(기간이 끝나면 저절로 원래 반). A반·B반을 고르면 학생마다 예전 반 이름(…A/…B)으로 나눠 두었어요. ▸를 눌러 학생별로 A·B를 바꾸거나 뺄 수 있어요(B반을 안 고르면 모두 A반).</div>
-    <div style="max-height:56vh;overflow:auto;border:1px solid #d0d5dd">${groups.map((gr,i)=>`<div data-rsg="${i}" style="border-top:1px solid #eef0f3;padding:6px 8px">
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem"><button type="button" class="btn small" data-rst="${i}">▸</button><b style="min-width:110px">${esc(gr.sc)} ${esc(gr.g?gr.g+'학년':'학년?')}</b><span style="color:var(--sub)">${gr.list.length}명</span>
-        <input type="date" data-rsf="${i}"> ~ <input type="date" data-rsto="${i}"> A반 <select data-rsc="${i}">${opt('')}</select> B반 <select data-rscb="${i}">${opt('')}</select> <span data-rsn="${i}" style="color:var(--sub);font-size:.78rem"></span>
-        <label title="체크하면 내신 기간에도 일반반에 같이 나와요"><input type="checkbox" data-rsb="${i}"> 일반반도 같이</label></div>
-      <div data-rsd="${i}" style="display:none;margin:6px 0 0 34px">${gr.list.map((st,j)=>`<div style="display:flex;gap:8px;align-items:center;font-size:.82rem;padding:1px 0"><span style="min-width:130px">${esc(roStuLabel(st))}</span><span style="color:var(--sub);min-width:70px">${esc(nowCls(st)||'반 없음')}</span><select data-rss="${i}:${j}"><option value="A"${roGuessAB(st)==='A'?' selected':''}>A반</option><option value="B"${roGuessAB(st)==='B'?' selected':''}>B반</option><option value="-">빼기</option>${live.map(c=>`<option value="${esc(c._id)}">${esc(c.name)}</option>`).join('')}</select></div>`).join('')}</div></div>`).join('')}</div>
-    ${odd.length?`<div style="font-size:.8rem;color:#8a5a00">학교가 비었거나 알아보기 어려운 학생 ${odd.length}명: ${odd.map(st=>esc(st.nameKo)+(st.school?'('+esc(st.school)+')':'')).join(', ')} — 학생 명단에서 학교를 고치면 여기에 나와요.</div>`:''}
+  const css=`<style>#rsW{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto;padding:2px}
+#rsW .card{border:1px solid #e4e7ec;border-radius:12px;padding:12px 14px;background:#fff;transition:border-color .15s,box-shadow .15s}
+#rsW .card.on{border-color:#1f7a4d;box-shadow:0 0 0 3px rgba(31,122,77,.10)}
+#rsW .hd{display:flex;align-items:center;gap:8px}#rsW .ttl{font-weight:800;font-size:.95rem}
+#rsW .cnt{font-size:.72rem;font-weight:700;color:#475467;background:#f2f4f7;border-radius:999px;padding:2px 8px}
+#rsW .ab{margin-left:auto;font-size:.74rem;color:#667085}
+#rsW .row{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 10px;align-items:center;margin-top:10px;font-size:.8rem;color:#475467}
+#rsW .row input[type=date],#rsW .row select{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;color:#101828;background:#fff}
+#rsW .tagA,#rsW .tagB{display:inline-block;min-width:18px;text-align:center;font-weight:800;font-size:.72rem;border-radius:6px;padding:1px 5px;color:#fff}
+#rsW .tagA{background:#2563eb}#rsW .tagB{background:#ea7a1a}
+#rsW .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#rsW .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #e4e7ec;border-radius:999px;padding:3px 10px 3px 4px;font-size:.8rem;background:#f9fafb;cursor:pointer;user-select:none}
+#rsW .chip .k{min-width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:800;color:#fff}
+#rsW .chip[data-v=A] .k{background:#2563eb}#rsW .chip[data-v=B] .k{background:#ea7a1a}
+#rsW .chip[data-v="-"]{opacity:.45;text-decoration:line-through}#rsW .chip[data-v="-"] .k{background:#98a2b3}
+#rsW .chip small{color:#98a2b3}#rsW .both{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:.78rem;color:#475467}
+#rsTip{font-size:.8rem;color:#475467;line-height:1.6;background:#f6fef9;border:1px solid #d1fadf;border-radius:10px;padding:8px 12px}</style>`;
+  const ov=bkModal('🏫 학교별 내신 기간',css+`<div id="rsTip">시험 기간과 <span class="tagA" style="background:#2563eb;color:#fff;border-radius:6px;padding:1px 5px;font-weight:800;font-size:.72rem">A</span> <span style="background:#ea7a1a;color:#fff;border-radius:6px;padding:1px 5px;font-weight:800;font-size:.72rem">B</span> 내신반을 고르면, 그 기간엔 내신반에만 나오고 끝나면 원래 반으로 돌아가요. 학생 이름표를 누르면 <b>A → B → 빼기</b> 순서로 바뀌어요.</div>
+    <div id="rsW">${groups.map((gr,i)=>`<div class="card" data-rsg="${i}">
+      <div class="hd"><span class="ttl">${esc(gr.sc)} ${esc(gr.g?gr.g+'학년':'')}</span><span class="cnt">${gr.list.length}명</span><span class="ab" data-rsn="${i}"></span></div>
+      <div class="row"><span>시작</span><input type="date" data-rsf="${i}"><span>끝</span><input type="date" data-rsto="${i}">
+        <span><span class="tagA">A</span> 반</span><select data-rsc="${i}">${opt('')}</select><span><span class="tagB">B</span> 반</span><select data-rscb="${i}">${opt('')}</select></div>
+      <div class="chips">${gr.list.map((st,j)=>`<span class="chip" data-rss="${i}:${j}" data-v="${roGuessAB(st)}" title="지금 반: ${esc(nowCls(st)||'없음')}"><span class="k"></span>${esc(st.nameKo)} <small>${esc(nowCls(st)||'')}</small></span>`).join('')}</div>
+      <label class="both" title="체크하면 내신 기간에도 일반반 명단·출석부에 같이 나와요"><input type="checkbox" data-rsb="${i}"> 내신 기간에도 일반반 수업을 같이 들어요</label></div>`).join('')}</div>
+    ${odd.length?`<div style="font-size:.78rem;color:#8a5a00;background:#fffaeb;border:1px solid #fedf89;border-radius:10px;padding:8px 12px">학교가 비어 있는 학생 ${odd.length}명: <b>${odd.map(st=>esc(st.nameKo)+(st.school?'('+esc(st.school)+')':'')).join(', ')}</b> · 학생 명단에서 학교를 적으면 여기에 나와요.</div>`:''}
     <div id="rsMsg" style="font-size:.8rem;font-weight:700;min-height:1.2em"></div>`,()=>{ go(); return false; },'적용');
-  ov.firstElementChild.style.maxWidth='760px';
+  ov.firstElementChild.style.maxWidth='720px';
   const q=s=>ov.querySelector(s), msg=(x,bad)=>{ const e=q('#rsMsg'); e.textContent=x; e.style.color=bad?'#c0392b':'var(--pri)'; };
-  const cnt=()=>groups.forEach((gr,i)=>{ let A=0,B=0; gr.list.forEach((st,j)=>{ const v=q(`[data-rss="${i}:${j}"]`).value; if(v==='A') A++; else if(v==='B') B++; }); q(`[data-rsn="${i}"]`).textContent='A '+A+' · B '+B; });
-  ov.querySelectorAll('[data-rss]').forEach(x=>x.onchange=cnt); cnt();
-  ov.querySelectorAll('[data-rst]').forEach(b=>b.onclick=()=>{ const d=q(`[data-rsd="${b.dataset.rst}"]`); const open=d.style.display==='none'; d.style.display=open?'':'none'; b.textContent=open?'▾':'▸'; });
+  const cnt=()=>groups.forEach((gr,i)=>{ let A=0,B=0; gr.list.forEach((st,j)=>{ const v=q(`[data-rss="${i}:${j}"]`).dataset.v; if(v==='A') A++; else if(v==='B') B++; });
+    q(`[data-rsn="${i}"]`).innerHTML=`<span class="tagA">A</span> ${A}명 · <span class="tagB">B</span> ${B}명`;
+    const on=!!(q(`[data-rsc="${i}"]`).value||q(`[data-rscb="${i}"]`).value); q(`[data-rsg="${i}"]`).classList.toggle('on',on); });
+  ov.querySelectorAll('[data-rss]').forEach(x=>{ x.querySelector('.k').textContent=x.dataset.v==='-'?'–':x.dataset.v; x.onclick=()=>{ const nx={A:'B',B:'-','-':'A'}[x.dataset.v]||'A'; x.dataset.v=nx; x.querySelector('.k').textContent=nx==='-'?'–':nx; cnt(); }; });
+  ov.querySelectorAll('[data-rsc],[data-rscb]').forEach(x=>x.onchange=cnt); cnt();
   const go=async()=>{
     const plan=[]; let bad='';
     groups.forEach((gr,i)=>{ const f=q(`[data-rsf="${i}"]`).value, tt=q(`[data-rsto="${i}"]`).value, cA=q(`[data-rsc="${i}"]`).value, cB=q(`[data-rscb="${i}"]`).value, both=q(`[data-rsb="${i}"]`).checked;
-      const per=gr.list.map((st,j)=>({st, v:q(`[data-rss="${i}:${j}"]`).value}));
+      const per=gr.list.map((st,j)=>({st, v:q(`[data-rss="${i}:${j}"]`).dataset.v}));
       const pick=v=>v==='A'?(cA||cB):v==='B'?(cB||cA):(v==='-'?'':v);
       if(!cA && !cB && !per.some(p=>p.v.length>1)) return;
       if(!f||!tt||tt<f){ bad=bad||(gr.sc+' '+gr.g+'학년: 시작·끝 날짜를 골라 주세요'); return; }
@@ -2745,25 +2765,44 @@ function roOpen(){
   studs.filter(st=>!nowCls(st).length).forEach(st=>rows.push({st,c:''}));
   const opt='<option value=""></option>'+live.map(c=>`<option value="${esc(c._id)}">${esc(c.name)}</option>`).join('');
   const pend=roPending(a);
-  const ov=bkModal('🧭 반 개편·내신반',`<div style="font-size:.8rem;color:var(--sub);line-height:1.6"><b>새 반</b> 칸에서 반을 고른 학생만 바뀌어요. 같은 학생이 두 줄이면 두 반에 다니는 학생이에요. <button type="button" class="btn small" id="roSch">🏫 학교별 내신 기간</button></div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.85rem">
-      <label><input type="radio" name="roK" value="g" checked> 반 옮기기</label><label><input type="radio" name="roK" value="n"> 내신반 기간</label>
-      <label>시작 <input type="date" id="roF" value="${t}"></label><label id="roTL" style="display:none">끝 <input type="date" id="roT"></label>
+  const css=`<style>#roW .seg{display:inline-flex;border:1px solid #d0d5dd;border-radius:10px;overflow:hidden}
+#roW .seg label{padding:7px 14px;font-size:.84rem;font-weight:700;color:#475467;cursor:pointer;background:#fff}
+#roW .seg input{display:none}#roW .seg label:has(input:checked){background:#1f7a4d;color:#fff}
+#roW .panel{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:#f8fafc;border:1px solid #eaecf0;border-radius:12px;padding:10px 12px;font-size:.82rem;color:#475467}
+#roW .panel input[type=date],#roW .panel select{padding:6px 8px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;color:#101828;background:#fff}
+#roW .list{max-height:44vh;overflow:auto;border:1px solid #eaecf0;border-radius:12px}
+#roW table{border-collapse:collapse;width:100%;font-size:.85rem}
+#roW tr.g td{background:#f2f4f7;font-weight:800;font-size:.76rem;color:#344054;padding:6px 12px;position:sticky;top:0}
+#roW tr.s td{padding:5px 12px;border-top:1px solid #f2f4f7}#roW tr.s.pick td{background:#ecfdf3}
+#roW tr.s select{width:100%;padding:5px 8px;border:1px solid #d0d5dd;border-radius:8px;font:inherit;background:#fff}
+#roW tr.s.pick select{border-color:#1f7a4d;font-weight:700;color:#1f7a4d}
+#roW .en{color:#98a2b3;font-size:.78rem}
+#roW .pend{display:flex;flex-wrap:wrap;gap:6px}#roW .pc{display:inline-flex;align-items:center;gap:6px;border:1px solid #eaecf0;border-radius:999px;padding:3px 4px 3px 10px;font-size:.78rem;background:#fff}
+#roW .pc .bd{font-size:.68rem;font-weight:800;border-radius:6px;padding:1px 6px;color:#fff;background:#2563eb}#roW .pc .bd.n{background:#7c3aed}
+#roW .pc button{border:0;background:#f2f4f7;border-radius:999px;width:20px;height:20px;cursor:pointer;color:#667085}</style>`;
+  const groupsR=[]; rows.forEach((r,i)=>{ const k=r.c||'반 없음'; let g=groupsR.find(x=>x.k===k); if(!g){ g={k,list:[]}; groupsR.push(g); } g.list.push(i); });
+  const ov=bkModal('🧭 반 개편·내신반',css+`<div id="roW" style="display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="seg"><label><input type="radio" name="roK" value="g" checked>반 옮기기</label><label><input type="radio" name="roK" value="n">내신반 기간</label></div>
+      <button type="button" class="btn small" id="roSch" style="margin-left:auto">🏫 학교별 내신 기간</button></div>
+    <div class="panel"><label>시작 <input type="date" id="roF" value="${t}"></label><label id="roTL" style="display:none">끝 <input type="date" id="roT"></label>
       <label id="roBL" style="display:none" title="체크하면 내신 기간에도 일반반 명단·출석부에 같이 나와요"><input type="checkbox" id="roB"> 일반반 수업도 같이 들음</label>
-      <label style="margin-left:auto">보기 <select id="roFil"><option value="">전체 반</option>${[...new Set(rows.map(r=>r.c||'반 없음'))].map(n=>`<option>${esc(n)}</option>`).join('')}</select></label></div>
-    <div style="max-height:46vh;overflow:auto;border:1px solid #d0d5dd"><table style="border-collapse:collapse;width:100%;font-size:.85rem"><thead><tr style="background:#1f7a4d;color:#fff;position:sticky;top:0"><th style="padding:4px 8px;text-align:left;color:#fff">지금 반</th><th style="padding:4px 8px;text-align:left;color:#fff">학생</th><th style="padding:4px 8px;width:38%;color:#fff">새 반</th></tr></thead><tbody>
-    ${rows.map((r,i)=>`<tr data-roc="${esc(r.c||'반 없음')}" style="border-top:1px solid #eef0f3"><td style="padding:3px 8px;color:var(--sub)">${esc(r.c||'반 없음')}</td><td style="padding:3px 8px">${esc(roStuLabel(r.st))}</td><td style="padding:2px 4px"><select data-roi="${i}" style="width:100%">${opt}</select></td></tr>`).join('')}</tbody></table></div>
-    ${pend.length?`<div style="font-size:.82rem"><b>예정·진행 중</b> <span style="color:var(--sub)">(✕를 누르면 취소)</span><div style="display:flex;flex-direction:column;gap:3px;margin-top:4px">${pend.map((p,j)=>{ const c=mbClassIn(a,(p.mb.f&&p.mb.f.slice(0,7)>m0)?p.mb.f.slice(0,7):m0,p.mb); return `<div>${esc(p.st.nameKo)} → <b>${esc(c?c.name:p.mb.n)}</b> ${p.mb.k==='n'?'내신 ':''}${esc(p.mb.f||'')}${p.mb.t?' ~ '+esc(p.mb.t):'부터'}${p.mb.both?' · 일반반도 같이':''} <button type="button" class="btn small" data-rox="${j}">✕</button></div>`; }).join('')}</div></div>`:''}
-    <div id="roMsg" style="font-size:.8rem;font-weight:700;min-height:1.2em"></div>`,()=>{ go(); return false; },'적용');
+      <label style="margin-left:auto">보기 <select id="roFil"><option value="">전체 반</option>${groupsR.map(g=>`<option>${esc(g.k)}</option>`).join('')}</select></label></div>
+    <div style="font-size:.78rem;color:#667085">새 반을 고른 학생만 바뀌어요. 두 반에 다니는 학생은 두 반 아래에 모두 나와요. <b id="roCnt" style="color:#1f7a4d"></b></div>
+    <div class="list"><table><tbody>${groupsR.map(g=>`<tr class="g" data-roc="${esc(g.k)}"><td colspan="2">${esc(g.k)} · ${g.list.length}명</td></tr>`+g.list.map(i=>{ const r=rows[i]; return `<tr class="s" data-roc="${esc(g.k)}"><td>${esc(r.st.nameKo)} ${r.st.nameEn?`<span class="en">${esc(r.st.nameEn)}</span>`:''}</td><td style="width:42%"><select data-roi="${i}">${opt}</select></td></tr>`; }).join('')).join('')}</tbody></table></div>
+    ${pend.length?(()=>{ const md=d=>d?Number(d.slice(5,7))+'/'+Number(d.slice(8,10)):''; const G=[]; pend.forEach((p,j)=>{ const c=mbClassIn(a,(p.mb.f&&p.mb.f.slice(0,7)>m0)?p.mb.f.slice(0,7):m0,p.mb); const nm=c?c.name:p.mb.n; const key=[p.mb.k,nm,p.mb.f,p.mb.t||'',p.mb.both?1:0].join('|'); let g=G.find(x=>x.key===key); if(!g){ g={key,p,nm,js:[]}; G.push(g); } g.js.push(j); });
+      return `<div style="font-size:.8rem;font-weight:800;color:#344054">예정·진행 중 <span style="font-weight:400;color:#98a2b3">✕를 누르면 그 묶음 취소</span></div><div style="display:flex;flex-direction:column;gap:6px">${G.map(g=>`<div class="pc" style="border-radius:12px;padding:8px 8px 8px 12px;align-items:flex-start;display:flex"><span class="bd ${g.p.mb.k==='n'?'n':''}">${g.p.mb.k==='n'?'내신':'이동'}</span><div style="flex:1"><b>${esc(g.nm)}</b> <span style="color:#667085">${md(g.p.mb.f)}${g.p.mb.t?' ~ '+md(g.p.mb.t):'부터'}${g.p.mb.both?' · 일반반도 같이':''} · ${g.js.length}명</span><div style="color:#98a2b3;margin-top:2px">${g.js.map(j=>esc(pend[j].st.nameKo)).join(', ')}</div></div><button type="button" data-rox="${g.js.join(',')}" title="취소">✕</button></div>`).join('')}</div>`; })():''}
+    <div id="roMsg" style="font-size:.8rem;font-weight:700;min-height:1.2em"></div></div>`,()=>{ go(); return false; },'적용');
+  setTimeout(()=>{ const upd=()=>{ let n=0; ov.querySelectorAll('[data-roi]').forEach(s=>{ const on=!!s.value; s.closest('tr').classList.toggle('pick',on); if(on) n++; }); const e=ov.querySelector('#roCnt'); if(e) e.textContent=n?n+'명 고름':''; }; ov.querySelectorAll('[data-roi]').forEach(s=>s.addEventListener('change',upd)); },0);
   ov.firstElementChild.style.maxWidth='640px';
   const $=s=>ov.querySelector(s), kind=()=>(ov.querySelector('[name=roK]:checked')||{}).value||'g', msg=(x,bad)=>{ const e=$('#roMsg'); e.textContent=x; e.style.color=bad?'#c0392b':'var(--pri)'; };
   $('#roSch').onclick=()=>{ ov.remove(); roSchoolOpen(); };
   $('#roFil').onchange=e=>{ const v=e.target.value; ov.querySelectorAll('[data-roc]').forEach(tr=>{ tr.style.display=(!v||tr.dataset.roc===v)?'':'none'; }); };
   ov.querySelectorAll('[name=roK]').forEach(r=>r.onchange=()=>{ const n=kind()==='n'; $('#roTL').style.display=n?'':'none'; $('#roBL').style.display=n?'':'none'; });
-  ov.querySelectorAll('[data-rox]').forEach(b=>b.onclick=()=>{ const p=pend[+b.dataset.rox]; if(!p||!confirm(p.st.nameKo+' 학생의 이 예정을 취소할까요?')) return;
-    const st=p.st; if(p.mb.k==='n' && p.mb.f && p.mb.f<=t) p.mb.t=ysAdd(t,-1); else { st.cls=st.cls.filter(x=>x!==p.mb);
+  ov.querySelectorAll('[data-rox]').forEach(b=>b.onclick=()=>{ const ps=b.dataset.rox.split(',').map(x=>pend[+x]).filter(Boolean); if(!ps.length||!confirm(ps.length+'명의 이 예정을 취소할까요?\n'+ps.map(p=>p.st.nameKo).join(', '))) return;
+    ps.forEach(p=>{ const st=p.st; if(p.mb.k==='n' && p.mb.f && p.mb.f<=t) p.mb.t=ysAdd(t,-1); else { st.cls=st.cls.filter(x=>x!==p.mb);
       if(p.mb.k==='g') st.cls.filter(x=>x.k==='g' && x.t===ysAdd(p.mb.f,-1)).forEach(x=>{ delete x.t; }); } // 미리 건 반 옮기기를 취소하면 옛 반은 계속
-    st.updatedAt=Date.now(); save(); ov.remove(); render(true); roOpen(); });
+      st.updatedAt=Date.now(); });
+    save(); ov.remove(); render(true); roOpen(); });
   const go=async()=>{
     const k=kind(), f=$('#roF').value, tt=$('#roT').value, both=$('#roB').checked;
     const pick=[...ov.querySelectorAll('[data-roi]')].map(s=>({r:rows[+s.dataset.roi], c:live.find(c=>c._id===s.value)})).filter(x=>x.c);
