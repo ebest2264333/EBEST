@@ -1163,6 +1163,92 @@ function reconcileClassRosters(){
   });
   return changed;
 }
+/* ---------- 🧭 반 소속: 학생 쪽 한 곳에만 기록 (2026-12-15 새 방식) ----------
+   예전엔 "학생이 어느 반인지"가 학생 명단의 반 칸, 달마다 반 카드의 이름 목록, 시간표 버전의 이동표 세 군데에 따로 적혀 있어서
+   기기 사이에 어긋나고 덮어써지면 옮긴 반이 되돌아갔다. 이제는 학생마다 소속 반 목록 st.cls 하나만 진짜로 본다.
+     st.cls = [{g:반 번호(gid), n:반 이름(보조), k:'g'일반|'n'내신, f:시작일, t:끝난날, both:내신 기간에도 일반반 같이}]
+   - 이번 달 반 카드의 이름 목록(c.students)과 학생 명단의 반 칸(st.className)은 여기서 계산해 채우는 "보기"다.
+   - 다른 화면이 반 카드 명단이나 반 칸을 직접 고치면(학생 추가·빼기·반 바꾸기·퇴원) 저장할 때 그 차이를 소속 기록으로 옮겨 적는다.
+   - 반 이름을 바꿔도 반 번호(gid)는 그대로라 학생을 옮길 일이 없다.
+   - 내신(k:'n') 소속이 그날 걸려 있으면 그 기간엔 일반반 소속은 잠시 멈춘다(both가 켜진 일반반만 같이 보임). 기간이 끝나면 자동으로 일반반만.
+   - 서버 최신본을 한 번이라도 받은 뒤에만 계산한다(옛 자료로 계산해 올리면 다시 되돌아가므로). */
+const MB_SINCE='2026-12-01'; // 이 날짜부터의 출석부는 소속 기록으로 명단을 정한다(그 전 날짜는 예전 방식 그대로)
+let mbReady=false, mbSnap=null;
+function mbFresh(){ mbReady=true; }
+function mbToday(){ const t=todayISO(), m0=effectiveCurrentMonth(); return t<m0+'-01' ? m0+'-01' : t; }
+function mbOn(mb,d){ return !!mb && (!mb.f||mb.f<=d) && (!mb.t||d<=mb.t); }
+function mbInMonth(mb,m){ return !!mb && (!mb.f||mb.f<=m+'-31') && (!mb.t||mb.t>=m+'-01'); }
+function mbLiveArr(a,m){ return (store.uploads[m+'|'+a]||[]).filter(c=>c && !c._deleted); }
+// 반 번호: 이번 달에 같은 이름의 반이 있으면 그 반의 _id를 쓴다(어느 기기에서 계산해도 똑같이 나오게)
+function mbGidOf(a,c){ if(c.gid) return c.gid; const m0=effectiveCurrentMonth(); const same=mbLiveArr(a,m0).find(x=>x.name===c.name && !!x.examOnly===!!c.examOnly); return (same&&(same.gid||same._id))||c._id; }
+function mbEnsureGids(){ let n=0; academies().forEach(a=>{ const m0=effectiveCurrentMonth();
+  Object.keys(store.uploads||{}).filter(k=>k.slice(8)===a && k.slice(0,7)>=m0).sort().forEach(k=>(store.uploads[k]||[]).forEach(c=>{ if(c && !c._deleted && !c.gid && c._id){ c.gid=mbGidOf(a,c); n++; } })); }); return n; }
+function mbClassIn(a,m,mb){ const arr=mbLiveArr(a,m); const ex=mb.k==='n';
+  return arr.find(c=>mb.g && (c.gid===mb.g)) || arr.find(c=>mb.g && c._id===mb.g) || arr.find(c=>c.name===mb.n && !!c.examOnly===ex) || null; }
+function mbSameClass(x,c){ return !!x && !!c && (x._id===c._id || (!!x.gid && x.gid===c.gid)); }
+// 그날 실제로 다니는 소속: 내신 소속이 걸려 있으면 일반반은 잠시 멈춤(both만 같이)
+function stuMbsOn(st,d){ const act=(st.cls||[]).filter(mb=>mbOn(mb,d)); if(act.some(mb=>mb.k==='n')) return act.filter(mb=>mb.k==='n'||mb.both); return act; }
+function mbEnd(st,mb,d){ const y=ysAdd(d,-1); if(mb.f && mb.f>=d){ st.cls=st.cls.filter(x=>x!==mb); } else mb.t=y; st.updatedAt=Date.now(); }
+function mbAdd(st,c,d,k){ st.cls=st.cls||[]; st.cls.push({g:c.gid||c._id, n:c.name, k:k||(c.examOnly?'n':'g'), f:d}); st.updatedAt=Date.now(); }
+// 날짜를 정해 반을 옮긴다(옛 반은 전날까지, 새 반은 그날부터). toC가 없으면 일반반 배정만 끝낸다
+function mbMove(st,fromName,toC,d){ if(!Array.isArray(st.cls)) return false; const a=st.academy, m=d.slice(0,7)<effectiveCurrentMonth()?effectiveCurrentMonth():d.slice(0,7);
+  if(toC && st.cls.some(mb=>!mb.t && mb.k==='g' && mbSameClass(mbClassIn(a,m,mb),toC))) return false;
+  st.cls.filter(mb=>mb.k==='g' && (!mb.t||mb.t>=d)).forEach(mb=>{ const c=mbClassIn(a,m,mb); if(!fromName || !c || c.name===fromName || !toC) mbEnd(st,mb,d); });
+  if(toC) mbAdd(st,toC,d,'g'); return true; }
+// 처음 한 번: 지금 이번 달 반 명단(+이번 달 반 이동 기록)으로 소속 기록을 만든다. 어느 기기에서 해도 같은 결과
+function mbMigrate(){ const m0=effectiveCurrentMonth(); let n=0;
+  (store.students||[]).forEach(st=>{ if(!st || st._deleted || Array.isArray(st.cls)) return; const a=st.academy; st.cls=[]; n++;
+    if(st.status==='퇴원') return;
+    const arr=mbLiveArr(a,m0).filter(c=>!c.examOnly);
+    const dup=(store.students||[]).filter(x=>x && !x._deleted && x.academy===a && x.nameKo===st.nameKo).length>1; // 동명이인은 학생 반 칸과 맞는 반만
+    let mine=arr.filter(c=>(c.students||[]).some(sn=>rosterNameMatchesStudent(sn,st.nameKo,st.nameEn) && matchStudentByRosterName(a,sn,c.name)===st) && (!dup || c.name===st.className || classNameCompatible(st.className,c.name)));
+    if(!mine.length && st.className){ const c=arr.find(x=>x.name===st.className)||arr.find(x=>classNameCompatible(st.className,x.name)); if(c) mine=[c]; }
+    const mv=(store.classMoves||[]).filter(x=>x && !x.deleted && x.a===a && x.name===st.nameKo && (x.month===m0 || String(x.date||'').slice(0,7)===m0)).sort((p,q)=>String(p.date).localeCompare(String(q.date))||(p.updatedAt||0)-(q.updatedAt||0));
+    mine.forEach(c=>{ const last=mv.filter(x=>x.to===c.name).pop(); st.cls.push({g:mbGidOf(a,c), n:c.name, k:'g', f:last&&last.date>m0+'-01'?last.date:''}); });
+    // 이번 달 중에 떠난 반: 그 전날까지 소속(지난 날짜 출석부가 맞게 나오도록)
+    const gone=new Set(); mv.forEach(x=>{ if(x.from && !mine.some(c=>c.name===x.from)) gone.add(x.from); });
+    gone.forEach(nm=>{ const c=arr.find(x=>x.name===nm); if(!c) return; const out=mv.filter(x=>x.from===nm).pop(); if(!out || !(out.date>m0+'-01')) return; st.cls.push({g:mbGidOf(a,c), n:c.name, k:'g', f:'', t:ysAdd(out.date,-1)}); });
+  }); return n; }
+function mbSnapTake(){ const m0=effectiveCurrentMonth(), r={}, cn={}, ss={};
+  academies().forEach(a=>mbLiveArr(a,m0).forEach(c=>{ r[a+'|'+c._id]=(c.students||[]).slice(); }));
+  (store.students||[]).forEach(st=>{ if(st && st.id){ cn[st.id]=st.className||''; ss[st.id]=st.status||'재원'; } });
+  mbSnap={m0, r, cn, ss}; }
+// 다른 화면이 고친 반 명단·반 칸·상태를 소속 기록으로 옮긴다
+function mbConvert(){ const S=mbSnap; if(!S || S.m0!==effectiveCurrentMonth()) return; const m0=S.m0, d=mbToday();
+  (store.students||[]).forEach(st=>{ if(!st || st._deleted || !Array.isArray(st.cls) || !(st.id in S.ss)) return;
+    const was=S.ss[st.id], now=st.status||'재원';
+    if(now==='퇴원' && was!=='퇴원'){ st.cls.filter(mb=>!mb.t||mb.t>=d).forEach(mb=>mbEnd(st,mb,d)); return; }
+    if(now==='퇴원') return;
+    if((st.className||'')!==S.cn[st.id]){ const nm=st.className||''; const c=nm?mbLiveArr(st.academy,m0).find(x=>!x.examOnly && x.name===nm):null;
+      if(!nm) mbMove(st,S.cn[st.id],null,d); else if(c) mbMove(st,S.cn[st.id],c,d); } });
+  academies().forEach(a=>mbLiveArr(a,m0).forEach(c=>{ const prev=S.r[a+'|'+c._id]||[], cur=c.students||[];
+    cur.filter(n=>!prev.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name); if(!st || !Array.isArray(st.cls) || st.status==='퇴원') return;
+      if(st.cls.some(mb=>!mb.t && mbSameClass(mbClassIn(a,m0,mb),c))) return; mbAdd(st,c,d); });
+    prev.filter(n=>!cur.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name); if(!st || !Array.isArray(st.cls) || (st.status||'재원')!=='재원') return;
+      st.cls.filter(mb=>!mb.t && mbSameClass(mbClassIn(a,m0,mb),c)).forEach(mb=>mbEnd(st,mb,d)); }); })); } // 끝날 날이 이미 정해진 소속(날짜 정한 이동)은 건드리지 않는다
+// 소속 기록 → 이번 달 반 카드 명단·학생 반 칸 (보기라서 수정 시각은 건드리지 않는다)
+function mbDerive(){ const m0=effectiveCurrentMonth(), today=mbToday(); let ch=0;
+  academies().forEach(a=>{ const arr=mbLiveArr(a,m0); if(!arr.length) return;
+    const studs=(store.students||[]).filter(st=>st && !st._deleted && st.academy===a && Array.isArray(st.cls));
+    const inMonth=st=>{ const s=st.status||'재원'; if(s==='퇴원') return false; if(s==='휴원') return !!(st.returnDate && st.returnDate<=m0+'-31'); return true; };
+    arr.forEach(c=>{ if(c.examOnly) return; // 내신 전용반 명단은 [🎓 내신] 탭에서 따로 관리(2단계)
+      const want=studs.filter(st=>inMonth(st) && stuMbsOn(st,today).some(mb=>mbSameClass(mbClassIn(a,m0,mb),c))); // 반 카드 명단은 '오늘' 소속(지난 날짜는 출석부에서 날짜별로 계산)
+      const cur=c.students||[];
+      const out=cur.filter(n=>{ const st=matchStudentByRosterName(a,n,c.name); return !st || !Array.isArray(st.cls) ? !(st&&st.status==='퇴원') : want.includes(st); });
+      want.forEach(st=>{ if(!out.some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name)===st) && !out.includes(st.nameKo)) out.push(st.nameKo); });
+      if(out.length!==cur.length || out.some((x,i)=>x!==cur[i])){ c.students=out; c.count=out.length; ch++; } });
+    studs.forEach(st=>(st.cls||[]).forEach(mb=>{ const c=mbClassIn(a,m0,mb); if(c){ if(mb.n!==c.name) mb.n=c.name; if(!mb.g) mb.g=c.gid||c._id; } }));
+    studs.forEach(st=>{ if((st.status||'재원')==='퇴원'){ return; } const reg=(st.cls||[]).filter(mb=>mb.k==='g' && mbOn(mb,today)); const cs=reg.map(mb=>mbClassIn(a,m0,mb)).filter(Boolean);
+      const c=cs.find(x=>x.name===st.className)||cs[0];
+      if(c && st.className!==c.name){ st.className=c.name; ch++; } });
+  });
+  return ch; }
+// 서버 자료를 합친 직후: 소속 기록으로 명단을 다시 계산하고 기준을 새로 잡는다(합친 명단 변화를 '내가 고친 것'으로 오해하지 않게)
+function mbAfterRemote(doSave){ if(mbSnap!==null || !(store.students||[]).length) return; try{ const before=JSON.stringify([store.uploads,store.students]); mbTick(); if(doSave && JSON.stringify([store.uploads,store.students])!==before) save(); }catch(e){ console.error('반 소속 계산 오류', e); } }
+setTimeout(()=>{ try{ if(!syncOn()){ mbReady=true; mbTick(); } }catch(e){} },0);
+function mbTick(){ if(!mbReady){ if(syncOn()) return; mbReady=true; }
+  if(!(store.students||[]).length) return;
+  mbEnsureGids(); mbMigrate(); mbConvert(); mbDerive(); mbSnapTake(); }
 if(!store.admissionConsults) store.admissionConsults=[];
 if(!store.wordTests) store.wordTests=[];
 if(!store.sharedAt) store.sharedAt=0;
@@ -1284,6 +1370,7 @@ let syncSnap=null;
 setTimeout(()=>{ if(!syncSnap){ syncSnap={}; REPLACE_FIELDS.forEach(f=>{ syncSnap[f]=JSON.stringify(store[f]); }); } },0);
 function save(){ window.__saveSeq=(window.__saveSeq||0)+1;
   subjCaseNormalize();
+  try{ mbTick(); }catch(e){ console.error('반 소속 계산 오류', e); }
   // 어떤 값이든 바뀌면 그 즉시 이 기기에 저장되고, 곧바로 서버로도 올라간다(글자 하나만 고쳐도 반영)
   // [수정] 예전엔 저장할 때마다 REPLACE_FIELDS 전부를 "방금 편집함"으로 찍어버려서, 그 항목을 전혀
   // 건드리지 않은 저장(예: 다른 화면 클릭)까지도 "이 기기가 제일 최신"으로 착각하게 만들었다.
@@ -1665,6 +1752,7 @@ function repMerge2(l,r){
 }
 function repApplyRemote(f, rv, rStamp, needPush){
   if(!REP_MERGE.includes(f)) return false;
+  mbSnap=null; // 서버에서 받은 명단 변화는 '이 기기에서 고친 것'으로 옮겨 적지 않는다
   store.fieldStamps=store.fieldStamps||{}; syncSnap=syncSnap||{};
   const b=repB()[f];
   if(b===undefined){
@@ -1686,7 +1774,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026121501;
+const APP_BUILD=2026121502;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -1785,6 +1873,7 @@ async function pushShared(){
       });
       pruneCalendarTombstones();
       delta.commit();
+      if(mbReady) mbAfterRemote(false);
     }
     // 서버에 있는 내용과 달라진 항목만 골라서 올린다
     const sh=(store.syncHash=store.syncHash||{}), seen=(store.fieldVerSeen=store.fieldVerSeen||{});
@@ -1986,6 +2075,7 @@ async function pullShared(silent, force){
         if(!silent) toast('☁ 학원 자료 자동 적용됨');
       }
     }
+    mbFresh(); mbAfterRemote(true);
   }catch(e){
     console.warn('sync pull 실패', e);
     const isNewErr = lastSyncError!==e.message; // 같은 오류가 5초마다 반복 표시되어 계속 뜨는 것처럼 보이지 않도록, 오류 내용이 바뀔 때만 알림을 띄운다
@@ -2119,7 +2209,7 @@ async function refreshReplaceFieldsFromServer(fields){
     if(!fs) return;
     const lStamps=store.fieldStamps||{};
     const need=(fields||REPLACE_FIELDS).filter(f=>(fs[f]||0) > (lStamps[f]||0));
-    if(!need.length) return;
+    if(!need.length){ mbFresh(); return; }
     const vals=await Promise.all(need.map(f=>fbGet('/shared/'+f, 12000))); // 필요한 항목만 받아온다
     need.forEach((f,i)=>{
       if(vals[i]==null) return;
@@ -2130,6 +2220,7 @@ async function refreshReplaceFieldsFromServer(fields){
       syncSnap=syncSnap||{}; syncSnap[f]=JSON.stringify(vals[i]);
       store.syncHash=store.syncHash||{}; store.syncHash[f]=remoteHash(vals[i]);
     });
+    mbFresh(); mbAfterRemote(false);
   }catch(e){ /* 네트워크 문제면 그냥 이 기기에 있는 최신본으로 계속 진행 */ }
 }
 let syllabusSyncBusy=false, lastSylSyncAt=0;
@@ -2420,11 +2511,20 @@ function activeStudentsForDate(c, dateStr){
   // 날짜 기준 명단: 현재 명단에서 "그 날짜 이후에 일어난 반 이동"을 거꾸로 되돌려 계산한다
   // (이동일 이전 날짜에는 옛 반에 그대로 있고, 새 반에는 이동일부터 들어온다)
   let list=activeStudents(c);
+  // 새 방식: 소속 기록이 있는 학생은 그날 소속(내신 기간이면 일반반은 잠시 멈춤)으로 정한다. 반 이동 기록을 거꾸로 따라가지 않는다
+  const ds0=String(dateStr||''); const gov=new Set();
+  if(ds0>=MB_SINCE){ const m=c._src||monthForDate(ds0);
+    list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(!st || !Array.isArray(st.cls)) return true; gov.add(n);
+      return stuMbsOn(st,ds0).some(mb=>{ const x=mbClassIn(c.academy,m,mb); return x && (x._id===c._id || (!!x.gid && x.gid===c.gid)); }); });
+    // 그날엔 이 반이었지만 지금은 옮겨 간 학생(반 카드 명단엔 없음)도 그날 출석부에는 넣는다
+    (store.students||[]).forEach(st=>{ if(!st || st._deleted || st.academy!==c.academy || !Array.isArray(st.cls) || st.status==='퇴원') return;
+      if(list.some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn))) return;
+      if(stuMbsOn(st,ds0).some(mb=>{ const x=mbClassIn(c.academy,m,mb); return x && (x._id===c._id || (!!x.gid && x.gid===c.gid)); })){ list=list.concat([st.nameKo]); gov.add(st.nameKo); } }); }
   const mvs=(store.classMoves||[]).filter(x=>x && !x.deleted && x.a===c.academy && x.date>String(dateStr||'') && (!c._src || c._src>=(x.month||'')) && (x.from===c.name||x.to===c.name))
     .sort((p,q)=>String(q.date).localeCompare(String(p.date)) || (q.updatedAt||0)-(p.updatedAt||0));
   // 되돌려 넣을 때, 그 날짜에 이미 퇴원한 학생은 넣지 않는다(예전엔 반 이동 기록만 보고 퇴원생을 옛 반 출석부에 다시 넣었다)
   const outBy=n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(!st||st.status!=='퇴원') return false; const od=stuOutDate(st); return !od || !dateStr || String(dateStr)>=od; };
-  mvs.forEach(x=>{ if(x.to===c.name) list=list.filter(n=>n!==x.name); if(x.from===c.name && !list.includes(x.name) && !outBy(x.name)) list=list.concat([x.name]); });
+  mvs.forEach(x=>{ if(gov.has(x.name) || (ds0>=MB_SINCE && (store.students||[]).some(st=>st&&!st._deleted&&st.academy===c.academy&&st.nameKo===x.name&&Array.isArray(st.cls)))) return; if(x.to===c.name) list=list.filter(n=>n!==x.name); if(x.from===c.name && !list.includes(x.name) && !outBy(x.name)) list=list.concat([x.name]); });
   // 휴원 중인 학생은 휴원이 시작된 날부터 출석부·숙제 체크 명단에서 뺀다 (그 전 날짜 기록은 그대로 남는다)
   const ds=String(dateStr||'');
   list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(st && st.startDate && ds && ds<st.startDate) return false; // 등원 시작일 전에는 명단에서 제외
@@ -2440,7 +2540,10 @@ function ttMoveStudent(a,name,fromCls,toCls,date,month){
   const st=matchStudentByRosterName(a,name,fromCls)||findStudentRecord(a,name,fromCls); if(!st) return false;
   if(st.status==='퇴원') return false; // 퇴원한 학생은 반 명단에 이름이 남아 있어도 옮기지 않는다(옮기면 새 반에 다시 나타남)
   const sm=state.month; state.month=month||sm;
-  try{ const old=fromCls||st.className||''; st.className=toCls||''; st.updatedAt=Date.now(); syncStudentClassRoster(st,old,null); }finally{ state.month=sm; }
+  try{ const old=fromCls||st.className||'';
+    // 새 방식: 날짜를 붙여 소속 기록에 적는다(옛 반은 전날까지, 새 반은 그날부터)
+    if(Array.isArray(st.cls)){ const m=month||effectiveCurrentMonth(); const toC=toCls?(store.uploads[m+'|'+a]||[]).find(c=>c&&!c._deleted&&!c.examOnly&&c.name===toCls):null; mbMove(st,old,toC,date||todayISO()); }
+    st.className=toCls||''; st.updatedAt=Date.now(); syncStudentClassRoster(st,old,null); }finally{ state.month=sm; }
   (store.classMoves=store.classMoves||[]).push({id:'cm'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),a,name:st.nameKo,from:fromCls||'',to:toCls||'',date:date||todayISO(),month:month||sm,updatedAt:Date.now()});
   return true;
 }
@@ -2575,6 +2678,56 @@ function brOpen(){
       save(); ov.remove(); render(true); toast('✅ '+C.length+'개 반을 바꿨어요');
     }catch(x){ console.error(x); msg('바꾸지 못했어요: '+(x&&x.message||x),true); }
     finally{ busy=false; }
+  };
+}
+/* ---------- 🧭 반 개편·내신반 (관리자·실장) ----------
+   학생마다 새 반을 고르고 날짜를 정해 한 번에 적용한다. 소속 기록(st.cls)에만 적으니 되돌아가지 않는다.
+   - 반 옮기기: 정한 날부터 새 반(옛 반은 전날까지). 미래 날짜로 미리 걸어 둘 수 있고, 그 날 전이면 아래 목록에서 취소된다.
+   - 내신반 기간: 시작~끝 동안만 그 반. 그동안 일반반은 잠시 멈춤(‘일반반도 같이’ 체크한 학생만 두 반 모두). 끝나면 저절로 일반반만. */
+function roStuLabel(st){ return st.nameKo+(st.nameEn?' ('+st.nameEn+')':''); }
+function roPending(a){ const t=mbToday(), out=[]; (store.students||[]).forEach(st=>{ if(!st||st._deleted||st.academy!==a||!Array.isArray(st.cls)) return;
+  st.cls.forEach((mb,i)=>{ if((mb.f && mb.f>t) || (mb.k==='n' && (!mb.t || mb.t>=t))) out.push({st,mb,i}); }); });
+  return out.sort((x,y)=>String(x.mb.f).localeCompare(String(y.mb.f))||x.st.nameKo.localeCompare(y.st.nameKo,'ko')); }
+function roOpen(){
+  if(!isAdminRole()) return; const a=academies().includes(state.ac)?state.ac:academies()[0], m0=effectiveCurrentMonth(), t=mbToday();
+  if(!mbReady){ alert('서버 최신 자료를 아직 받지 못했어요. 잠시 뒤 다시 눌러 주세요.'); return; }
+  const live=mbLiveArr(a,m0).filter(c=>!c.examOnly).sort((x,y)=>classOrderCmp(a,x.name,y.name)||String(x.name).localeCompare(String(y.name),'ko',{numeric:true}));
+  const studs=(store.students||[]).filter(st=>st&&!st._deleted&&st.academy===a&&(st.status||'재원')!=='퇴원'&&Array.isArray(st.cls));
+  const nowCls=st=>stuMbsOn(st,t).map(mb=>mbClassIn(a,m0,mb)).filter(Boolean).map(c=>c.name);
+  const rows=[]; live.forEach(c=>studs.filter(st=>nowCls(st).includes(c.name)).forEach(st=>rows.push({st,c:c.name})));
+  studs.filter(st=>!nowCls(st).length).forEach(st=>rows.push({st,c:''}));
+  const opt='<option value=""></option>'+live.map(c=>`<option value="${esc(c._id)}">${esc(c.name)}</option>`).join('');
+  const pend=roPending(a);
+  const ov=bkModal('🧭 반 개편·내신반',`<div style="font-size:.8rem;color:var(--sub);line-height:1.6"><b>새 반</b> 칸에서 반을 고른 학생만 바뀌어요. 같은 학생이 두 줄이면 두 반에 다니는 학생이에요.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.85rem">
+      <label><input type="radio" name="roK" value="g" checked> 반 옮기기</label><label><input type="radio" name="roK" value="n"> 내신반 기간</label>
+      <label>시작 <input type="date" id="roF" value="${t}"></label><label id="roTL" style="display:none">끝 <input type="date" id="roT"></label>
+      <label id="roBL" style="display:none" title="체크하면 내신 기간에도 일반반 명단·출석부에 같이 나와요"><input type="checkbox" id="roB"> 일반반 수업도 같이 들음</label>
+      <label style="margin-left:auto">보기 <select id="roFil"><option value="">전체 반</option>${[...new Set(rows.map(r=>r.c||'반 없음'))].map(n=>`<option>${esc(n)}</option>`).join('')}</select></label></div>
+    <div style="max-height:46vh;overflow:auto;border:1px solid #d0d5dd"><table style="border-collapse:collapse;width:100%;font-size:.85rem"><thead><tr style="background:#1f7a4d;color:#fff;position:sticky;top:0"><th style="padding:4px 8px;text-align:left;color:#fff">지금 반</th><th style="padding:4px 8px;text-align:left;color:#fff">학생</th><th style="padding:4px 8px;width:38%;color:#fff">새 반</th></tr></thead><tbody>
+    ${rows.map((r,i)=>`<tr data-roc="${esc(r.c||'반 없음')}" style="border-top:1px solid #eef0f3"><td style="padding:3px 8px;color:var(--sub)">${esc(r.c||'반 없음')}</td><td style="padding:3px 8px">${esc(roStuLabel(r.st))}</td><td style="padding:2px 4px"><select data-roi="${i}" style="width:100%">${opt}</select></td></tr>`).join('')}</tbody></table></div>
+    ${pend.length?`<div style="font-size:.82rem"><b>예정·진행 중</b> <span style="color:var(--sub)">(✕를 누르면 취소)</span><div style="display:flex;flex-direction:column;gap:3px;margin-top:4px">${pend.map((p,j)=>{ const c=mbClassIn(a,(p.mb.f&&p.mb.f.slice(0,7)>m0)?p.mb.f.slice(0,7):m0,p.mb); return `<div>${esc(p.st.nameKo)} → <b>${esc(c?c.name:p.mb.n)}</b> ${p.mb.k==='n'?'내신 ':''}${esc(p.mb.f||'')}${p.mb.t?' ~ '+esc(p.mb.t):'부터'}${p.mb.both?' · 일반반도 같이':''} <button type="button" class="btn small" data-rox="${j}">✕</button></div>`; }).join('')}</div></div>`:''}
+    <div id="roMsg" style="font-size:.8rem;font-weight:700;min-height:1.2em"></div>`,()=>{ go(); return false; },'적용');
+  ov.firstElementChild.style.maxWidth='640px';
+  const $=s=>ov.querySelector(s), kind=()=>(ov.querySelector('[name=roK]:checked')||{}).value||'g', msg=(x,bad)=>{ const e=$('#roMsg'); e.textContent=x; e.style.color=bad?'#c0392b':'var(--pri)'; };
+  $('#roFil').onchange=e=>{ const v=e.target.value; ov.querySelectorAll('[data-roc]').forEach(tr=>{ tr.style.display=(!v||tr.dataset.roc===v)?'':'none'; }); };
+  ov.querySelectorAll('[name=roK]').forEach(r=>r.onchange=()=>{ const n=kind()==='n'; $('#roTL').style.display=n?'':'none'; $('#roBL').style.display=n?'':'none'; });
+  ov.querySelectorAll('[data-rox]').forEach(b=>b.onclick=()=>{ const p=pend[+b.dataset.rox]; if(!p||!confirm(p.st.nameKo+' 학생의 이 예정을 취소할까요?')) return;
+    const st=p.st; if(p.mb.k==='n' && p.mb.f && p.mb.f<=t) p.mb.t=ysAdd(t,-1); else { st.cls=st.cls.filter(x=>x!==p.mb);
+      if(p.mb.k==='g') st.cls.filter(x=>x.k==='g' && x.t===ysAdd(p.mb.f,-1)).forEach(x=>{ delete x.t; }); } // 미리 건 반 옮기기를 취소하면 옛 반은 계속
+    st.updatedAt=Date.now(); save(); ov.remove(); render(true); roOpen(); });
+  const go=async()=>{
+    const k=kind(), f=$('#roF').value, tt=$('#roT').value, both=$('#roB').checked;
+    const pick=[...ov.querySelectorAll('[data-roi]')].map(s=>({r:rows[+s.dataset.roi], c:live.find(c=>c._id===s.value)})).filter(x=>x.c);
+    if(!pick.length){ msg('새 반을 고른 학생이 없어요.',true); return; }
+    if(!f){ msg('시작 날짜를 골라 주세요.',true); return; }
+    if(k==='n' && (!tt || tt<f)){ msg('내신반은 끝 날짜도 골라 주세요(시작 날짜보다 뒤).',true); return; }
+    if(!confirm(pick.length+'명을 '+(k==='n'?f+' ~ '+tt+' 내신반으로':f+'부터 새 반으로')+' 바꿀까요?\n\n'+pick.map(x=>x.r.st.nameKo+': '+(x.r.c||'반 없음')+' → '+x.c.name).join('\n'))) return;
+    if(syncOn()){ msg('서버 최신 자료를 받는 중…'); try{ await refreshReplaceFieldsFromServer(['uploads','students']); }catch(e){ msg('서버에 연결하지 못해서 바꾸지 않았어요.',true); return; } }
+    let n=0; pick.forEach(({r,c})=>{ const st=(store.students||[]).find(x=>x.id===r.st.id); if(!st||!Array.isArray(st.cls)) return;
+      if(k==='n'){ st.cls.push({g:c.gid||c._id, n:c.name, k:'n', f, t:tt, both:!!both}); st.updatedAt=Date.now(); n++; }
+      else if(mbMove(st, r.c||null, c, f)) n++; });
+    save(); ov.remove(); render(true); toast('✅ '+n+'명 반을 '+(k==='n'?'내신반 기간으로 정했어요':'바꿨어요'));
   };
 }
 function updateClassField(a,m,id,field,value){
@@ -4725,7 +4878,7 @@ function renderClass(list){
   let toolbar='';
   if(admin){
     toolbar=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-      ${academies().map(a=>`<button class="btn primary" data-addclass="${a}">+ ${AC[a].label} 새 반 추가</button>`).join('')}<button class="btn" data-bropen>✏️ 여러 반 이름 한 번에 바꾸기</button>
+      ${academies().map(a=>`<button class="btn primary" data-addclass="${a}">+ ${AC[a].label} 새 반 추가</button>`).join('')}<button class="btn" data-bropen>✏️ 여러 반 이름 한 번에 바꾸기</button><button class="btn" data-roopen>🧭 반 개편·내신반</button>
       <span style="font-size:.78rem;color:var(--sub);align-self:center">카드의 [✎ 편집]을 눌러 반이름·학생·교재를 바로 수정할 수 있어요</span>
     </div>`;
   }
@@ -22515,7 +22668,7 @@ document.getElementById('bellBtn').addEventListener('click',e=>{
   if(!open) renderBell();
   p.style.display=open?'none':'block';
 });
-document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-bropen]')) brOpen(); });
+document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('[data-bropen]')) brOpen(); if(e.target.closest&&e.target.closest('[data-roopen]')) roOpen(); });
 document.addEventListener('click',e=>{ if(!e.target.closest('#bellWrap')) document.getElementById('bellPanel').style.display='none'; });
 function cleanupStaleJasup2608(){
   if(store.zisupCleaned2608) return;
