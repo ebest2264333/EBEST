@@ -20128,6 +20128,7 @@ function renderEaView(){
       ? `<button class="btn small" id="eaBackToGroupBtn">◀ 전체 리포트로</button>`
       : `<button class="btn small" id="eaBackBtn">◀ 목록으로</button>`}
     ${entry?`<button class="btn small" id="eaEditFromViewBtn">✎ 수정</button>`:''}
+    ${entry?`<button class="btn small primary" id="eaPrintFromViewBtn" title="${showingStudent?'이 학생 리포트만 인쇄해요':'아래 인쇄 · 엑셀에 포함할 항목에서 고른 것만 인쇄해요'} · PDF로 받으려면 인쇄 창에서 대상을 PDF로 저장으로 고르세요">🖨 인쇄 · PDF</button>`:''}
   </div>`;
   if(!showingStudent && entry && (entry.students||[]).length) h+=eaPrintSelectorHTML(entry);
   h+=`<div style="max-width:820px;margin:0 auto">${showingStudent ? eaStudentReportBody(entry, sid) : eaReportBody(entry)}</div>`;
@@ -20348,6 +20349,16 @@ function bindExamAnalysis(){
     const back=v.querySelector('#eaBackBtn'); if(back) back.onclick=()=>{ state.eaMode='list'; render(true); };
     const backToGroup=v.querySelector('#eaBackToGroupBtn'); if(backToGroup) backToGroup.onclick=()=>{ state.eaStudentViewId=null; render(true); };
     const editBtn=v.querySelector('#eaEditFromViewBtn'); if(editBtn) editBtn.onclick=()=>{ eaEnterForm(state.eaViewId); render(true); };
+    // 리포트 바로 위 인쇄 버튼 — 맨 위 "인쇄 · PDF"와 같은 동작이고, PDF로 저장할 때 파일 이름이 학교·시험 이름이 되도록 잠깐 문서 제목을 바꾼다
+    const prBtn=v.querySelector('#eaPrintFromViewBtn'); if(prBtn) prBtn.onclick=()=>{
+      const e=eaFindActive(state.eaViewId); const old=document.title;
+      if(e){ const st=state.eaStudentViewId && (e.students||[]).find(s=>s.id===state.eaStudentViewId);
+        const t=[e.school,e.grade,e.examTitle,st&&st.name].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,' ').trim();
+        if(t) document.title=t; }
+      const restore=()=>{ document.title=old; window.removeEventListener('afterprint', restore); };
+      window.addEventListener('afterprint', restore); setTimeout(restore, 60000);
+      document.getElementById('printBtn').click();
+    };
     v.querySelectorAll('.eaStudentReportBtn').forEach(b=>b.onclick=()=>{ state.eaStudentViewId=b.dataset.sid; render(true); });
     // 🖨 인쇄 · 엑셀에 포함할 항목 선택 — 체크박스 상태를 state.eaPrintSel에 그대로 반영한다
     const printSelEl=v.querySelector('#eaPrintSel');
