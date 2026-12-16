@@ -934,7 +934,7 @@ if(!store.bookCfg) store.bookCfg={orderDay:20}; // 교재 재고 설정 — orde
 if(!store.bookBilling) store.bookBilling=[]; // 교재비 청구 완료 기록 {id,sk(학생키),upTo(이 시각까지 배부분 청구),amount,count,date,by,_deleted}
 if(!store.bookOrders) store.bookOrders=[]; // 주문 대기 {id,itemId,qty,date,eta,received,receivedAt,by,_deleted}
 if(!store.bookNeed) store.bookNeed={}; // 다음달 교재 소요 — {YYYY-MM: {반키|과목키: {teacher:true, by, at}}} 교사용 필요 체크
-if(!store.logos) store.logos={}; if(!store.walletLog) store.walletLog=[]; if(!store.walletTokens) store.walletTokens=[]; if(!store.walletRooms) store.walletRooms=[]; if(!store.walletPins) store.walletPins=[]; // 학원 화폐 내역·QR 코드·강의실 통장·아이 보내기 비밀번호
+if(!store.logos) store.logos={}; if(!store.walletLog) store.walletLog=[]; if(!store.walletTokens) store.walletTokens=[]; if(!store.walletRooms) store.walletRooms=[]; if(!store.walletPins) store.walletPins=[]; if(!store.walletGuests) store.walletGuests=[]; // 학원 화폐 내역·QR 코드·강의실 통장·아이 보내기 비밀번호
 if(!store.bookStock) store.bookStock=[]; // 교재 재고 품목 {id,academy,name,cat,min,base(기준일),_deleted}
 if(!store.bookStockLog) store.bookStockLog=[]; // 입고·출고 기록 {id,itemId,type:'in'|'out',qty,date,memo,by}
 if(!store.bookGiveLog) store.bookGiveLog=[]; // 교재 배부 내역(언제·누구에게·무슨 교재) — 같은 교재를 여러 번 배부해도 매번 남는다
@@ -1283,7 +1283,7 @@ if(!store.examAnalysis) store.examAnalysis=[]; // 내신 분석 — {id, academy
 if(!store.absentNotes) store.absentNotes={}; // 날짜별 결석생 요약의 '특이사항' 자유 메모 {YYYY-MM-DD: text}
 if(!store.passages || typeof store.passages!=='object' || Array.isArray(store.passages)) store.passages={}; // 지문 저장소 — {id:{id, kind:'tb'|'print'|'ext', grade, book, lesson, part, school, title, text, src, createdAt, updatedAt, updatedBy, _deleted}} · 원문 대조용 원문. id를 키로 쓰는 맵이라 바뀐 지문만 동기화됨
 if(!store.examTrends) store.examTrends=[]; // 동향 분석 리포트 — {id, academy, school, grade, title, memo, source:'ai'|'upload', entryIds, snaps, files, report:{headline,strategy,metrics,changes,teaching}, aiModel, createdAt, updatedAt, createdBy, _deleted} · 내신 분석 탭 안의 두 번째 탭, AI로 만든 리포트는 자동 저장
-const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','walletRooms','walletPins','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
+const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','walletRooms','walletPins','walletGuests','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
 // syllabus(실러버스)는 PDF/한글/워드 첨부가 커서 별도 경로(/syllabus)로, 낮은 빈도로만 동기화합니다 — 그래야 매 5초/매 입력마다 전체를 전송하지 않습니다.
 // 반 자료·학생 명단처럼 "삭제"가 중요한 항목은 병합하지 않고 통째로 교체한다(마지막 저장이 우선).
 // 병합 방식(mergeById)에는 삭제라는 개념이 없어서, 지운 반·학생이 다른 기기 자료와 합쳐지며 계속 되살아나기 때문.
@@ -23036,7 +23036,10 @@ function wlDept(s){
   if(!d){ const sc=String(s.school||'').trim(); d=sc.endsWith('초')?'초등':sc.endsWith('중')?'중등':sc.endsWith('고')?'고등':''; }
   return d;
 }
-function wlUnit(s){ const d=wlDept(s); if(!d) return null; if(d==='초등') return {name:'달러',sym:'$',dept:d}; return {name:'코인',sym:'',dept:d}; } // 초등부만 달러, 중등·고등부는 코인
+function wlUnit(s){ if(s&&s.guest) return {name:'달러',sym:'$',dept:'게스트'}; const d=wlDept(s); if(!d) return null; if(d==='초등') return {name:'달러',sym:'$',dept:d}; return {name:'코인',sym:'',dept:d}; } // 초등부만 달러, 중등·고등부는 코인
+// 달러 파티 게스트(학원 안 다니는 친구) — 학생 명단과 따로 store.walletGuests 에 둔다(재원생 수·학생 목록에 안 섞이게)
+function wlPerson(id){ return store.students.find(x=>x.id===id) || (store.walletGuests||[]).find(x=>x.id===id) || null; }
+function wlCls(s,m){ if(!s) return ''; if(s.guest) return '게스트'; return classNameInMonth(s,m)||''; }
 function wlEntries(sid){ return (store.walletLog||[]).filter(x=>!x._deleted && x.studentId===sid).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0)); }
 function wlBal(sid){ return wlEntries(sid).reduce((t,x)=>t+(x.type==='in'?1:-1)*(Number(x.amount)||0),0); }
 // 사유를 안 적으면 입력한 선생님의 담당 과목으로만 기록한다(과목을 못 찾으면 선생님 이름)
@@ -23172,10 +23175,10 @@ function wlHwAutoPub(){
 setInterval(wlHwAutoPub,60000);
 function wlPubData(s){
   const u=wlUnit(s)||{name:'',sym:''};
-  return {n:wlMask(s.nameKo), e:String(s.nameEn||'').trim(), ac:s.academy, u:u.name, s:u.sym, bal:wlBal(s.id), rec:wlEntries(s.id).slice(0,300).map(x=>({d:x.date,t:x.type,a:Number(x.amount)||0,r:wlLabel(x)})), tt:wlTimetable(s), hw:wlHomework(s), upd:new Date().toISOString()};
+  return {n:wlMask(s.nameKo), e:String(s.nameEn||'').trim(), ac:s.academy, u:u.name, s:u.sym, bal:wlBal(s.id), rec:wlEntries(s.id).slice(0,300).map(x=>({d:x.date,t:x.type,a:Number(x.amount)||0,r:wlLabel(x)})), tt:s.guest?null:wlTimetable(s), hw:s.guest?null:wlHomework(s), g:s.guest?1:0, upd:new Date().toISOString()};
 }
 async function wlPublish(sid){
-  const s=store.students.find(x=>x.id===sid); const tk=wlToken(sid,false);
+  const s=wlPerson(sid); const tk=wlToken(sid,false);
   if(!s || !tk || !syncOn()) return false;
   try{ const r=await fbFetch(wlDbBase()+'/wallet/'+tk+'.json?print=silent',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(wlPubData(s))},15000); return r.ok; }
   catch(e){ return false; }
@@ -23199,14 +23202,14 @@ function wlPublishSoon(sid){
   _wlTimers[sid]=setTimeout(async()=>{ if(!wlTokRec(sid)) return; const ok=await wlPublish(sid); if(!ok) toast('⚠ QR 화면(잔액) 갱신 실패 — 인터넷·서버 규칙(wallet 칸 열기)을 확인해주세요'); },400);
 }
 // 코인(중등·고등)은 잔액이 마이너스가 돼도 사용·수정·삭제할 수 있다 (달러(초등)는 기존처럼 0 아래로 못 내려감)
-function wlAllowNeg(sid){ const s=store.students.find(x=>x.id===sid); const u=s&&wlUnit(s); return !!(u && u.name==='코인'); }
+function wlAllowNeg(sid){ const s=wlPerson(sid); const u=s&&wlUnit(s); return !!(u && u.name==='코인'); }
 function wlAdd(sid,type,amount,reason,date){
-  const s=store.students.find(x=>x.id===sid); if(!s) return '학생을 찾을 수 없어요';
+  const s=wlPerson(sid); if(!s) return '학생을 찾을 수 없어요';
   amount=Math.floor(Number(amount)); if(!(amount>0)) return '금액을 1 이상의 숫자로 입력하세요';
   if(type==='out' && amount>wlBal(sid) && !wlAllowNeg(sid)) return '잔액이 부족해요 (현재 '+wlBal(sid).toLocaleString()+')';
   const lt=loginTeacher();
   store.walletLog=store.walletLog||[];
-  store.walletLog.push({id:genStudentId(), studentId:sid, academy:s.academy, date:date||todayISO(), type, amount, reason:String(reason||'').trim(), by:lt?lt.t.name:'관리자', subj:lt?wlSubjFor(s,lt):'', createdAt:Date.now(), updatedAt:Date.now()});
+  store.walletLog.push({id:genStudentId(), studentId:sid, academy:s.academy, date:date||todayISO(), type, amount, reason:String(reason||'').trim(), by:lt?lt.t.name:'관리자', subj:(lt&&!s.guest)?wlSubjFor(s,lt):'', createdAt:Date.now(), updatedAt:Date.now()});
   save(); wlPublishSoon(sid); return '';
 }
 function wlCanDel(x){ if(isAdminRole()) return true; const lt=loginTeacher(); return !!(lt && x.by===lt.t.name); }
@@ -23242,12 +23245,12 @@ function wlOverlay(html){
 }
 const WL_INP='width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.9rem';
 function wlOpenLedger(sid, type){
-  const s=store.students.find(x=>x.id===sid); if(!s) return;
+  const s=wlPerson(sid); if(!s) return;
   const u=wlUnit(s)||{name:'',sym:''}; 
   if(state.wlEditSid!==sid){ state.wlEditId=null; state.wlEditSid=sid; }
   const ents=wlEntries(sid); const bal=wlBal(sid);
   const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-      <div><b style="font-size:1.05rem">${wlName(s)}</b> <span style="color:var(--sub);font-size:.8rem">${esc(classNameInMonth(s,state.month)||'')}</span></div>
+      <div><b style="font-size:1.05rem">${wlName(s)}</b> <span style="color:var(--sub);font-size:.8rem">${esc(wlCls(s,state.month))}</span></div>
       <button class="btn small" data-wlclose>✕ 닫기</button></div>
     <div style="margin:10px 0;padding:12px;border-radius:12px;background:#f3f5fa;text-align:center">
       <div style="font-size:.78rem;color:var(--sub)">현재 잔액</div>
@@ -23446,17 +23449,17 @@ function wrRooms(){ return (store.walletRooms||[]).filter(r=>!r._deleted && (sta
 function wrPin(sid){ const r=(store.walletPins||[]).find(x=>x.id===sid); return r&&r.pin?String(r.pin):''; }
 function wrUrl(tk){ return location.origin+routeBase()+'room.html?r='+tk; }
 function wrEntries(roomId){ return (store.walletLog||[]).filter(x=>!x._deleted && x.roomId===roomId).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)); }
-function wrMonthSum(roomId,month){ const o={}; wrEntries(roomId).forEach(x=>{ if(String(x.date||'').slice(0,7)!==month) return; const s=store.students.find(y=>y.id===x.studentId); const u=(s&&wlUnit(s))||{name:'코인'}; o[u.name]=(o[u.name]||0)+(Number(x.amount)||0); }); return o; }
+function wrMonthSum(roomId,month){ const o={}; wrEntries(roomId).forEach(x=>{ if(String(x.date||'').slice(0,7)!==month) return; const s=wlPerson(x.studentId); const u=(s&&wlUnit(s))||{name:'코인'}; o[u.name]=(o[u.name]||0)+(Number(x.amount)||0); }); return o; }
 function wrSumTxt(o){ const k=Object.keys(o); return k.length?k.map(n=>`${n==='달러'?'💵':wlSymHtml({name:n})} ${o[n].toLocaleString()}`).join(' · '):'0'; }
 const WR_EASY=['0000','1111','2222','3333','4444','5555','6666','7777','8888','9999','1234','4321','0123','1212','1004','2580','0987','9876'];
 async function wrPut(path,val){ const r=await fbFetch(wlDbBase()+'/'+path+'.json?print=silent',{method:val===null?'DELETE':'PUT',headers:{'Content-Type':'application/json'},body:val===null?undefined:JSON.stringify(val)},15000); if(!r.ok) throw new Error('HTTP '+r.status); return true; }
 // 아이 비밀번호를 서버에 올린다 — 바꾸기 전 비밀번호(old)로 만든 칸은 지운다
 async function wrPublishPin(sid, oldPin, oldNameEn){
-  const s=store.students.find(x=>x.id===sid); if(!s || !syncOn()) return false;
+  const s=wlPerson(sid); if(!s || !syncOn()) return false;
   const tk=wlToken(sid,true); const pin=wrPin(sid); const en=String(s.nameEn||'').trim();
   try{
     if(oldPin){ const oh=await wrPayHash(s.academy, oldNameEn!=null?oldNameEn:en, oldPin); await wrPut('walletPay/'+oh+'/'+sid,null); }
-    if(pin && en){ const h=await wrPayHash(s.academy,en,pin); await wrPut('walletPay/'+h+'/'+sid,{c:classNameInMonth(s,todayISO().slice(0,7))||'',n:wlMask(s.nameKo),t:tk}); }
+    if(pin && en){ const h=await wrPayHash(s.academy,en,pin); await wrPut('walletPay/'+h+'/'+sid,{c:wlCls(s,todayISO().slice(0,7)),n:wlMask(s.nameKo),t:tk}); }
     await wlPublish(sid); return true;
   }catch(e){ return false; }
 }
@@ -23467,8 +23470,8 @@ async function wrPublishRoom(roomId, oldCode){
     await wrPut('walletRoom/'+r.token,{n:r.name,ac:r.academy,m:(r.menu||[]).filter(x=>x&&x.n&&x.p>0).map(x=>({n:x.n,p:x.p}))});
     if(oldCode && oldCode!==r.code) await wrPut('walletRoomLog/'+r.token+'/'+(await wrCodeHash(r.token,oldCode)),null);
     if(r.code){
-      const rec=wrEntries(roomId).slice(0,500).map(x=>{ const s=store.students.find(y=>y.id===x.studentId)||{}; const u=wlUnit(s)||{name:''};
-        return {d:x.date, tm:x.createdAt||0, e:String(s.nameEn||'').trim()||wlMask(s.nameKo), c:classNameInMonth(s,String(x.date||'').slice(0,7))||'', a:Number(x.amount)||0, u:u.name, r:String(x.reason||'')}; });
+      const rec=wrEntries(roomId).slice(0,500).map(x=>{ const s=wlPerson(x.studentId)||{}; const u=wlUnit(s)||{name:''};
+        return {d:x.date, tm:x.createdAt||0, e:String(s.nameEn||'').trim()||wlMask(s.nameKo), c:wlCls(s,String(x.date||'').slice(0,7)), a:Number(x.amount)||0, u:u.name, r:String(x.reason||'')}; });
       await wrPut('walletRoomLog/'+r.token+'/'+(await wrCodeHash(r.token,r.code)),{n:r.name,upd:new Date().toISOString(),rec});
     }
     return true;
@@ -23493,7 +23496,7 @@ async function wrProcess(){
         const lid='rq'+id;
         if((store.walletLog||[]).some(y=>y.id===lid)){ const e0=store.walletLog.find(y=>y.id===lid); res={ok:1,bal:wlBal(e0.studentId)}; }
         else{
-          const s=store.students.find(y=>y.id===x.k && !y._deleted); const pin=s?wrPin(s.id):'';
+          const s0=wlPerson(x.k); const s=(s0&&!s0._deleted)?s0:null; const pin=s?wrPin(s.id):'';
           const amt=Math.floor(Number(x.a));
           let ok=false; if(s && pin){ try{ ok=(await wrPayHash(s.academy,s.nameEn,pin))===x.h; }catch(e){} }
           if(!ok) res={err:'이름이나 비밀번호가 맞지 않아요.'};
@@ -23542,12 +23545,43 @@ function wrOpenAdd(){
     ov.remove(); render(true); wrOpenQr(r.id);
   };
 }
+/* 🎄 강의실 벽 포스터 — 디자인 9종(room-posters.js)을 강의실마다 하나씩. 기본은 이름의 숫자(1 강의실→1번 디자인), 강의실 QR 창에서 바꿀 수 있다 */
+const WR_POSTER_NAMES=['초록 눈밤','선물 포장','별밤 마을','리스','우표 카드','니트 스웨터','진저브레드','블랙 골드','눈 오는 낮'];
+function wrPosterIdx(r){
+  if(r && Number.isInteger(r.poster) && r.poster>=0 && r.poster<WR_POSTER_NAMES.length) return r.poster;
+  const m=/(\d+)/.exec(String((r&&r.name)||'')); if(m) return (Math.max(1,Number(m[1]))-1)%WR_POSTER_NAMES.length;
+  const i=wrRooms().slice().sort((x,y)=>String(x.name).localeCompare(String(y.name),'ko',{numeric:true})).findIndex(x=>x.id===(r&&r.id));
+  return Math.max(0,i)%WR_POSTER_NAMES.length;
+}
+function wrPosterName(r){ const m=/^\s*(\d+)\s*강의실\s*$/.exec(String(r.name||'')); return m?{num:m[1],label:'강의실'}:{num:esc(r.name||''),label:''}; }
+function wrPosterQr(url){ const q=qrcode(0,'M'); q.addData(url); q.make(); const n=q.getModuleCount(); let d='';
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(q.isDark(y,x)) d+=`M${x} ${y}h1v1h-1z`;
+  return fill=>`<svg viewBox="-2 -2 ${n+4} ${n+4}" width="100%" height="100%" role="img" aria-label="강의실 통장 QR 코드" shape-rendering="crispEdges"><path d="${d}" fill="${fill}"></path></svg>`; }
+let _wrPosterLoad=null;
+function wrLoadPosters(){ if(window.WR_POSTERS) return Promise.resolve(true); if(_wrPosterLoad) return _wrPosterLoad;
+  _wrPosterLoad=new Promise(res=>{ const sc=document.createElement('script'); sc.src=routeBase()+'room-posters.js?v='+Date.now(); sc.onload=()=>res(!!window.WR_POSTERS); sc.onerror=()=>{ _wrPosterLoad=null; res(false); }; document.head.appendChild(sc); });
+  return _wrPosterLoad; }
+async function wrPrintPosters(rooms){
+  rooms=(rooms||[]).filter(Boolean); if(!rooms.length) return;
+  const w=window.open('','_blank'); if(!w){ toast('팝업이 막혔어요 — 이 사이트의 팝업을 허용해 주세요'); return; }
+  w.document.write('<!doctype html><meta charset="utf-8"><title>강의실 포스터 준비 중…</title><p style="font-family:sans-serif;padding:30px">포스터 준비 중…</p>');
+  const ok=await wrLoadPosters(); if(!ok){ w.document.body.innerHTML='<p style="font-family:sans-serif;padding:30px">포스터 디자인을 못 불러왔어요. 인터넷 연결을 확인하고 다시 눌러 주세요.</p>'; return; }
+  const pages=rooms.map(r=>{ const nm=wrPosterName(r); const d=window.WR_POSTERS[wrPosterIdx(r)]; return `<div class="pg">${d.html({num:nm.num,label:nm.label,qr:wrPosterQr(wrUrl(r.token))})}</div>`; }).join('');
+  const title=rooms.length===1?`${esc(rooms[0].name)} 포스터`:`강의실 포스터 ${rooms.length}장`;
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${title}</title>${window.WR_POSTER_FONTS||''}<style>@page{size:A4;margin:0}html,body{margin:0;background:#888}.pg{width:794px;height:1123px;overflow:hidden;margin:16px auto;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}@media print{html,body{background:none}.pg{margin:0}.tip{display:none}}.tip{font-family:'Malgun Gothic',sans-serif;background:#fffbe6;padding:10px 14px;text-align:center;font-size:14px}</style></head><body><div class="tip">🖨 인쇄(Ctrl+P) → 용지 <b>A4</b> · 여백 <b>없음</b> · <b>배경 그래픽 켜기</b>로 뽑아 주세요.</div>${pages}<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),400))<\/script></body></html>`);
+  w.document.close();
+}
 function wrOpenQr(roomId){
-  const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return; const url=wrUrl(r.token);
+  const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return; const url=wrUrl(r.token); const admin=isAdminRole(); const cur=wrPosterIdx(r);
   const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🏫 ${esc(r.name)} 통장 QR</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
     <div style="width:230px;max-width:100%;margin:12px auto 0">${wlQrSvg(url)}</div>
     <input type="text" readonly value="${esc(url)}" onclick="this.select()" style="${WL_INP};margin-top:10px;font-size:.72rem">
-    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" id="wrCopy">📋 주소 복사</button><button class="btn small" id="wrPrint">🖨 인쇄</button></div>`);
+    <div style="margin-top:12px;font-size:.84rem;font-weight:700">🎄 벽 포스터 디자인</div>
+    <select id="wrPd" ${admin?'':'disabled'} style="${WL_INP};margin-top:4px">${WR_POSTER_NAMES.map((n,i)=>`<option value="${i}" ${i===cur?'selected':''}>${i+1}. ${esc(n)}</option>`).join('')}</select>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn small primary" id="wrPoster">🖨 벽 포스터 인쇄</button><button class="btn small" id="wrCopy">📋 주소 복사</button><button class="btn small" id="wrPrint">🖨 작은 QR 카드</button></div>`);
+  const sel=ov.querySelector('#wrPd'); if(sel) sel.onchange=()=>{ if(!admin) return; r.poster=Number(sel.value); r.updatedAt=Date.now(); save(); toast(`${r.name} 포스터: ${WR_POSTER_NAMES[r.poster]}`); };
+  ov.querySelector('#wrPoster').onclick=()=>wrPrintPosters([r]);
   ov.querySelector('#wrCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); }catch(e){ toast(url); } };
   ov.querySelector('#wrPrint').onclick=()=>{ const w=window.open('','_blank'); if(!w) return;
     w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.name)} 통장 QR</title><style>body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c2433;text-align:center}.c{margin:20mm auto;width:150mm;border:4px solid #0e9f6e;border-radius:10mm;padding:12mm}h1{font-size:30pt;margin:2mm 0 6mm}svg{width:95mm;height:95mm}p{font-size:16pt;font-weight:800;color:#0e9f6e;margin:6mm 0 0}small{display:block;font-size:11pt;color:#6b7690;margin-top:2mm}</style><div class="c"><div style="font-size:13pt;color:#6b7690;font-weight:700">E-BEST 학원 화폐</div><h1>🏫 ${esc(r.name)} 통장</h1>${wlQrSvg(url)}<p>폰으로 찍고 영어 이름과 비밀번호로 보내요</p><small>비밀번호는 원장님께 말해서 정해요</small></div><script>onload=()=>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
@@ -23558,9 +23592,9 @@ function wrOpenLedger(roomId){
   const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🏫 ${esc(r.name)} 받은 내역</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
     <div style="margin:10px 0;padding:12px;border-radius:12px;background:#ecfdf5;text-align:center"><div style="font-size:.78rem;color:var(--sub)">이번 달 받은 것</div><div style="font-size:1.5rem;font-weight:900">${wrSumTxt(wrMonthSum(roomId,mon))}</div></div>
     ${admin?`<div style="display:flex;gap:6px;align-items:center;font-size:.84rem;margin-bottom:8px">스태프 코드 <b style="letter-spacing:3px">${esc(r.code||'')}</b><span style="flex:1"></span><button class="btn small" id="wrMenu">🍜 메뉴·가격</button><button class="btn small" id="wrCode">코드 바꾸기</button><button class="btn small" id="wrDelRoom" style="color:#c0392b">통장 지우기</button></div>`:''}
-    <div>${ents.length?ents.map(x=>{ const s=store.students.find(y=>y.id===x.studentId)||{}; const tm=x.createdAt?new Date(x.createdAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):''; return `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)">
+    <div>${ents.length?ents.map(x=>{ const s=wlPerson(x.studentId)||{}; const tm=x.createdAt?new Date(x.createdAt).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):''; return `<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)">
       <span style="color:var(--sub);font-size:.74rem;min-width:62px">${esc(String(x.date||'').slice(5).replace('-','/'))} ${esc(tm)}</span>
-      <span style="flex:1;font-size:.84rem"><b>${esc(s.nameEn||'')}</b> ${esc(s.nameKo||'')} <span style="color:var(--sub)">${esc(classNameInMonth(s,String(x.date||'').slice(0,7))||'')}${x.reason?' · '+esc(x.reason):''}</span></span>
+      <span style="flex:1;font-size:.84rem"><b>${esc(s.nameEn||'')}</b> ${esc(s.nameKo||'')} <span style="color:var(--sub)">${esc(wlCls(s,String(x.date||'').slice(0,7)))}${x.reason?' · '+esc(x.reason):''}</span></span>
       <b style="color:#0e9f6e">+${(Number(x.amount)||0).toLocaleString()}</b>
       <button class="btn small" data-wrcancel="${x.id}" style="padding:2px 7px;font-size:.7rem">취소</button></div>`; }).join(''):'<div style="color:var(--sub);font-size:.82rem;padding:8px 0">아직 받은 내역이 없어요.</div>'}</div>`);
   ov.querySelectorAll('[data-wrcancel]').forEach(b=>b.onclick=()=>{ if(!confirm('이 보내기를 취소하고 아이 통장으로 돌려줄까요?')) return; const err=wrCancel(b.dataset.wrcancel); if(err){ alert(err); return; } wrOpenLedger(roomId); render(true); });
@@ -23621,6 +23655,94 @@ function wrOpenPin(sid){
     store.walletPins=(store.walletPins||[]).filter(x=>x.id!==sid); store.walletPins.push({id:sid,pin:p,updatedAt:Date.now()}); save(); toast('비밀번호를 저장했어요'); done(cur); };
   const dl=ov.querySelector('#wrPDel'); if(dl) dl.onclick=()=>{ const r=(store.walletPins||[]).find(x=>x.id===sid); if(r){ r.pin=''; r.updatedAt=Date.now(); } save(); done(cur); };
 }
+/* 🎟 달러 파티 게스트 카드 — 학원 안 다니는 친구용 임시 통장. 미리 여러 장 만들어(guest1, guest2…) 비밀번호를 정해 두고,
+   카드를 뽑아서 친구에게 나눠 준다. 아이들과 똑같이 강의실 QR → 영어 이름(guest3) + 비밀번호로 보낸다.
+   학생 명단(store.students)과 따로 store.walletGuests 에 둬서 재원생 수·학생 통장 목록에는 안 나온다. 파티가 끝나면 한 번에 지운다 */
+function wgList(){ return (store.walletGuests||[]).filter(g=>!g._deleted && (state.ac==='all'||MODE==='all'?true:g.academy===MODE)).sort((a,b)=>String(a.academy).localeCompare(String(b.academy))||(a.no||0)-(b.no||0)); }
+async function wgCreate(ac,count,welcome){
+  const all=(store.walletGuests||[]).filter(g=>g.academy===ac); let no=all.reduce((m,g)=>Math.max(m,g.no||0),0);
+  const now=Date.now(); const made=[]; const lt=loginTeacher();
+  store.walletGuests=store.walletGuests||[]; store.walletPins=store.walletPins||[]; store.walletLog=store.walletLog||[];
+  for(let i=0;i<count;i++){
+    no++; const g={id:'guest-'+ac+'-'+no+'-'+now.toString(36), academy:ac, no, nameEn:'guest'+no, nameKo:'게스트'+no, guest:true, memo:'', welcome:welcome>0?welcome:0, createdAt:now+i, updatedAt:now+i};
+    store.walletGuests.push(g); store.walletPins.push({id:g.id,pin:wrNewCode(),updatedAt:now});
+    if(welcome>0) store.walletLog.push({id:genStudentId(), studentId:g.id, academy:ac, date:todayISO(), type:'in', amount:welcome, reason:'웰컴 달러', by:lt?lt.t.name:'관리자', subj:'', createdAt:now+i, updatedAt:now+i});
+    wlToken(g.id,true); made.push(g);
+  }
+  save();
+  let fail=0; for(const g of made){ if(!(await wrPublishPin(g.id))) fail++; }
+  return {made,fail};
+}
+async function wgRemove(ids){
+  let fail=0;
+  for(const id of ids){
+    const g=(store.walletGuests||[]).find(x=>x.id===id); if(!g) continue; const pin=wrPin(id); const tk=wlToken(id,false);
+    try{ if(pin && syncOn()){ const h=await wrPayHash(g.academy,g.nameEn,pin); await wrPut('walletPay/'+h+'/'+id,null); } if(tk && syncOn()) await wrPut('wallet/'+tk,null); }catch(e){ fail++; }
+    g._deleted=true; g.updatedAt=Date.now(); const pr=(store.walletPins||[]).find(x=>x.id===id); if(pr){ pr.pin=''; pr.updatedAt=Date.now(); }
+  }
+  save(); return fail;
+}
+function wgOpenCreate(){
+  if(!isAdminRole()) return;
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🎟 게스트 카드 만들기</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <div style="margin-top:8px;font-size:.78rem;color:var(--sub);line-height:1.6">학원 안 다니는 친구용 통장이에요. 영어 이름은 guest1, guest2… 로, 비밀번호는 자동으로 정해져요.<br>학생 명단·재원생 수에는 안 들어가요.</div>
+    ${MODE==='all'?`<div style="margin-top:10px;font-size:.84rem;font-weight:700">학원</div><select id="wgA" style="${WL_INP};margin-top:4px">${academies().map(a=>`<option value="${a}" ${state.ac===a?'selected':''}>${esc(a)}</option>`).join('')}</select>`:''}
+    <div style="margin-top:10px;font-size:.84rem;font-weight:700">몇 장</div>
+    <input id="wgN" type="number" min="1" max="100" value="20" style="${WL_INP};margin-top:4px">
+    <div style="margin-top:10px;font-size:.84rem;font-weight:700">웰컴 달러 (처음 넣어 줄 금액, 없으면 0)</div>
+    <input id="wgW" type="number" min="0" value="0" style="${WL_INP};margin-top:4px">
+    <button class="btn primary" id="wgGo" style="width:100%;margin-top:14px">만들기</button>`);
+  ov.querySelector('#wgGo').onclick=async()=>{
+    const n=Math.floor(Number(ov.querySelector('#wgN').value)); const w=Math.floor(Number(ov.querySelector('#wgW').value)||0);
+    if(!(n>=1&&n<=100)){ alert('1~100장 사이로 넣어 주세요.'); return; } if(w<0){ alert('웰컴 달러는 0 이상으로 넣어 주세요.'); return; }
+    const ac=MODE==='all'?(ov.querySelector('#wgA')||{}).value||academies()[0]:MODE;
+    const b=ov.querySelector('#wgGo'); b.disabled=true; b.textContent='만드는 중… (서버에 올리는 중)';
+    const r=await wgCreate(ac,n,w); ov.remove(); render(true);
+    if(r.fail) toast('⚠ '+r.fail+'장은 서버에 못 올렸어요 — 인터넷 확인 후 게스트 목록에서 다시 올려 주세요'); else toast('게스트 카드 '+r.made.length+'장을 만들었어요');
+    wgOpenList();
+  };
+}
+function wgOpenList(){
+  const gs=wgList(); const admin=isAdminRole();
+  const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🎟 게스트 카드 ${gs.length}장</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">${admin?`<button class="btn small" id="wgMore">＋ 더 만들기</button>`:''}${gs.length?`<button class="btn small" id="wgPrint">🖨 카드 인쇄</button>`:''}${admin&&gs.length?`<button class="btn small" id="wgRe">🔄 서버에 다시 올리기</button><span style="flex:1"></span><button class="btn small" id="wgDelAll" style="color:#c0392b">파티 끝 · 전부 지우기</button>`:''}</div>
+    <div style="font-size:.74rem;color:var(--sub);margin-bottom:6px">데려온 친구 칸에 적어 두면 카드에도 찍혀요. 달러를 더 주거나 빼려면 ＋/－.</div>
+    <div>${gs.length?gs.map(g=>`<div style="display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:.86rem">
+      <b style="min-width:62px">${esc(g.nameEn)}</b>${MODE==='all'?bdg(g.academy):''}
+      <span style="min-width:64px;color:var(--sub)">🔒 <b style="letter-spacing:2px;color:var(--ink)">${admin?esc(wrPin(g.id)):'••••'}</b></span>
+      <input data-wgmemo="${g.id}" value="${esc(g.memo||'')}" placeholder="데려온 친구" style="${WL_INP};flex:1;min-width:80px;padding:4px 8px;font-size:.82rem">
+      <b style="min-width:56px;text-align:right">$${wlBal(g.id).toLocaleString()}</b>
+      <button class="btn small" data-wgled="${g.id}|in" title="주기">＋</button><button class="btn small" data-wgled="${g.id}|out" title="빼기">－</button></div>`).join(''):'<div style="color:var(--sub);font-size:.84rem;padding:10px 0">아직 게스트 카드가 없어요.</div>'}</div>`);
+  ov.querySelectorAll('[data-wgmemo]').forEach(i=>i.onchange=()=>{ const g=(store.walletGuests||[]).find(x=>x.id===i.dataset.wgmemo); if(!g) return; g.memo=i.value.trim().slice(0,20); g.updatedAt=Date.now(); save(); });
+  ov.querySelectorAll('[data-wgled]').forEach(b=>b.onclick=()=>{ const [id,t]=b.dataset.wgled.split('|'); ov.remove(); wlOpenLedger(id,t); });
+  const mo=ov.querySelector('#wgMore'); if(mo) mo.onclick=()=>{ ov.remove(); wgOpenCreate(); };
+  const pr=ov.querySelector('#wgPrint'); if(pr) pr.onclick=()=>wgPrint(wgList());
+  const re=ov.querySelector('#wgRe'); if(re) re.onclick=async()=>{ re.disabled=true; re.textContent='올리는 중…'; let f=0; for(const g of wgList()){ if(!(await wrPublishPin(g.id))) f++; } re.disabled=false; re.textContent='🔄 서버에 다시 올리기'; toast(f?'⚠ '+f+'장 실패 — 인터넷을 확인해 주세요':'다 올렸어요'); };
+  const da=ov.querySelector('#wgDelAll'); if(da) da.onclick=async()=>{
+    if(!confirm('게스트 카드 '+gs.length+'장을 전부 지울까요?\n지우면 그 카드로는 더 이상 보낼 수 없어요. (강의실이 받은 내역은 남아요)')) return;
+    da.disabled=true; da.textContent='지우는 중…'; const f=await wgRemove(gs.map(g=>g.id)); ov.remove(); render(true); toast(f?'⚠ '+f+'장은 서버에서 못 지웠어요':'게스트 카드를 모두 지웠어요');
+  };
+}
+function wgPrint(gs){
+  if(!gs.length) return; const w=window.open('','_blank'); if(!w){ toast('팝업이 막혔어요 — 이 사이트의 팝업을 허용해 주세요'); return; }
+  const PER=10, pages=[]; for(let i=0;i<gs.length;i+=PER) pages.push(gs.slice(i,i+PER));
+  const card=g=>{ const tk=wlToken(g.id,true); const bal=Number(g.welcome)||0; return `<div class="cd"><div class="hd"><span>Merry Christmas</span><b>달러 파티 게스트 카드</b></div>
+    <div class="bd"><div class="tx"><div class="lb">영어 이름</div><div class="nm">${esc(g.nameEn)}</div><div class="lb">비밀번호</div><div class="pw">${esc(wrPin(g.id))}</div>
+    <div class="ft">${g.memo?'데려온 친구 <b>'+esc(g.memo)+'</b> · ':''}${bal>0?'웰컴 <b>$'+bal.toLocaleString()+'</b>':''}</div></div>
+    <div class="qr">${wlQrSvg(wlUrl(tk))}<div>내 잔액 보기</div></div></div>
+    <div class="how">강의실 QR 찍기 → 영어 이름 + 비밀번호 → 송금</div></div>`; };
+  w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>게스트 카드 ${gs.length}장</title><style>@page{size:A4;margin:8mm}body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1d2b22}
+  .pg{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:54mm;gap:4mm;width:194mm;margin:0 auto;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
+  .cd{border:1.6mm solid #1f4d36;border-radius:4mm;overflow:hidden;display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .hd{background:#1f4d36;color:#fff;padding:1.6mm 4mm;display:flex;justify-content:space-between;align-items:baseline}.hd span{font-family:Georgia,serif;font-style:italic;color:#e2cf9a;font-size:10pt}.hd b{font-size:11pt}
+  .bd{flex:1;display:flex;padding:2mm 4mm;gap:3mm}.tx{flex:1}.lb{font-size:8pt;color:#6b7a70;margin-top:1mm}.nm{font-size:20pt;font-weight:900;line-height:1.1}.pw{font-size:20pt;font-weight:900;letter-spacing:2mm;color:#b3261e;line-height:1.1}
+  .ft{font-size:8.5pt;margin-top:1.5mm;color:#3b4a40}.qr{width:24mm;text-align:center;font-size:7pt;color:#6b7a70}.qr svg{width:24mm;height:24mm}
+  .how{border-top:.3mm solid #e2cf9a;font-size:8.5pt;text-align:center;padding:1.2mm;color:#1f4d36;font-weight:700}
+  .tip{background:#fffbe6;padding:10px 14px;text-align:center;font-size:14px}@media print{.tip{display:none}}</style></head><body>
+  <div class="tip">🖨 인쇄(Ctrl+P) → A4 · <b>배경 그래픽 켜기</b> · 한 장에 10명씩, 잘라서 나눠 주세요.</div>
+  ${pages.map(p=>`<div class="pg">${p.map(card).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`);
+  w.document.close();
+}
 // 🎉 달러 파티 탭 — 강의실(처음엔 1~9 강의실)마다 통장·메뉴·가격·스태프 코드
 function wrSeed(){
   if(!isAdminRole() || (store.walletRooms||[]).length) return;
@@ -23632,8 +23754,9 @@ function renderWalletParty(){
   wrSeed();
   const rooms=wrRooms().slice().sort((x,y)=>String(x.name).localeCompare(String(y.name),'ko',{numeric:true})); const admin=isAdminRole(); const mon=todayISO().slice(0,7);
   let h=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:10px;line-height:1.6">아이가 강의실 QR을 찍고 <b>영어 이름 + 비밀번호</b>로 자기 통장에서 보내요. 메뉴를 골라도 되고 금액을 직접 쳐도 돼요.<br>스태프는 같은 화면 이름 칸에 <b>staff</b>, 비밀번호 칸에 그 강의실 <b>스태프 코드</b>를 넣으면 받은 내역을 봐요. 잘못 받은 건 선생님 아이디로 로그인한 폰으로 QR을 찍어 취소해요.${admin?' 아이 비밀번호는 학생 통장 탭의 🔒 버튼에서 정해요.':''}</div>`;
+  if(rooms.length) h+=`<div style="margin-bottom:10px"><button class="btn" data-wrposters>🖨 강의실 벽 포스터 전체 인쇄 (${rooms.length}장)</button> <span style="font-size:.76rem;color:var(--sub)">강의실마다 정해진 크리스마스 디자인으로 진짜 QR이 들어가요 · 디자인은 각 강의실 QR 버튼에서 바꿔요</span></div>`;
   h+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px">`+rooms.map(r=>{
-    const last=wrEntries(r.id)[0]; const ls=last&&store.students.find(y=>y.id===last.studentId); const m=r.menu||[];
+    const last=wrEntries(r.id)[0]; const ls=last&&wlPerson(last.studentId); const m=r.menu||[];
     return `<div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;align-items:center;gap:6px"><b style="font-size:1.05rem">🏫 ${esc(r.name)}</b>${MODE==='all'?' '+bdg(r.academy):''}<span style="flex:1"></span>${admin?`<button class="btn small" data-wrren="${r.id}">수정</button>`:''}</div>
       <div style="display:flex;justify-content:space-between;font-size:.84rem"><span style="color:var(--sub)">${mon.slice(5).replace(/^0/,'')}월 받은 것</span><b>${wrSumTxt(wrMonthSum(r.id,mon))}</b></div>
@@ -23642,15 +23765,23 @@ function renderWalletParty(){
       <div style="display:flex;gap:6px;flex-wrap:wrap">${admin?`<button class="btn small" data-wrmenu="${r.id}">🍜 메뉴·가격</button>`:''}<button class="btn small" data-wrled="${r.id}">내역</button><button class="btn small" data-wrqr="${r.id}">QR</button></div></div>`; }).join('')+
     (admin?`<button class="btn" data-wradd style="min-height:120px;border:2px dashed var(--line);background:transparent;font-weight:800">＋ 강의실 추가</button>`:'')+`</div>`;
   if(!rooms.length && !admin) h+='<div class="empty">아직 강의실 통장이 없어요.</div>';
+  const gs=wgList();
+  if(gs.length||admin) h+=`<div style="margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <b style="font-size:1.02rem">🎟 게스트 카드</b><span style="font-size:.8rem;color:var(--sub)">학원 안 다니는 친구용 · ${gs.length?`<b style="color:var(--ink)">${gs.length}장</b> · 남은 달러 합계 $${gs.reduce((t,g)=>t+wlBal(g.id),0).toLocaleString()}`:'아직 없음'} · 학생 명단·재원생 수에는 안 들어가요</span><span style="flex:1"></span>
+    ${gs.length?`<button class="btn small" data-wglist>목록·비밀번호</button><button class="btn small" data-wgprint>🖨 카드 인쇄</button>`:''}${admin?`<button class="btn small ${gs.length?'':'primary'}" data-wgnew>＋ 게스트 카드 만들기</button>`:''}</div>`;
   return h;
 }
 function bindWalletRooms(v){
   v.querySelectorAll('[data-wrled]').forEach(b=>b.onclick=()=>wrOpenLedger(b.dataset.wrled));
   v.querySelectorAll('[data-wrqr]').forEach(b=>b.onclick=()=>wrOpenQr(b.dataset.wrqr));
+  const pa=v.querySelector('[data-wrposters]'); if(pa) pa.onclick=()=>wrPrintPosters(wrRooms().slice().sort((x,y)=>String(x.name).localeCompare(String(y.name),'ko',{numeric:true})));
   v.querySelectorAll('[data-wrpin]').forEach(b=>b.onclick=()=>wrOpenPin(b.dataset.wrpin));
   const ad=v.querySelector('[data-wradd]'); if(ad) ad.onclick=()=>wrOpenAdd();
   v.querySelectorAll('[data-wrmenu]').forEach(b=>b.onclick=()=>wrOpenMenu(b.dataset.wrmenu));
   v.querySelectorAll('[data-wrren]').forEach(b=>b.onclick=()=>wrRename(b.dataset.wrren));
+  const gl=v.querySelector('[data-wglist]'); if(gl) gl.onclick=()=>wgOpenList();
+  const gp=v.querySelector('[data-wgprint]'); if(gp) gp.onclick=()=>wgPrint(wgList());
+  const gn=v.querySelector('[data-wgnew]'); if(gn) gn.onclick=()=>wgOpenCreate();
 }
 /* 강의실 QR(room.html)을 선생님 아이디로 로그인한 폰으로 찍으면, 숨은 창(?bridge=1)으로 받은 내역을 보고 취소한다 */
 window.addEventListener('message',e=>{
@@ -23661,7 +23792,7 @@ window.addEventListener('message',e=>{
     const room=(store.walletRooms||[]).find(x=>x.token===m.room && !x._deleted); if(!room){ rep({ok:false,why:'noroom'}); return; }
     if(m.op==='cancel'){ const x=(store.walletLog||[]).find(y=>y.id===m.entry); if(!x||x.roomId!==room.id){ rep({ok:true,err:'내역을 찾을 수 없어요'}); return; } const err=wrCancel(m.entry); if(err){ rep({ok:true,err}); return; } }
     const lt=loginTeacher();
-    const rec=wrEntries(room.id).slice(0,60).map(x=>{ const s=store.students.find(y=>y.id===x.studentId)||{}; return {id:x.id,d:x.date,tm:x.createdAt||0,e:String(s.nameEn||'').trim(),k:s.nameKo||'',c:classNameInMonth(s,String(x.date||'').slice(0,7))||'',a:Number(x.amount)||0,r:x.reason||''}; });
+    const rec=wrEntries(room.id).slice(0,60).map(x=>{ const s=wlPerson(x.studentId)||{}; return {id:x.id,d:x.date,tm:x.createdAt||0,e:String(s.nameEn||'').trim(),k:s.nameKo||'',c:wlCls(s,String(x.date||'').slice(0,7)),a:Number(x.amount)||0,r:x.reason||''}; });
     rep({ok:true,who:lt?lt.t.name:'관리자',rec});
   }catch(x){}
 });
