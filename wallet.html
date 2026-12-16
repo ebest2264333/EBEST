@@ -140,6 +140,7 @@ function hwSafe(){ try{
 }catch(e){ return ''; } }
 function ttSafe(){ try{ return ttHtml(); }catch(e){ return '<div class="list" style="margin-top:14px"><div class="empty">시간표를 표시하지 못했어요. <span style="font-size:.7rem">('+esc(e&&e.message||e)+')</span></div></div>'; } }
 function ttHtml(){
+  if(DATA&&DATA.g) return '';
   var t=DATA&&DATA.tt; if(!t) return '<div class="list" style="margin-top:14px"><h2 style="margin:0 0 6px">📅 시간표</h2><div class="empty">시간표를 아직 받아오지 못했어요.<br>선생님께 다시 올려달라고 해주세요.</div></div>';
   var today=['일','월','화','수','목','금','토'][new Date().getDay()];
   // 이번 주 / 다음 주 두 벌이 올라와 있으면 오늘 날짜로 고른다 — 일요일부터는 다음 주 시간표
