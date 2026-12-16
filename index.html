@@ -271,6 +271,26 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;font-size:.73rem;color
 
 /* 출결 (월별) */
 .attwrap{overflow-x:auto}
+.atable.wrxTable{border-collapse:separate;border-spacing:0;border-top:1px solid #dfe3ea;border-left:1px solid #dfe3ea}
+.wrxTable th,.wrxTable td{border:0;border-right:1px solid #dfe3ea;border-bottom:1px solid #dfe3ea}
+.wrxTable thead th{color:#3d4657;font-weight:700;font-size:.76rem;padding:5px 4px}
+.wrxTable thead th.wrxSub{font-weight:500;color:#6b7280;font-size:.7rem;padding:3px 4px}
+.atable.wrxTable td.wrxNm{text-align:left;line-height:1.25;padding:4px 10px;min-width:150px}
+.wrxBook{font-size:.68rem;font-weight:400;color:#5a6478;white-space:normal;max-width:220px}
+.wrxTable td.wrxTd{padding:0;height:28px;position:relative;min-width:50px}
+.wrxTable input.wrx{all:unset;box-sizing:border-box;display:block;width:100%;height:28px;padding:0 6px;font:inherit;font-size:.8rem;text-align:left;cursor:cell;background:transparent}
+.wrxTable input.wrx:focus{outline:2px solid #1a73e8;outline-offset:-2px;background:#eef4ff;cursor:text}
+.wrxSc{display:flex;align-items:center;height:28px}
+.wrxSc input.wrx.wrxNum{text-align:right;font-weight:700;padding-right:2px;min-width:30px}
+.wrxSc input.wrx.wrxFail{color:#c62828}
+.wrxTot{font-size:.68rem;color:#6b7280;padding-right:6px}
+.wrxTable td.wrxAbs{background:#f1f2f5;color:#6b7280;font-size:.74rem;height:28px;padding:0;cursor:context-menu}
+.wrxTri{position:absolute;top:0;right:0;width:0;height:0;border-top:7px solid #ea7a12;border-left:7px solid transparent;pointer-events:auto}
+.wrxMenu{position:fixed;z-index:9999;background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 6px 18px rgba(20,30,50,.16);padding:4px;display:flex;flex-direction:column;min-width:170px;font-size:.84rem}
+.wrxMenu .wrxMenuHd{font-size:.7rem;color:#6b7280;padding:3px 10px}
+.wrxMenu button{all:unset;padding:7px 10px;border-radius:4px;cursor:pointer}
+.wrxMenu button:hover{background:#f3f5f9}
+.wrxMenu button.wrxDanger{color:#b42318}
 .atable{border-collapse:collapse;font-size:.88rem;width:auto}
 .atable th,.atable td{border:1px solid #e7eaf2;padding:6px 4px;text-align:center;vertical-align:middle;white-space:nowrap}
 .atable thead th{background:#f4f6fb;color:var(--sub);font-size:.74rem;text-transform:none;letter-spacing:0}
@@ -9338,17 +9358,32 @@ function renderWordRange(list){
 }
 // 단어 범위 표를 엑셀처럼 — 단어시험만 보는 반의 칸은 범위·맞은 개수를 작은 입력칸으로 바로 고친다
 function wrIsExcelCell(s){ try{ const cls=classOfStudent(s, state.month); if(!cls) return false; return classWordTestOn(cls) && !classMockExamOn(cls) && !classNsWordOn(cls); }catch(e){ return false; } }
-function wrxCell(s, d){
+// 그 학생의 이번 달 단어장 흐름: 이름 밑에 한 번만 적고, 단어장이 바뀐 첫날은 칸 구석에 주황 세모
+function wrBookOf(r){ return r?[wbShort(r.wordbook),String(r.wordbook||'').includes('내신')?'':r.lang].filter(Boolean).join(' '):''; }
+function wrBookFlow(s, dates){
+  const recs=store.wordTests.filter(x=>x.studentId===s.id && !x.absent && x.wordbook && x.date>=dates[0] && x.date<=dates[dates.length-1]).sort((a,b)=>a.date.localeCompare(b.date));
+  const prev=prevWordTestFor(s.id, dates[0]);
+  let cur=prev&&prev.wordbook?wrBookOf(prev):''; const segs=[]; const changed={};
+  recs.forEach(r=>{ const b=wrBookOf(r); if(!b) return; if(!segs.length){ if(cur&&cur!==b) changed[r.date]=b; segs.push({b,from:r.date}); } else if(segs[segs.length-1].b!==b){ changed[r.date]=b; segs.push({b,from:r.date}); } });
+  if(!segs.length && cur) segs.push({b:cur,from:''});
+  const label=segs.map((g,i)=>esc(g.b)+(i&&g.from?` <span style="color:#c2410c">(${Number(g.from.slice(8))}일~)</span>`:'')).join(' → ');
+  return {label, changed};
+}
+function wrxCells(s, d, flow){
   const rec=store.wordTests.find(x=>x.studentId===s.id && x.date===d)||null;
+  const cellKey=`${s.id}|${d}`;
+  if(rec && rec.absent) return `<td colspan="2" class="wrxAbs" data-wrcell="${cellKey}">미응시</td>`;
   const prev=rec?null:prevWordTestFor(s.id, d);
   const base=rec||(prev?{wordbook:prev.wordbook||'',lang:prev.lang||''}:{});
-  if(rec && rec.absent) return `<label style="font-size:.72rem;color:#6b7280;font-weight:800;white-space:nowrap" title="누르면 미응시 해제"><input type="checkbox" data-wtabsent="${s.id}|${d}" checked> 미응시</label>`;
-  const IN='box-sizing:border-box;width:100%;padding:3px 5px;border:1px solid var(--line);border-radius:4px;font-family:inherit;font-size:.78rem;background:#fff';
-  const rng=`<input class="wrx" data-f="range" type="text" data-wtfield="${s.id}|${d}|range" value="${esc(base.range||'')}" placeholder="범위" style="${IN}">`;
-  let sc=wtScoreInput(s,d,{...base,range:base.range||''},'',false,'');
-  sc=sc.replace(/<input /g,'<input class="wrx" ').replace(/data-wtfield="([^"|]*\|[^"|]*\|([^"]*))"/g,'data-wtfield="$1" data-f="$2"').replace(/width:78px;/g,'width:100%;').replace(/padding:5px 8px;/g,'padding:3px 5px;').replace(/<span style="font-size:\.7rem;color:var\(--sub\)">\([^<]*<\/span>/g,'');
-  const wbTxt=[wbShort(base.wordbook),String(base.wordbook||'').includes('내신')?'':base.lang].filter(Boolean).join(' ');
-  return `<div style="display:flex;flex-direction:column;gap:2px">${rng}${sc}<div style="display:flex;align-items:center;gap:4px;font-size:.66rem;color:var(--sub)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(wbTxt)}">${esc(wbTxt||'단어장 없음')}</span><button type="button" data-wrfull="${s.id}|${d}" title="단어장·유형·재시험 등 자세히 바꾸기" style="border:0;background:none;cursor:pointer;padding:0 2px">⚙</button><button type="button" data-wrabs="${s.id}|${d}" title="이 날 미응시" style="border:0;background:none;cursor:pointer;padding:0 2px;color:#9ca3af">✕</button></div></div>`;
+  const total=wtTotalFor(s.academy, base.wordbook, base.range);
+  const chg=flow&&flow.changed[d];
+  const tri=chg?`<span class="wrxTri" title="${esc('단어장: '+chg)}"></span>`:'';
+  const rng=`<input class="wrx" data-f="range" type="text" data-wtfield="${cellKey}|range" value="${esc(base.range||'')}" autocomplete="off">`;
+  const fail=!!(rec&&rec.retestNeeded);
+  const sc= total
+    ? `<input class="wrx wrxNum${fail?' wrxFail':''}" data-f="score" type="text" inputmode="numeric" data-wtfield="${cellKey}|correct" value="${rec&&rec.correct!=null?esc(String(rec.correct)):''}" autocomplete="off" title="${total}개 중 맞은 개수 · ${wtAllowedWrong(total)}개까지 틀려도 통과"><span class="wrxTot">/${total}</span>`
+    : `<input class="wrx wrxNum${fail?' wrxFail':''}" data-f="score" type="text" data-wtfield="${cellKey}|score" value="${esc((rec&&rec.score)||'')}" autocomplete="off">`;
+  return `<td class="wrxTd" data-wrcell="${cellKey}" title="${esc(wrBookOf(base)||'단어장 없음')}">${tri}${rng}</td><td class="wrxTd" data-wrcell="${cellKey}"><div class="wrxSc">${sc}</div></td>`;
 }
 function renderWordRange0(list){
   let h=`<div class="todaybar"><span class="wd">${mLabel(state.month)} 단어 범위</span>
@@ -9376,13 +9411,22 @@ function renderWordRange0(list){
       <span style="font-size:.75rem;font-weight:400;color:var(--sub)">${esc(cdays(c))} · ${(c.students||[]).length+guestStu.length}명${guest?' (🔗 '+esc(guest.name)+' 합반 '+guestStu.length+'명 포함)':''}${wdName?' · 📖 단어시험 담당: '+esc(wdName):''}</span>
       ${canEditSomeDate?(classEditOpen?`<button type="button" data-wrcloseclass="1" style="flex:none;border:1px solid var(--line);background:#fff;color:#5a6478;border-radius:6px;padding:3px 9px;font-size:.74rem;font-weight:700;cursor:pointer">✕ 수정 종료</button>`:`<button type="button" data-wreditclass="${esc(k)}" style="flex:none;border:1px solid #6366f1;background:#eef0ff;color:#4338ca;border-radius:6px;padding:3px 9px;font-size:.74rem;font-weight:700;cursor:pointer">✎ 반 전체 수정</button>`):''}
       </summary>
-      <div class="attwrap"><table class="atable"><thead><tr><th>학생</th>${dates.map(d=>`<th>${Number(d.slice(8))}일<br>${wdOf(d)}</th>`).join('')}</tr></thead><tbody>`;
+      `;
     const rowsFor=[...(c.students||[]).map(s=>({s,cn:c.name}))];
     if(guestStu.length){ rowsFor.push({sep:true}); guestStu.forEach(s=>rowsFor.push({s,cn:guest.name})); }
+    // 반 전체 수정 중이고 단어시험만 보는 학생이 있으면 엑셀 표: 날짜마다 [범위 | 맞은 개수] 두 칸
+    const xlClass = classEditOpen && rowsFor.some(({s,cn,sep})=>{ if(sep) return false; const r=matchStudentByRosterName(c.academy, s, cn); return r && wrIsExcelCell(r); });
+    h+= xlClass
+      ? `<div class="attwrap"><table class="atable wrxTable"><thead><tr><th rowspan="2">학생</th>${dates.map(d=>`<th colspan="2">${Number(d.slice(8))}일 ${wdOf(d)}</th>`).join('')}</tr><tr>${dates.map(()=>`<th class="wrxSub">범위</th><th class="wrxSub">맞은 개수</th>`).join('')}</tr></thead><tbody>`
+      : `<div class="attwrap"><table class="atable"><thead><tr><th>학생</th>${dates.map(d=>`<th>${Number(d.slice(8))}일<br>${wdOf(d)}</th>`).join('')}</tr></thead><tbody>`;
     rowsFor.forEach(({s,cn,sep})=>{
-      if(sep){ h+=`<tr><td colspan="${dates.length+1}" class="attmerge">🔗 합반 — ${esc(guest.name)} 학생 (${guestStu.length}명)</td></tr>`; return; }
+      if(sep){ h+=`<tr><td colspan="${dates.length*(xlClass?2:1)+1}" class="attmerge">🔗 합반 — ${esc(guest.name)} 학생 (${guestStu.length}명)</td></tr>`; return; }
       const stRec=matchStudentByRosterName(c.academy, s, cn);
-      let row=`<tr><td class="nm">${hl(studentDisplayName(c.academy,s,cn))}</td>`;
+      const rowXl = xlClass && stRec && wrIsExcelCell(stRec);
+      const flow = rowXl ? wrBookFlow(stRec, dates) : null;
+      let row = rowXl
+        ? `<tr><td class="nm wrxNm">${hl(studentDisplayName(c.academy,s,cn))}<div class="wrxBook">${flow.label||'단어장 없음'}</div></td>`
+        : `<tr><td class="nm">${hl(studentDisplayName(c.academy,s,cn))}</td>`;
       dates.forEach(d=>{
         const rec=stRec?store.wordTests.find(x=>x.studentId===stRec.id && x.date===d):null;
         let cell='';
@@ -9403,9 +9447,15 @@ function renderWordRange0(list){
         const canEdit = !!stRec && (admin || (lt && wordDutyForDay(c, wdOf(d))===lt.t.id));
         const isOpen = classEditOpen && canEdit;
         // 단어시험만 보는 반은 엑셀처럼 한 줄 칸(범위·맞은 개수)에 바로 입력 — Enter/↑↓는 아래·위 칸, Tab은 오른쪽 칸. 단어장·유형 변경이나 모의고사·내신단어 반은 ⚙로 자세한 칸을 연다
-        const xl = isOpen && wrIsExcelCell(stRec) && !(state.wrFull&&state.wrFull[stRec.id+'|'+d]);
-        const cellHtml = isOpen ? (xl ? wrxCell(stRec, d) : `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:flex-start">${wtFieldsFor(stRec, d)}</div>`) : cell;
-        row+=`<td style="min-width:${isOpen?(xl?96:170):56}px;${xl?'padding:3px 4px;vertical-align:top':''}">${cellHtml}</td>`;
+        const full = !!(state.wrFull&&stRec&&state.wrFull[stRec.id+'|'+d]);
+        if(xlClass){
+          // 엑셀 표에서: 단어시험 학생은 두 칸, ⚙로 자세히 연 칸·다른 반 학생·내 담당이 아닌 날은 두 칸을 합쳐 원래 모양
+          if(rowXl && isOpen && !full){ row+=wrxCells(stRec, d, flow); return; }
+          const inner = (isOpen) ? `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:flex-start">${wtFieldsFor(stRec, d)}</div>` : cell;
+          row+=`<td colspan="2" style="min-width:${isOpen?170:56}px${rowXl&&!isOpen?';background:#fafbfc':''}">${inner}</td>`; return;
+        }
+        const cellHtml = isOpen ? `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:flex-start">${wtFieldsFor(stRec, d)}</div>` : cell;
+        row+=`<td style="min-width:${isOpen?170:56}px">${cellHtml}</td>`;
       });
       row+='</tr>';
       h+=row;
@@ -9415,6 +9465,27 @@ function renderWordRange0(list){
   h+='</div>';
   if(!any) h+='<div class="empty">표시할 반이 없습니다. (요일 정보와 학생 명단이 있는 반만 표시됩니다)</div>';
   return h;
+}
+// 엑셀 표 칸 오른쪽 클릭 메뉴: 미응시 / 단어장·유형 바꾸기 / 이 칸 지우기
+function wrMenuClose(){ const m=document.getElementById('wrxMenu'); if(m) m.remove(); }
+function wrMenuOpen(key, x, y){
+  wrMenuClose();
+  const [sid,date]=key.split('|'); const s=store.students.find(t=>t.id===sid); if(!s) return;
+  const rec=store.wordTests.find(t=>t.studentId===sid && t.date===date);
+  const m=document.createElement('div'); m.id='wrxMenu'; m.className='wrxMenu';
+  const items=[ rec&&rec.absent?['abs0','미응시 해제']:['abs1','미응시로 바꾸기'], ['full','단어장·유형 바꾸기…'] ];
+  if(rec && !rec.absent && (rec.range||rec.score||rec.correct!=null&&rec.correct!=='')) items.push(['clear','이 칸 지우기']);
+  m.innerHTML=`<div class="wrxMenuHd">${esc(Number(date.slice(5,7))+'/'+Number(date.slice(8)))}</div>`+items.map(([a,t])=>`<button type="button" data-a="${a}"${a==='clear'?' class="wrxDanger"':''}>${t}</button>`).join('');
+  document.body.appendChild(m);
+  const r=m.getBoundingClientRect();
+  m.style.left=Math.min(x, window.innerWidth-r.width-8)+'px'; m.style.top=Math.min(y, window.innerHeight-r.height-8)+'px';
+  m.onclick=e=>{ const b=e.target.closest('button[data-a]'); if(!b) return; const a=b.dataset.a; wrMenuClose();
+    if(a==='abs1'||a==='abs0') upsertWordTest(sid,s.academy,date,'absent',a==='abs1');
+    else if(a==='full'){ state.wrFull=state.wrFull||{}; state.wrFull[key]=true; render(true); }
+    else if(a==='clear' && rec){ rec.range=''; rec.score=''; rec.correct=''; rec.retestNeeded=false; rec.retestCompleted=false; rec.retestCompletedDate=''; rec.updatedAt=Date.now(); save(); render(true); }
+  };
+  setTimeout(()=>{ const off=ev=>{ if(ev.type==='keydown'&&ev.key!=='Escape') return; if(ev.target&&ev.target.closest&&ev.target.closest('#wrxMenu')) return; wrMenuClose(); document.removeEventListener('mousedown',off,true); document.removeEventListener('keydown',off,true); window.removeEventListener('scroll',off,true); };
+    document.addEventListener('mousedown',off,true); document.addEventListener('keydown',off,true); window.addEventListener('scroll',off,true); },0);
 }
 function bindWordRange(){
   const v=document.getElementById('view');
@@ -9432,25 +9503,35 @@ function bindWordRange(){
     render(true);
   });
   // 엑셀식 칸: Enter·↓ 아래 칸 / ↑ 위 칸 / Tab·Shift+Tab 옆 칸으로 이동하고, 값을 고치면 저장 후 포커스를 그대로 이어 준다
-  v.querySelectorAll('[data-wrfull]').forEach(b=>b.onclick=()=>{ state.wrFull=state.wrFull||{}; state.wrFull[b.dataset.wrfull]=true; render(true); });
-  v.querySelectorAll('[data-wrabs]').forEach(b=>b.onclick=()=>{ const [sid,date]=b.dataset.wrabs.split('|'); const s=store.students.find(x=>x.id===sid); if(s) upsertWordTest(sid,s.academy,date,'absent',true); });
+  wrMenuClose();
+  v.querySelectorAll('td[data-wrcell]').forEach(td=>td.addEventListener('contextmenu',e=>{ e.preventDefault(); wrMenuOpen(td.dataset.wrcell, e.clientX, e.clientY); }));
   const wrNav=(el,dir)=>{
     const td=el.closest('td'), tr=td.parentElement, f=el.dataset.f; let target=null;
     if(dir==='down'||dir==='up'){ let row=dir==='down'?tr.nextElementSibling:tr.previousElementSibling;
-      while(row){ const c=row.cells[td.cellIndex]; const x=c&&c.querySelector('input.wrx[data-f="'+f+'"]'); if(x){ target=x; break; } row=dir==='down'?row.nextElementSibling:row.previousElementSibling; } }
+      // 미응시 칸(두 칸 합침) 때문에 줄마다 칸 번호가 달라서, 같은 날짜·같은 종류(범위/맞은 개수) 칸을 찾는다
+      const day=(td.dataset.wrcell||'').split('|')[1];
+      while(row){ const x=[...row.querySelectorAll('input.wrx[data-f="'+f+'"]')].find(i=>{ const c=i.closest('td'); return c&&(c.dataset.wrcell||'').split('|')[1]===day; }); if(x){ target=x; break; } row=dir==='down'?row.nextElementSibling:row.previousElementSibling; } }
+    else if(dir==='left'||dir==='right'){ const row=[...tr.querySelectorAll('input.wrx')]; target=row[row.indexOf(el)+(dir==='right'?1:-1)]; }
     else { const all=[...el.closest('table').querySelectorAll('input.wrx')]; target=all[all.indexOf(el)+(dir==='next'?1:-1)]; }
-    if(!target) return;
-    if(el.value!==el.defaultValue){ state.wrFocus=target.dataset.wtfield; el.blur(); } else { target.focus(); if(target.select) target.select(); }
+    if(!target){ if(el.value!==el.defaultValue){ state.wrFocus=td.dataset.wrcell+'|'+f; el.blur(); } return; } // 맨 끝 칸이어도 Enter면 저장
+    if(el.value!==el.defaultValue){ state.wrFocus=target.closest('td').dataset.wrcell+'|'+target.dataset.f; el.blur(); } else { target.focus(); if(target.select) target.select(); }
   };
   v.querySelectorAll('input.wrx').forEach(el=>{
     el.addEventListener('keydown',e=>{
       if(e.key==='Enter'||e.key==='ArrowDown'){ e.preventDefault(); wrNav(el,'down'); }
       else if(e.key==='ArrowUp'){ e.preventDefault(); wrNav(el,'up'); }
       else if(e.key==='Tab'){ e.preventDefault(); wrNav(el,e.shiftKey?'prev':'next'); }
+      else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+        // 글자 전체가 골라져 있거나(칸에 막 들어온 상태) 글자 끝에 있으면 옆 칸으로, 아니면 글자 안에서 움직인다 — 엑셀처럼
+        const a=el.selectionStart, b=el.selectionEnd, n=el.value.length, all=(a===0&&b===n);
+        if(e.key==='ArrowLeft' && (all||(a===0&&b===0))){ e.preventDefault(); wrNav(el,'left'); }
+        else if(e.key==='ArrowRight' && (all||(a===n&&b===n))){ e.preventDefault(); wrNav(el,'right'); }
+      }
+      else if(e.key==='Escape'){ el.value=el.defaultValue; el.select(); }
     });
     el.addEventListener('focus',()=>{ if(el.select) setTimeout(()=>{ try{ el.select(); }catch(_){} },0); });
   });
-  if(state.wrFocus){ const key=state.wrFocus; state.wrFocus=null; const t=[...v.querySelectorAll('input.wrx')].find(x=>x.dataset.wtfield===key); if(t){ t.focus(); } }
+  if(state.wrFocus){ const key=state.wrFocus; state.wrFocus=null; const t=[...v.querySelectorAll('input.wrx')].find(x=>{ const td=x.closest('td'); return td && (td.dataset.wrcell+'|'+x.dataset.f)===key; }); if(t){ t.focus(); } }
   // 수정 칸 자체(단어장·유형·범위·점수·미응시 등)는 [단어시험] 탭과 똑같은 입력칸을 그대로 재사용하므로,
   // 저장 핸들러도 그대로 재사용한다(각 입력칸에 날짜가 이미 박혀 있어서 날짜가 여러 개 섞여 있어도 문제없다).
   bindWordTest();
