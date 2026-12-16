@@ -7928,10 +7928,12 @@ function bkBindDefaults(){ // 지금 시기에 준비할 시험 기준: 3~4월 1
   const [sem,exam]=m>=3&&m<=4?['1','중간']:m>=5&&m<=6?['1','기말']:m>=7&&m<=9?['2','중간']:m>=10&&m<=11?['2','기말']:['1','중간'];
   return {kind:'내신 제본', year:String(m===12?y+1:y), pub:'', grade:'', sem, exam};
 }
-function bkBindName(b){ if(!b) return ''; return [b.year, b.pub, b.grade, b.sem?b.sem+'학기':'', b.exam, b.kind||'내신 제본'].filter(Boolean).join(' '); }
+// 학기·시험(중간/기말)은 내신 제본에만 쓴다 — RC노트 같은 다른 종류는 학기 구분이 없다
+function bkBindIsNaesin(b){ return ((b&&b.kind)||'내신 제본')==='내신 제본'; }
+function bkBindName(b){ if(!b) return ''; const N=bkBindIsNaesin(b); return [b.year, b.pub, b.grade, N&&b.sem?b.sem+'학기':'', N?b.exam:'', b.kind||'내신 제본'].filter(Boolean).join(' '); }
 function bkBindChip(it){ const b=it&&it.sub==='제본'&&it.bind; if(!b) return '';
   const col=b.kind==='RC노트'?'#0e7490':'#7c3aed';
-  return '<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;font-weight:600">'+[b.kind,b.year&&b.year+'년',b.pub,b.grade,b.sem&&b.sem+'학기',b.exam].filter(Boolean).map((x,i)=>'<span style="font-size:.68rem;border-radius:5px;padding:1px 6px;'+(i===0?'background:'+col+';color:#fff':'background:#f1f2f6;color:#4b5468')+'">'+esc(x)+'</span>').join('')+'</div>'; }
+  return '<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;font-weight:600">'+[b.kind,b.year&&b.year+'년',b.pub,b.grade,bkBindIsNaesin(b)&&b.sem&&b.sem+'학기',bkBindIsNaesin(b)&&b.exam].filter(Boolean).map((x,i)=>'<span style="font-size:.68rem;border-radius:5px;padding:1px 6px;'+(i===0?'background:'+col+';color:#fff':'background:#f1f2f6;color:#4b5468')+'">'+esc(x)+'</span>').join('')+'</div>'; }
 function bkBindBoxHTML(show,b){
   b=Object.assign(bkBindDefaults(), b||{});
   const y0=+todayISO().slice(0,4); const years=[]; for(let y=y0-1;y<=y0+2;y++) years.push(String(y)); if(b.year && !years.includes(b.year)) years.unshift(b.year);
@@ -7945,14 +7947,15 @@ function bkBindBoxHTML(show,b){
       '<label>년도<select id="bkBY" style="'+S+'">'+o(years,b.year,v=>v+'년')+'</select></label>'+
       '<label>출판사<input id="bkBP" list="bkPubList" value="'+esc(b.pub||'')+'" placeholder="고르거나 직접 입력" style="'+S+'"><datalist id="bkPubList">'+pubs.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist></label>'+
       '<label>학년<select id="bkBG" style="'+S+'"><option value="">선택</option>'+o(BIND_GRADES,b.grade)+'</select></label>'+
-      '<label>학기<select id="bkBS" style="'+S+'">'+o(['1','2'],b.sem,v=>v+'학기')+'</select></label>'+
-      '<label style="grid-column:1/-1">시험<select id="bkBE" style="'+S+'">'+o(['중간','기말'],b.exam,v=>v+'고사')+'<option value="" '+(b.exam===''?'selected':'')+'>해당 없음</option></select></label>'+
+      '<label id="bkBSL" style="display:'+(bkBindIsNaesin(b)?'block':'none')+'">학기<select id="bkBS" style="'+S+'">'+o(['1','2'],b.sem,v=>v+'학기')+'</select></label>'+
+      '<label id="bkBEL" style="grid-column:1/-1;display:'+(bkBindIsNaesin(b)?'block':'none')+'">시험<select id="bkBE" style="'+S+'">'+o(['중간','기말'],b.exam,v=>v+'고사')+'<option value="" '+(b.exam===''?'selected':'')+'>해당 없음</option></select></label>'+
     '</div>'+
     '<button type="button" class="btn small" id="bkBName" style="align-self:flex-start">↻ 이 정보로 품목명 채우기</button>'+
   '</div>';
 }
 function bkBindRead(ov){ const g=id=>{ const e=ov.querySelector(id); return e?String(e.value||'').trim():''; };
-  return {kind:g('#bkBK')||'내신 제본', year:g('#bkBY'), pub:g('#bkBP'), grade:g('#bkBG'), sem:g('#bkBS'), exam:g('#bkBE')}; }
+  const kind=g('#bkBK')||'내신 제본', N=kind==='내신 제본';
+  return {kind, year:g('#bkBY'), pub:g('#bkBP'), grade:g('#bkBG'), sem:N?g('#bkBS'):'', exam:N?g('#bkBE'):''}; }
 function bkBindVal(ov){ return bkSubVal(ov)==='제본' && ov.querySelector('#bkBindBox') ? bkBindRead(ov) : null; }
 function bkSubField(cat,val,bind){ return `<label id="bkSL" style="display:${cat==='교재'?'block':'none'}">교재 세부 분류<select id="bkS" style="${BK_INP}"><option value="주문" ${val!=='제본'?'selected':''}>주문 교재</option><option value="제본" ${val==='제본'?'selected':''}>제본 교재</option></select></label>${bkBindBoxHTML(cat==='교재'&&val==='제본',bind)}`; }
 function bkWireCat(extra){ const c=document.querySelector('#bkC'); if(!c) return;
@@ -7962,10 +7965,11 @@ function bkWireCat(extra){ const c=document.querySelector('#bkC'); if(!c) return
   let lastAuto=isBind()?bkBindName(read()):'';
   // 제본 정보를 바꾸면 품목명도 따라 바뀐다 — 단, 품목명을 직접 고쳐 쓴 경우엔 건드리지 않는다(↻ 버튼으로만 덮어씀)
   const autoName=force=>{ if(!nm || !isBind()) return; const n=bkBindName(read()); if(force || !nm.value.trim() || nm.value===lastAuto) nm.value=n; lastAuto=n; };
-  const sync=()=>{ const l=document.querySelector('#bkSL'); if(l) l.style.display=c.value==='교재'?'block':'none'; const b=box(); if(b) b.style.display=isBind()?'flex':'none'; autoName(false); };
+  const semVis=()=>{ const k=document.querySelector('#bkBK'), N=!k||k.value==='내신 제본'; ['#bkBSL','#bkBEL'].forEach(id=>{ const e=document.querySelector(id); if(e) e.style.display=N?'block':'none'; }); };
+  const sync=()=>{ const l=document.querySelector('#bkSL'); if(l) l.style.display=c.value==='교재'?'block':'none'; const b=box(); if(b) b.style.display=isBind()?'flex':'none'; semVis(); autoName(false); };
   c.onchange=()=>{ sync(); if(extra) extra(c); };
   if(sub) sub.onchange=sync;
-  ['#bkBK','#bkBY','#bkBP','#bkBG','#bkBS','#bkBE'].forEach(id=>{ const e=document.querySelector(id); if(e){ e.addEventListener('change',()=>autoName(false)); e.addEventListener('input',()=>autoName(false)); } });
+  ['#bkBK','#bkBY','#bkBP','#bkBG','#bkBS','#bkBE'].forEach(id=>{ const e=document.querySelector(id); if(e){ e.addEventListener('change',()=>{ if(id==='#bkBK') semVis(); autoName(false); }); e.addEventListener('input',()=>autoName(false)); } });
   const nb=document.querySelector('#bkBName'); if(nb) nb.onclick=()=>autoName(true);
 }
 function bkSubVal(ov){ return ov.querySelector('#bkC').value==='교재'?(ov.querySelector('#bkS').value||'주문'):''; }
