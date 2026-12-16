@@ -23491,12 +23491,43 @@ function wrOpenAdd(){
     ov.remove(); render(true); wrOpenQr(r.id);
   };
 }
+/* 🎄 강의실 벽 포스터 — 디자인 9종(room-posters.js)을 강의실마다 하나씩. 기본은 이름의 숫자(1 강의실→1번 디자인), 강의실 QR 창에서 바꿀 수 있다 */
+const WR_POSTER_NAMES=['초록 눈밤','선물 포장','별밤 마을','리스','우표 카드','니트 스웨터','진저브레드','블랙 골드','눈 오는 낮'];
+function wrPosterIdx(r){
+  if(r && Number.isInteger(r.poster) && r.poster>=0 && r.poster<WR_POSTER_NAMES.length) return r.poster;
+  const m=/(\d+)/.exec(String((r&&r.name)||'')); if(m) return (Math.max(1,Number(m[1]))-1)%WR_POSTER_NAMES.length;
+  const i=wrRooms().slice().sort((x,y)=>String(x.name).localeCompare(String(y.name),'ko',{numeric:true})).findIndex(x=>x.id===(r&&r.id));
+  return Math.max(0,i)%WR_POSTER_NAMES.length;
+}
+function wrPosterName(r){ const m=/^\s*(\d+)\s*강의실\s*$/.exec(String(r.name||'')); return m?{num:m[1],label:'강의실'}:{num:esc(r.name||''),label:''}; }
+function wrPosterQr(url){ const q=qrcode(0,'M'); q.addData(url); q.make(); const n=q.getModuleCount(); let d='';
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(q.isDark(y,x)) d+=`M${x} ${y}h1v1h-1z`;
+  return fill=>`<svg viewBox="-2 -2 ${n+4} ${n+4}" width="100%" height="100%" role="img" aria-label="강의실 통장 QR 코드" shape-rendering="crispEdges"><path d="${d}" fill="${fill}"></path></svg>`; }
+let _wrPosterLoad=null;
+function wrLoadPosters(){ if(window.WR_POSTERS) return Promise.resolve(true); if(_wrPosterLoad) return _wrPosterLoad;
+  _wrPosterLoad=new Promise(res=>{ const sc=document.createElement('script'); sc.src=routeBase()+'room-posters.js?v='+Date.now(); sc.onload=()=>res(!!window.WR_POSTERS); sc.onerror=()=>{ _wrPosterLoad=null; res(false); }; document.head.appendChild(sc); });
+  return _wrPosterLoad; }
+async function wrPrintPosters(rooms){
+  rooms=(rooms||[]).filter(Boolean); if(!rooms.length) return;
+  const w=window.open('','_blank'); if(!w){ toast('팝업이 막혔어요 — 이 사이트의 팝업을 허용해 주세요'); return; }
+  w.document.write('<!doctype html><meta charset="utf-8"><title>강의실 포스터 준비 중…</title><p style="font-family:sans-serif;padding:30px">포스터 준비 중…</p>');
+  const ok=await wrLoadPosters(); if(!ok){ w.document.body.innerHTML='<p style="font-family:sans-serif;padding:30px">포스터 디자인을 못 불러왔어요. 인터넷 연결을 확인하고 다시 눌러 주세요.</p>'; return; }
+  const pages=rooms.map(r=>{ const nm=wrPosterName(r); const d=window.WR_POSTERS[wrPosterIdx(r)]; return `<div class="pg">${d.html({num:nm.num,label:nm.label,qr:wrPosterQr(wrUrl(r.token))})}</div>`; }).join('');
+  const title=rooms.length===1?`${esc(rooms[0].name)} 포스터`:`강의실 포스터 ${rooms.length}장`;
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${title}</title>${window.WR_POSTER_FONTS||''}<style>@page{size:A4;margin:0}html,body{margin:0;background:#888}.pg{width:794px;height:1123px;overflow:hidden;margin:16px auto;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}@media print{html,body{background:none}.pg{margin:0}.tip{display:none}}.tip{font-family:'Malgun Gothic',sans-serif;background:#fffbe6;padding:10px 14px;text-align:center;font-size:14px}</style></head><body><div class="tip">🖨 인쇄(Ctrl+P) → 용지 <b>A4</b> · 여백 <b>없음</b> · <b>배경 그래픽 켜기</b>로 뽑아 주세요.</div>${pages}<script>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>print(),400))<\/script></body></html>`);
+  w.document.close();
+}
 function wrOpenQr(roomId){
-  const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return; const url=wrUrl(r.token);
+  const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return; const url=wrUrl(r.token); const admin=isAdminRole(); const cur=wrPosterIdx(r);
   const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🏫 ${esc(r.name)} 통장 QR</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
     <div style="width:230px;max-width:100%;margin:12px auto 0">${wlQrSvg(url)}</div>
     <input type="text" readonly value="${esc(url)}" onclick="this.select()" style="${WL_INP};margin-top:10px;font-size:.72rem">
-    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" id="wrCopy">📋 주소 복사</button><button class="btn small" id="wrPrint">🖨 인쇄</button></div>`);
+    <div style="margin-top:12px;font-size:.84rem;font-weight:700">🎄 벽 포스터 디자인</div>
+    <select id="wrPd" ${admin?'':'disabled'} style="${WL_INP};margin-top:4px">${WR_POSTER_NAMES.map((n,i)=>`<option value="${i}" ${i===cur?'selected':''}>${i+1}. ${esc(n)}</option>`).join('')}</select>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn small primary" id="wrPoster">🖨 벽 포스터 인쇄</button><button class="btn small" id="wrCopy">📋 주소 복사</button><button class="btn small" id="wrPrint">🖨 작은 QR 카드</button></div>`);
+  const sel=ov.querySelector('#wrPd'); if(sel) sel.onchange=()=>{ if(!admin) return; r.poster=Number(sel.value); r.updatedAt=Date.now(); save(); toast(`${r.name} 포스터: ${WR_POSTER_NAMES[r.poster]}`); };
+  ov.querySelector('#wrPoster').onclick=()=>wrPrintPosters([r]);
   ov.querySelector('#wrCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); }catch(e){ toast(url); } };
   ov.querySelector('#wrPrint').onclick=()=>{ const w=window.open('','_blank'); if(!w) return;
     w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.name)} 통장 QR</title><style>body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c2433;text-align:center}.c{margin:20mm auto;width:150mm;border:4px solid #0e9f6e;border-radius:10mm;padding:12mm}h1{font-size:30pt;margin:2mm 0 6mm}svg{width:95mm;height:95mm}p{font-size:16pt;font-weight:800;color:#0e9f6e;margin:6mm 0 0}small{display:block;font-size:11pt;color:#6b7690;margin-top:2mm}</style><div class="c"><div style="font-size:13pt;color:#6b7690;font-weight:700">E-BEST 학원 화폐</div><h1>🏫 ${esc(r.name)} 통장</h1>${wlQrSvg(url)}<p>폰으로 찍고 영어 이름과 비밀번호로 보내요</p><small>비밀번호는 원장님께 말해서 정해요</small></div><script>onload=()=>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
@@ -23581,6 +23612,7 @@ function renderWalletParty(){
   wrSeed();
   const rooms=wrRooms().slice().sort((x,y)=>String(x.name).localeCompare(String(y.name),'ko',{numeric:true})); const admin=isAdminRole(); const mon=todayISO().slice(0,7);
   let h=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:10px;line-height:1.6">아이가 강의실 QR을 찍고 <b>영어 이름 + 비밀번호</b>로 자기 통장에서 보내요. 메뉴를 골라도 되고 금액을 직접 쳐도 돼요.<br>스태프는 같은 화면 이름 칸에 <b>staff</b>, 비밀번호 칸에 그 강의실 <b>스태프 코드</b>를 넣으면 받은 내역을 봐요. 잘못 받은 건 선생님 아이디로 로그인한 폰으로 QR을 찍어 취소해요.${admin?' 아이 비밀번호는 학생 통장 탭의 🔒 버튼에서 정해요.':''}</div>`;
+  if(rooms.length) h+=`<div style="margin-bottom:10px"><button class="btn" data-wrposters>🖨 강의실 벽 포스터 전체 인쇄 (${rooms.length}장)</button> <span style="font-size:.76rem;color:var(--sub)">강의실마다 정해진 크리스마스 디자인으로 진짜 QR이 들어가요 · 디자인은 각 강의실 QR 버튼에서 바꿔요</span></div>`;
   h+=`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px">`+rooms.map(r=>{
     const last=wrEntries(r.id)[0]; const ls=last&&store.students.find(y=>y.id===last.studentId); const m=r.menu||[];
     return `<div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
@@ -23596,6 +23628,7 @@ function renderWalletParty(){
 function bindWalletRooms(v){
   v.querySelectorAll('[data-wrled]').forEach(b=>b.onclick=()=>wrOpenLedger(b.dataset.wrled));
   v.querySelectorAll('[data-wrqr]').forEach(b=>b.onclick=()=>wrOpenQr(b.dataset.wrqr));
+  const pa=v.querySelector('[data-wrposters]'); if(pa) pa.onclick=()=>wrPrintPosters(wrRooms().slice().sort((x,y)=>String(x.name).localeCompare(String(y.name),'ko',{numeric:true})));
   v.querySelectorAll('[data-wrpin]').forEach(b=>b.onclick=()=>wrOpenPin(b.dataset.wrpin));
   const ad=v.querySelector('[data-wradd]'); if(ad) ad.onclick=()=>wrOpenAdd();
   v.querySelectorAll('[data-wrmenu]').forEach(b=>b.onclick=()=>wrOpenMenu(b.dataset.wrmenu));
