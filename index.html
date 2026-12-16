@@ -12545,6 +12545,23 @@ if(!useSubs.length) return; // 오늘은 이 반에 내 과목이 없으면 통�
     }
   });
   timed.sort((x,y)=>x.r[0]-y.r[0]);
+  // 인원수: 반에 적힌 count가 아니라 실제 활성 학생을 센다. 합반 상대 반 학생도 같이 수업하므로 더하고, 같은 학생은 한 번만 센다.
+  // 단, 상대 반이 같은 과목을 '다른 시간'에 따로 하면 그 시간엔 같이 있지 않으므로 빼준다.
+  const sameR=(a,b)=>a&&b&&Math.abs(a[0]-b[0])<0.01&&Math.abs(a[1]-b[1])<0.01;
+  const subjKey=v=>String(v||'').trim().replace(/\s/g,'').toUpperCase();
+  const headCount=(classes, r, subs)=>{
+    const seen=new Set();
+    const add=c=>{ try{ activeStudents(c).forEach(n=>seen.add(c.academy+'|'+norm(n))); }catch(e){ (c.students||[]).forEach(n=>seen.add(c.academy+'|'+norm(n))); } };
+    const want=new Set((subs||[]).map(subjKey));
+    classes.forEach(c=>{
+      add(c);
+      let mp=null; try{ mp=mergedCounterpart(c); }catch(e){}
+      if(!mp || mp._deleted) return;
+      const sep=(mp.subjects||[]).some(s=>subjOnDay(s,wd) && (!want.size || want.has(subjKey(s.subject))) && s.time && parseRange(s.time) && !sameR(parseRange(s.time), r));
+      if(!sep) add(mp);
+    });
+    return seen.size;
+  };
   let rows='', cur=wk.s;
   // 지금/다음 표시는 tlTick()이 현재 시각을 보고 붙인다(30초마다 다시 확인 — 새로고침 없이 자동으로 옮겨감)
   const gapRow=(from,to)=>`<div class="tlrow"><div class="tlt"><span class="tltime">${fmtH(from)}</span></div>
@@ -12555,14 +12572,15 @@ if(!useSubs.length) return; // 오늘은 이 반에 내 과목이 없으면 통�
     let cn2Html, sbHtml, tlk;
     if(x.isMerged){
       const names=x.classes.map(c=>c.name);
-      const totalCount=x.classes.reduce((n,c)=>n+(c.count||0),0);
+      const totalCount=headCount(x.classes, x.r, [...x.subjSet]);
       cn2Html=`${esc(mergeLabel(x.kind, x.subjSet))} <span style="font-weight:400;color:var(--sub)">(${names.length}개 반)</span>`;
       sbHtml=`${names.join(', ')}${totalCount?' · '+totalCount+'명':''}`;
       tlk='';
     } else {
       const c=x.classes[0];
       cn2Html=`${esc(c.name)} ${bdg(c.academy)}`;
-      sbHtml=`${x.subs.length?x.subs.join(' · ')+' · ':''}${c.count?c.count+'명':''}`;
+      const n1=headCount([c], x.r, x.subs);
+      sbHtml=`${x.subs.length?x.subs.join(' · ')+' · ':''}${n1?n1+'명':''}`;
       tlk=` data-tlk="${esc(ckey(c))}"`;
     }
     rows+=`<div class="tlrow"><div class="tlt">${fmtH(x.r[0])}<br><span class="tltime">~ ${fmtH(x.r[1])}</span></div>
