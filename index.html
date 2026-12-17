@@ -24046,7 +24046,7 @@ function wrOpenPin(sid){
    학생 명단(store.students)과 따로 store.walletGuests 에 둬서 재원생 수·학생 통장 목록에는 안 나온다. 파티가 끝나면 한 번에 지운다 */
 function wgList(){ return (store.walletGuests||[]).filter(g=>!g._deleted && (state.ac==='all'||MODE==='all'?true:g.academy===MODE)).sort((a,b)=>String(a.academy).localeCompare(String(b.academy))||(a.no||0)-(b.no||0)); }
 async function wgCreate(ac,count,welcome,dept){
-  const all=(store.walletGuests||[]).filter(g=>g.academy===ac); let no=all.reduce((m,g)=>Math.max(m,g.no||0),0);
+  const all=(store.walletGuests||[]).filter(g=>g.academy===ac && !g._deleted); /* 지운 게스트는 번호 셀 때 빼서 다 지우면 guest1부터 다시 */ let no=all.reduce((m,g)=>Math.max(m,g.no||0),0);
   const now=Date.now(); const made=[]; const lt=loginTeacher();
   store.walletGuests=store.walletGuests||[]; store.walletPins=store.walletPins||[]; store.walletLog=store.walletLog||[];
   for(let i=0;i<count;i++){
