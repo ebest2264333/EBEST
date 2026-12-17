@@ -17689,6 +17689,18 @@ function eaQuestionHTML(q){ return eaSanitizeNoteHTML(eaNoteInitialHTML(q||''));
 /* ---------- 내신 분석: 시험지 업로드(Firebase Storage) + AI 분석 ---------- */
 const EA_PAPER_MAX_BYTES=30*1024*1024; // Claude 분석 용량 한도(약 32MB)에 맞춤
 function eaAiKey(){ try{ return localStorage.getItem('ebest_ai_key')||''; }catch(e){ return ''; } }
+// 새 Claude 모델(5.5)은 답하기 전에 '생각'을 먼저 하고, 그 생각도 max_tokens 안에서 쓴다. 생각할 몫을 더 얹어 줘야 답이 비지 않는다.
+const EA_AI_THINK_ROOM=16000;
+function eaAiMaxTok(n){ return (n||8000)+EA_AI_THINK_ROOM; }
+// 응답에서 글자만 꺼내고, 비었으면 이유(생각에 다 씀·거절)를 알려준다
+function eaAiTextOf(j){
+  const text=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim();
+  if(!text){
+    if(j.stop_reason==='max_tokens') throw new Error('AI가 생각하는 데 글자 수를 다 써서 답을 못 냈습니다. 자료를 조금 줄이거나 다시 시도해주세요.');
+    if(j.stop_reason==='refusal') throw new Error('AI가 이 요청에 답하지 않았습니다(안전 필터). 자료를 바꿔 다시 시도해주세요.');
+  }
+  return text;
+}
 function eaAiModel(){ try{ return localStorage.getItem('ebest_ai_model')||'claude-haiku-5-5'; }catch(e){ return 'claude-haiku-5-5'; } }
 // API 키는 이 기기 브라우저에만 저장한다(DB·다른 선생님 기기와 공유되지 않음)
 function eaAiAskKey(force){
@@ -17739,7 +17751,7 @@ async function eaAiAnalyze(d, paper){
   const res=await fetch('https://api.anthropic.com/v1/messages',{
     method:'POST',
     headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:eaAiModel(), max_tokens:8000, messages:[{role:'user', content:[block,{type:'text', text:eaAiPrompt(d)}]}]})
+    body:JSON.stringify({model:eaAiModel(), max_tokens:eaAiMaxTok(8000), messages:[{role:'user', content:[block,{type:'text', text:eaAiPrompt(d)}]}]})
   });
   if(!res.ok){
     let msg=''; try{ const j=await res.json(); msg=(j.error&&j.error.message)||''; }catch(e){}
@@ -17747,7 +17759,7 @@ async function eaAiAnalyze(d, paper){
     throw new Error('HTTP '+res.status+(msg?' — '+msg:''));
   }
   const j=await res.json();
-  let text=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim();
+  let text=eaAiTextOf(j);
   const i0=text.indexOf('{'), i1=text.lastIndexOf('}');
   if(i0<0||i1<=i0) throw new Error('AI 응답을 해석하지 못했습니다. 다시 시도해주세요.');
   try{ return JSON.parse(text.slice(i0,i1+1)); }catch(e){ throw new Error('AI 응답 형식이 올바르지 않습니다. 다시 시도해주세요.'); }
@@ -18313,7 +18325,7 @@ async function eaAiText(content, maxTokens){
     res=await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:eaAiModel(), max_tokens:maxTokens||6000, messages:[{role:'user', content}]})
+      body:JSON.stringify({model:eaAiModel(), max_tokens:eaAiMaxTok(maxTokens||6000), messages:[{role:'user', content}]})
     });
   }catch(e){ throw new Error('AI 서버(api.anthropic.com)에 연결하지 못했습니다. API 키에 한글·공백이 섞이지 않았는지(🔑 AI 키로 다시 입력), 광고차단/보안 프로그램·학원 네트워크가 막고 있지 않은지 확인해주세요. ('+((e&&e.message)||e)+')'); }
   if(!res.ok){
@@ -18322,7 +18334,7 @@ async function eaAiText(content, maxTokens){
     throw new Error('HTTP '+res.status+(msg?' — '+msg:''));
   }
   const j=await res.json();
-  return (j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim();
+  return eaAiTextOf(j);
 }
 // 공통 AI 호출 — JSON 한 덩어리를 돌려받는다
 async function eaAiJson(content, maxTokens){ return eaParseAiJson(await eaAiText(content, maxTokens)); }
@@ -19272,7 +19284,7 @@ async function psAiCall(model, content, maxTokens){
   const res=await fetch('https://api.anthropic.com/v1/messages',{
     method:'POST',
     headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model, max_tokens:maxTokens||8000, messages:[{role:'user', content}]})
+    body:JSON.stringify({model, max_tokens:eaAiMaxTok(maxTokens||8000), messages:[{role:'user', content}]})
   });
   if(!res.ok){
     let msg=''; try{ const j=await res.json(); msg=(j.error&&j.error.message)||''; }catch(e){}
@@ -21213,7 +21225,7 @@ async function handleTtGridImage(file, academy){
         const res=await fetch('https://api.anthropic.com/v1/messages',{
           method:'POST',
           headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-          body:JSON.stringify({model:eaAiModel(), max_tokens:16000, messages:[{role:'user', content:[...images.map(t=>({type:'image', source:{type:'base64', media_type:'image/jpeg', data:t}})), {type:'text', text:promptText}]}]})
+          body:JSON.stringify({model:eaAiModel(), max_tokens:eaAiMaxTok(16000), messages:[{role:'user', content:[...images.map(t=>({type:'image', source:{type:'base64', media_type:'image/jpeg', data:t}})), {type:'text', text:promptText}]}]})
         });
         if((res.status===429||res.status===529||res.status===503) && attempt<2){ await new Promise(r=>setTimeout(r,3000*(attempt+1))); continue; }
         if(!res.ok){
@@ -21222,7 +21234,7 @@ async function handleTtGridImage(file, academy){
           throw new Error('HTTP '+res.status+(msg?' — '+msg:''));
         }
         const j=await res.json();
-        return ttgImgParseJson((j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('').trim());
+        return ttgImgParseJson(eaAiTextOf(j));
       }
     };
     let arr=[]; const bandFail=[];
