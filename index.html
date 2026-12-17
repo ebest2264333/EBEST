@@ -18479,6 +18479,13 @@ ${mScale}
   const _tbk=[...new Set((entries||[]).map(e=>String(e.textbook||'').trim()).filter(Boolean))].join(' / '); const _books=[d.books,_tbk?'교과서(내신 분석 등록): '+_tbk:''].filter(Boolean).join('\n');
   const tail=`${_books?'\n[교과서·부교재 정보 — 출처 판단 기준]\n'+String(_books).slice(0,3000):''}${d.instr?'\n추가 요청: '+d.instr:''}\n${entText?'\n[학원이 입력한 내신 분석]\n'+entText.slice(0,40000):''}`;
   const exN=`  "examNames": ["비교 시험 표기 이름, 시간순, 이번 시험이 마지막. 학교 용어 그대로 \\"1학기 중간\\", \\"1학기 기말\\", \\"2학기 중간\\", \\"2학기 기말\\"(또는 \\"1학기 1차 지필\\" 등). 학년이 서로 다르면 \\"고1 2학기 기말\\"처럼 학년을 앞에"]`;
+  if(part==='appendix') return head+`
+이 요청에서는 리포트 맨 끝 "정답과 해설"(시험지 원본 뒤에 붙는 답지)만 만듭니다. 이번 시험(가장 최근 시험)의 모든 문항(선택형·서술형 전부)을 시험지 번호 순서대로 빠짐없이 넣으세요. 아래 JSON 객체 하나로만 답하세요.
+{
+  "appendix": [{"no": "번호(1, 2, ... 서술형은 시험지 표기대로 \"논1\"·\"서1\")", "type": "유형(짧게)", "points": "배점(숫자만)", "answer": "정답(선택형은 ① 등 번호, 어법·<보기> 개수형은 \"③ 4개\"처럼, 서술형은 모범 답안 전문)", "why": "해설 1~2문장: 정답 근거 문장·표현, 대표 오답 함정(서술형은 채점 포인트·허용 답안)"}]
+}
+규칙:
+- 정답은 학교 정답표가 있으면 그대로, 없으면 지문과 선지를 직접 대조해 확정하세요. 확정이 어려우면 answer 끝에 "(추정)".`+tail;
   if(part==='items') return head+`
 이 요청에서는 이번 시험의 "문항별 분석", "체감 난도가 높았을 문항", "변형 방식 상세"만 만듭니다. 아래 JSON 객체 하나로만 답하세요.
 {
@@ -18546,13 +18553,54 @@ function eaTrendCleanReportV3(o, q){
     hard:rows(q.hard,2,10), hardNote:str(q.hardNote),
     methods:rows(q.methods,3,12), methodsSub:str(q.methodsSub),
     commonSub:str(o.commonSub), common:arr(o.common).slice(0,10).map(c=>({label:str(c&&c.label), items:strs(c&&c.items,6)})).filter(c=>c.label||c.items.length),
-    next:arr(o.next).slice(0,10).map(g=>({lead:str(g&&g.lead), text:str(g&&g.text)})).filter(g=>g.lead||g.text)};
+    next:arr(o.next).slice(0,10).map(g=>({lead:str(g&&g.lead), text:str(g&&g.text)})).filter(g=>g.lead||g.text),
+    appendix:arr(q.appendix).slice(0,60).filter(a=>a&&typeof a==='object').map(a=>({no:str(a.no), type:str(a.type), points:str(a.points), answer:str(a.answer), why:str(a.why)})).filter(a=>a.no&&a.answer)};
 }
 async function eaTrendGenerateV3(d, entries, blocks, count){
   const run=async part=>{ let last; for(let t=0;t<2;t++){ try{ const extra=t>0?[{type:'text', text:'※ 직전 응답이 JSON이 아니었습니다. 설명·사과·질문 없이 { 로 시작해 } 로 끝나는 JSON 객체 하나만 출력하세요. 자료가 부족해도 거부하지 말고, 확인되지 않는 값은 "(추정)"이나 "—"로 표시한 채 가능한 범위에서 모두 채우세요.'}]:[]; return await eaAiJson([...blocks, {type:'text', text:eaTrendPromptV3(d, entries, count, part)}, ...extra], 14000); }catch(e){ last=e; console.error('기출 분석 리포트 '+part+' 시도 '+(t+1)+' 실패', e); } } throw last; };
   // 문항별 분석(길다)과 나머지 항목을 동시에 따로 만든다 — 한 번에 만들면 잘리거나 간추려지기 때문
-  const [o, q]=await Promise.all([run('main'), run('items').catch(e=>{ console.error(e); return null; })]);
-  return {v3:true, o:o||{}, q:q||{}, qFailed:!q};
+  const [o, q, ap]=await Promise.all([run('main'), run('items').catch(e=>{ console.error(e); return null; }), run('appendix').catch(e=>{ console.error(e); return null; })]);
+  return {v3:true, o:o||{}, q:Object.assign({}, q||{}, {appendix:(ap&&ap.appendix)||[]}), qFailed:!q, apFailed:!ap};
+}
+// 부록 시험지: 리포트의 "이번 시험"(고른 시험 중 날짜가 가장 늦은 것)에 올려둔 시험지 파일. 사진은 그대로, PDF는 쪽마다 그림으로 바꿔 보여준다(한 번 바꾼 건 이 창에서 기억)
+const EA_PAPER_PAGES={}, EA_PAPER_LOADING={};
+function eaTrendPapersOf(t){
+  const ents=(t&&t.entryIds||[]).map(id=>eaFindActive(id)).filter(Boolean);
+  if(!ents.length) return [];
+  const last=ents.slice().sort((a,b)=>String(a.examDate||'').localeCompare(String(b.examDate||'')))[ents.length-1];
+  return (last.papers||[]).filter(p=>p&&p.path);
+}
+function eaPaperIsPdf(p){ return /pdf/i.test(p.mime||'') || /\.pdf$/i.test(p.fileName||''); }
+function eaTrendPaperPagesHTML(papers){
+  const img=src=>`<div style="margin:0 0 12px;page-break-inside:avoid;break-inside:avoid;text-align:center"><img src="${esc(src)}" alt="" style="max-width:100%;max-height:250mm;border:1px solid #c8ccd2"></div>`;
+  return papers.map(p=>{
+    if(!eaPaperIsPdf(p)) return img(stoUrl(p));
+    const pages=EA_PAPER_PAGES[p.path];
+    if(Array.isArray(pages)) return pages.map(img).join('');
+    if(pages==='error') return `<div style="font-size:.8rem;color:#b42318;margin:8px 0">시험지 PDF를 그림으로 바꾸지 못했어요 — <a href="${esc(stoUrl(p))}" target="_blank" rel="noopener">📄 ${esc(p.fileName)} 열기</a></div>`;
+    return `<div style="font-size:.8rem;color:#6b7078;margin:8px 0">⏳ 시험지(${esc(p.fileName)})를 불러오는 중…</div>`;
+  }).join('');
+}
+async function eaPaperRenderPdf(p){
+  if(EA_PAPER_LOADING[p.path]) return EA_PAPER_LOADING[p.path];
+  return EA_PAPER_LOADING[p.path]=(async()=>{
+    try{
+      if(!window.pdfjsLib){ await wmLoadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }
+      const pdf=await pdfjsLib.getDocument({data:await (await stoFetchBlob(p)).arrayBuffer()}).promise; const out=[];
+      for(let i=1;i<=Math.min(pdf.numPages,30);i++){
+        const pg=await pdf.getPage(i), vp=pg.getViewport({scale:1.7}), c=document.createElement('canvas');
+        c.width=vp.width; c.height=vp.height; const cx=c.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,c.width,c.height);
+        await pg.render({canvasContext:cx, viewport:vp}).promise; out.push(c.toDataURL('image/jpeg',0.86));
+      }
+      EA_PAPER_PAGES[p.path]=out;
+    }catch(e){ console.error('시험지 PDF 그리기 실패', e); EA_PAPER_PAGES[p.path]='error'; }
+  })();
+}
+// 리포트를 열면 시험지 PDF를 그림으로 바꾸고 다 되면 화면을 다시 그린다 — PDF로 받기는 이게 끝난 뒤 인쇄
+function eaTrendLoadPapers(t){
+  const todo=(t&&t.report&&t.report.v===3)?eaTrendPapersOf(t).filter(p=>eaPaperIsPdf(p)&&!EA_PAPER_PAGES[p.path]):[];
+  if(!todo.length) return Promise.resolve(false);
+  return Promise.all(todo.map(eaPaperRenderPdf)).then(()=>{ if(state.tab==='examrpt'&&state.eaSub==='trend'&&state.etMode==='view'&&state.etViewId===t.id) render(true); return true; });
 }
 // 견본(인쇄용 기출 분석 문서) 모양으로 그린다 — 회색 머리줄 표, 번호 붙은 짙은 항목 띠
 function eaTrendReportBodyV3(t, ac, r){
@@ -18624,6 +18672,17 @@ function eaTrendReportBodyV3(t, ac, r){
     h+=bar('다음 시험 대비 시사점');
     h+=`<div style="padding:2px 2px 0">${leads(r.next)}</div>`;
   }
+  // 맨 뒤 부록: 이번 시험 시험지 원본(내신 분석에 올려둔 파일) + 정답과 해설
+  const papers=eaTrendPapersOf(t);
+  if(papers.length || (r.appendix||[]).length || r.apFailed){
+    h+=`<div style="page-break-before:always;break-before:page"></div>`;
+    if(papers.length){ h+=bar('부록 — 시험지', papers.map(p=>p.fileName).join(' · ')); h+=eaTrendPaperPagesHTML(papers); }
+    if((r.appendix||[]).length){
+      h+=bar('부록 — 정답과 해설','이번 시험 전 문항');
+      h+=table(['번호','유형 · 배점','정답','해설'], r.appendix.map(a=>[a.no,[a.type,a.points].filter(Boolean).join('\n'),a.answer,a.why]),
+        {widths:['7%','15%','20%','58%'], align:{0:'center',1:'center',2:'center'}, minW:620, cell:(v,ci)=>ci===0||(ci===2&&v.length<=14)?`<b>${fmt(v)}</b>`:(ci===2?`<div style="text-align:left;font-size:.78rem">${fmt(v)}</div>`:fmt(v))});
+    } else if(r.apFailed) h+=`<div style="border:1.5px dashed #f5b5b0;background:#fff1f0;color:#b42318;padding:10px 14px;font-size:.82rem;margin:14px 0">⚠ 정답과 해설을 만들지 못했어요. 새 리포트를 다시 만들어 보세요.</div>`;
+  }
   if(t.memo) h+=`<div style="font-size:.84rem;line-height:1.6;white-space:pre-wrap;border:1.5px dashed ${B};padding:10px 14px;margin:18px 0 0"><b>📝 메모</b>\n${esc(t.memo)}</div>`;
   const files=t.files||[];
   if(files.length) h+=`<div style="font-size:.82rem;margin-top:14px"><b>📎 자료</b><div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${files.map(p=>`<a href="${esc(stoUrl(p))}" target="_blank" rel="noopener" style="color:#2e5fb7;font-weight:700;text-decoration:none;word-break:break-all">📄 ${esc(p.fileName)}</a>`).join('')}</div></div>`;
@@ -18656,7 +18715,7 @@ function eaTrendBuildRecord(d, r, entries){
   const school=(d.school||'').trim()||(entries[0]&&entries[0].school)||'';
   const grade=(d.grade||'').trim()||(entries[0]&&entries[0].grade)||'';
   const title=([school,grade].filter(Boolean).join(' ')+' '+(entries.length?entries.map(e=>e.examTitle||'').filter(Boolean).join(' → '):'')+' 동향 분석').replace(/\s+/g,' ').trim();
-  const rep2=(r&&r.v3)?Object.assign(eaTrendCleanReportV3(r.o, r.q),{qFailed:!!r.qFailed}):((r&&r.v2)?eaTrendCleanReportV2(r.o, r.q):null);
+  const rep2=(r&&r.v3)?Object.assign(eaTrendCleanReportV3(r.o, r.q),{qFailed:!!r.qFailed, apFailed:!!r.apFailed}):((r&&r.v2)?eaTrendCleanReportV2(r.o, r.q):null);
   const typed='';
   let finalTitle=(rep2&&rep2.reportTitle)||title;
   { const base=finalTitle, taken=new Set(eaTrendActive().map(t=>t.title)); let n=2; while(taken.has(finalTitle)){ finalTitle=base+' ('+n+')'; n++; } }
@@ -18976,8 +19035,11 @@ function bindEaTrend(){
   if(state.etMode==='view'){
     const back=v.querySelector('#etBackBtn'); if(back) back.onclick=()=>{ state.etMode='list'; render(true); };
     // 리포트만 PDF로 — 위쪽 "인쇄 · PDF"와 같은 동작이고, 저장 파일 이름이 리포트 제목이 되도록 잠깐 문서 제목을 바꾼다
-    const pdf=v.querySelector('#etPdfBtn'); if(pdf) pdf.onclick=()=>{
-      const t=eaTrendFind(state.etViewId); const old=document.title;
+    eaTrendLoadPapers(eaTrendFind(state.etViewId));
+    const pdf=v.querySelector('#etPdfBtn'); if(pdf) pdf.onclick=async()=>{
+      const t=eaTrendFind(state.etViewId);
+      if(await eaTrendLoadPapers(t)){ const p2=document.getElementById('etPdfBtn'); if(p2) p2.click(); return; } // 시험지 그림이 막 준비됐으면 다시 그린 화면의 버튼으로 인쇄
+      const old=document.title;
       if(t && t.title) document.title=String(t.title).replace(/[\\/:*?"<>|]+/g,' ').trim();
       const restore=()=>{ document.title=old; window.removeEventListener('afterprint', restore); };
       window.addEventListener('afterprint', restore); setTimeout(restore, 60000);
