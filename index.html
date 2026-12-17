@@ -1817,7 +1817,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026121702;
+const APP_BUILD=2026121703;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -2802,7 +2802,7 @@ function roSchoolOpen(){
     let n=0; plan.forEach(p=>{ const st=(store.students||[]).find(x=>x.id===p.st.id); if(!st||!Array.isArray(st.cls)) return; const g=p.c.gid||p.c._id;
       if(st.cls.some(mb=>mb.k==='n' && mb.g===g && mb.f===p.f && mb.t===p.t)) return;
       st.cls.push({g, n:p.c.name, k:'n', f:p.f, t:p.t, both:!!p.both}); st.updatedAt=Date.now(); n++; });
-    save(); ov.remove(); render(true); toast('✅ '+n+'명을 내신반 기간으로 넣었어요');
+    ttExamSync(); save(); ov.remove(); render(true); toast('✅ '+n+'명을 내신반 기간으로 넣었어요 · 🕒 시간표 → 🎓 내신 시간표에서 시간을 고쳐요');
   };
 }
 function roOpen(){
@@ -2840,7 +2840,7 @@ function roOpen(){
     <div style="font-size:.78rem;color:#667085">새 반을 고른 학생만 바뀌어요. 두 반에 다니는 학생은 두 반 아래에 모두 나와요. <b id="roCnt" style="color:#1f7a4d"></b></div>
     <div class="list"><table><tbody>${groupsR.map(g=>`<tr class="g" data-roc="${esc(g.k)}"><td colspan="2">${esc(g.k)} · ${g.list.length}명</td></tr>`+g.list.map(i=>{ const r=rows[i]; return `<tr class="s" data-roc="${esc(g.k)}"><td>${esc(r.st.nameKo)} ${r.st.nameEn?`<span class="en">${esc(r.st.nameEn)}</span>`:''}</td><td style="width:42%"><select data-roi="${i}">${opt}</select></td></tr>`; }).join('')).join('')}</tbody></table></div>
     ${pend.length?(()=>{ const md=d=>d?Number(d.slice(5,7))+'/'+Number(d.slice(8,10)):''; const G=[]; pend.forEach((p,j)=>{ const c=mbClassIn(a,(p.mb.f&&p.mb.f.slice(0,7)>m0)?p.mb.f.slice(0,7):m0,p.mb); const nm=c?c.name:p.mb.n; const key=[p.mb.k,nm,p.mb.f,p.mb.t||'',p.mb.both?1:0].join('|'); let g=G.find(x=>x.key===key); if(!g){ g={key,p,nm,js:[]}; G.push(g); } g.js.push(j); });
-      return `<div style="font-size:.8rem;font-weight:800;color:#344054">예정·진행 중 <span style="font-weight:400;color:#98a2b3">✕를 누르면 그 묶음 취소</span></div><div style="display:flex;flex-direction:column;gap:6px">${G.map(g=>`<div class="pc" style="border-radius:12px;padding:8px 8px 8px 12px;align-items:flex-start;display:flex"><span class="bd ${g.p.mb.k==='n'?'n':''}">${g.p.mb.k==='n'?'내신':'이동'}</span><div style="flex:1"><b>${esc(g.nm)}</b> <span style="color:#667085">${md(g.p.mb.f)}${g.p.mb.t?' ~ '+md(g.p.mb.t):'부터'}${g.p.mb.both?' · 일반반도 같이':''} · ${g.js.length}명</span><div style="color:#98a2b3;margin-top:2px">${g.js.map(j=>esc(pend[j].st.nameKo)).join(', ')}</div></div><button type="button" data-rox="${g.js.join(',')}" title="취소">✕</button></div>`).join('')}</div>`; })():''}
+      return `<div style="font-size:.8rem;font-weight:800;color:#344054">예정·진행 중 <span style="font-weight:400;color:#98a2b3">✕를 누르면 그 묶음 취소</span></div><div style="display:flex;flex-direction:column;gap:6px">${G.map(g=>`<div class="pc" style="border-radius:12px;padding:8px 8px 8px 12px;align-items:flex-start;display:flex"><span class="bd ${g.p.mb.k==='n'?'n':''}">${g.p.mb.k==='n'?'내신':'이동'}</span><div style="flex:1"><b>${esc(g.nm)}</b> <span style="color:#667085">${md(g.p.mb.f)}${g.p.mb.t?' ~ '+md(g.p.mb.t):'부터'}${g.p.mb.both?' · 일반반도 같이':''} · ${g.js.length}명</span><div style="color:#98a2b3;margin-top:2px">${g.js.map(j=>esc(pend[j].st.nameKo)).join(', ')}</div></div>${(()=>{ const tv=g.p.mb.k==='n'&&ttExamFor(g.p.mb.f,g.p.mb.t); return tv?`<button type="button" data-rotv="${esc(tv.id)}" title="${esc(tv.name)} 열기" style="width:auto;padding:0 8px;border-radius:999px;color:#1f7a4d;font-weight:700;margin-right:4px">📅 시간표</button>`:''; })()}<button type="button" data-rox="${g.js.join(',')}" title="취소">✕</button></div>`).join('')}</div>`; })():''}
     <div id="roMsg" style="font-size:.8rem;font-weight:700;min-height:1.2em"></div></div>`,()=>{ go(); return false; },'적용');
   setTimeout(()=>{ const upd=()=>{ let n=0; ov.querySelectorAll('[data-roi]').forEach(s=>{ const on=!!s.value; s.closest('tr').classList.toggle('pick',on); if(on) n++; }); const e=ov.querySelector('#roCnt'); if(e) e.textContent=n?n+'명 고름':''; }; ov.querySelectorAll('[data-roi]').forEach(s=>s.addEventListener('change',upd)); },0);
   ov.firstElementChild.style.maxWidth='640px';
@@ -2848,11 +2848,12 @@ function roOpen(){
   $('#roSch').onclick=()=>{ ov.remove(); roSchoolOpen(); };
   $('#roFil').onchange=e=>{ const v=e.target.value; ov.querySelectorAll('[data-roc]').forEach(tr=>{ tr.style.display=(!v||tr.dataset.roc===v)?'':'none'; }); };
   ov.querySelectorAll('[name=roK]').forEach(r=>r.onchange=()=>{ const n=kind()==='n'; $('#roTL').style.display=n?'':'none'; $('#roBL').style.display=n?'':'none'; });
+  ov.querySelectorAll('[data-rotv]').forEach(b=>b.onclick=()=>{ ov.remove(); ttExamOpen(b.dataset.rotv); });
   ov.querySelectorAll('[data-rox]').forEach(b=>b.onclick=()=>{ const ps=b.dataset.rox.split(',').map(x=>pend[+x]).filter(Boolean); if(!ps.length||!confirm(ps.length+'명의 이 예정을 취소할까요?\n'+ps.map(p=>p.st.nameKo).join(', '))) return;
     ps.forEach(p=>{ const st=p.st; if(p.mb.k==='n' && p.mb.f && p.mb.f<=t) p.mb.t=ysAdd(t,-1); else { st.cls=st.cls.filter(x=>x!==p.mb);
       if(p.mb.k==='g') st.cls.filter(x=>x.k==='g' && x.t===ysAdd(p.mb.f,-1)).forEach(x=>{ delete x.t; }); } // 미리 건 반 옮기기를 취소하면 옛 반은 계속
       st.updatedAt=Date.now(); });
-    save(); ov.remove(); render(true); roOpen(); });
+    ttExamSync(); save(); ov.remove(); render(true); roOpen(); });
   const go=async()=>{
     const k=kind(), f=$('#roF').value, tt=$('#roT').value, both=$('#roB').checked;
     const pick=[...ov.querySelectorAll('[data-roi]')].map(s=>({r:rows[+s.dataset.roi], c:live.find(c=>c._id===s.value)})).filter(x=>x.c);
@@ -2864,7 +2865,8 @@ function roOpen(){
     let n=0; pick.forEach(({r,c})=>{ const st=(store.students||[]).find(x=>x.id===r.st.id); if(!st||!Array.isArray(st.cls)) return;
       if(k==='n'){ st.cls.push({g:c.gid||c._id, n:c.name, k:'n', f, t:tt, both:!!both}); st.updatedAt=Date.now(); n++; }
       else if(mbMove(st, r.c||null, c, f)) n++; });
-    save(); ov.remove(); render(true); toast('✅ '+n+'명 반을 '+(k==='n'?'내신반 기간으로 정했어요':'바꿨어요'));
+    if(k==='n') ttExamSync();
+    save(); ov.remove(); render(true); toast('✅ '+n+'명 반을 '+(k==='n'?'내신반 기간으로 정했어요 · 🕒 시간표 → 🎓 내신 시간표에서 시간을 고쳐요':'바꿨어요'));
   };
 }
 function updateClassField(a,m,id,field,value){
@@ -5040,12 +5042,30 @@ function freeGaps(a, dayList, wd){
 function ttVerList(){ return (store.ttVersions||[]).slice().sort((x,y)=>String(y.start||y.month||'').localeCompare(String(x.start||x.month||''))); }
 function ttVerDaysTxt(v){ const d=(v.days||[]); return (d.length&&d.length<7)?' '+TTG_DAYS.filter(x=>d.includes(x)).join(''):''; }
 function ttVerActive(v,td){ return !!(v.start && v.start<=td && (!v.end||td<=v.end) && (!(v.days&&v.days.length)||v.days.includes(wdOf(td)))); }
-function ttVerLabel(v){ const td=todayISO(); const on=ttVerActive(v,td); return (on?'● ':'')+v.name+ (v.start?` (${v.start.slice(2)}${v.end&&v.end!==v.start?'~'+v.end.slice(2):''}${ttVerDaysTxt(v)})`:''); }
+function ttVerLabel(v){ const td=todayISO(); const on=ttVerActive(v,td); return (on?'● ':'')+(v.exam?'🎓 ':'')+v.name+ (v.start?` (${v.start.slice(2)}${v.end&&v.end!==v.start?'~'+v.end.slice(2):''}${ttVerDaysTxt(v)})`:''); }
 function ttVerSnapshot(name,start,end,month,days){
   const m=month||state.month; const classes=[]; classesFor(m).filter(c=>!c.examOnly&&!c._deleted).forEach(c=>{
     classes.push({a:c.academy,_id:c._id,name:c.name,dept:c.dept||'',days:cdays(c),subjects:JSON.parse(JSON.stringify(c.subjects||[]))}); });
   return {id:'tv'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,start:start||'',end:end||'',days:days||[],month:m,classes,updatedAt:Date.now()};
 }
+/* 🎓 내신 시간표: 🧭 반 개편·내신반의 '내신반 기간'과 이어진 시간표 버전(v.exam).
+   처음엔 반이 하나도 없어서 지금 시간표 그대로 보이고, ✎ 수정모드에서 고친 반만 버전에 들어가 그 기간에만 바뀐다
+   (다른 기간 버전과 겹쳐도 고친 반만 덮으니 서로 안 지운다). 볼 때는 기간 첫날 기준 학생 명단으로 보여 준다(내신반 학생은 내신반에만). */
+function ttExamVers(){ return (store.ttVersions||[]).filter(v=>v&&v.exam).sort((x,y)=>String(x.start).localeCompare(String(y.start))); }
+function ttExamFor(f,t){ if(!f) return null; t=t||f; return ttExamVers().find(v=>v.start&&v.start<=t&&(!v.end||v.end>=f))||null; } // 기간이 겹치는 내신 시간표
+function ttExamDate(v){ const td=todayISO(); let d=v.start||td; if(td>d) d=td; if(v.end&&d>v.end) d=v.start||td; return d; } // 이 날 기준 학생으로 보여 준다
+// 내신 시간표는 하나만 둔다. 기간은 🧭 반 개편·내신반에서 정한 내신반 기간들(아직 안 끝난 것)의 가장 이른 시작 ~ 가장 늦은 끝으로 저절로 맞춘다
+function ttExamSpan(){ const td=todayISO(); let f='',t=''; (store.students||[]).forEach(st=>{ if(!st||st._deleted||!Array.isArray(st.cls)||st.status==='퇴원') return;
+  st.cls.forEach(mb=>{ if(!mb||mb.k!=='n'||!mb.f||!mb.t||mb.t<td) return; if(!f||mb.f<f) f=mb.f; if(!t||mb.t>t) t=mb.t; }); }); return {f,t}; }
+function ttExamSync(){ const {f,t}=ttExamSpan(); const vs=ttExamVers(); let v=vs.find(x=>x.end&&x.end>=todayISO())||vs[vs.length-1]||null; if(!f) return v;
+  const md=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8,10)), nm='내신 시간표 '+md(f)+'~'+md(t);
+  if(!v){ v={id:'tv'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:nm,start:f,end:t,days:[],month:state.month,classes:[],exam:true,updatedAt:Date.now()}; store.ttVersions=store.ttVersions||[]; store.ttVersions.push(v); ttExamAutoAsk(); }
+  else if(v.start!==f||v.end!==t){ v.start=f; v.end=t; v.name=nm; v.updatedAt=Date.now(); }
+  return v; }
+function ttExamOpen(id){ if(!id){ const v=ttExamSync(); if(!v){ alert('아직 정해 둔 내신반 기간이 없어요.\n🧭 반 개편·내신반에서 내신반 기간을 먼저 정해 주세요.'); return; } save(); id=v.id; } if(!(store.ttVersions||[]).some(x=>x.id===id)) return; state.ttVer=id; state.ttEdit=false; state.ttView='week'; goTab('timetable'); }
+// 내신 시간표가 이어졌는데 자동 전환이 꺼져 있으면 켤지 묻는다(꺼져 있으면 기간이 돼도 시간표가 안 바뀐다)
+function ttExamAutoAsk(){ const au=store.ttVerAuto||{}; if(au.on) return; if(!confirm('⏰ 시간표 자동 전환이 꺼져 있어요.\n켜 두면 내신 기간 첫날 내신 시간표로 바뀌고, 끝나면 원래 시간표로 돌아와요.\n지금 켤까요?')) return;
+  store.ttVerAuto=Object.assign({on:false,key:'',baseId:''},au); store.ttVerAuto.on=true; }
 // 이 버전에서 정해 둔 '반 명단 이동'까지 반영한 반 학생 명단 (화면에 보여줄 때만 쓰고 실제 명단은 바꾸지 않는다)
 function ttVerStudents(v){ const R=v.roster||{}, m={}; const add=(k,n)=>{ (m[k]=m[k]||[]); if(!m[k].includes(n)) m[k].push(n); };
   const gone=new Set();
@@ -5071,6 +5091,7 @@ function ttVerView(list){ // 선택한 버전이 있으면 그 시점의 시간�
   const out=[]; list.forEach(c=>{ if(c.examOnly||c._deleted) return; const sn=P.byLive.get(c.academy+'|'+c._id); if(!sn){ out.push(Object.assign({},c)); return; } out.push(Object.assign({},c,{_vdays:sn.days,days:sn.days,subjects:sn.subjects})); });
   v.classes.filter(s=>!s._deleted&&!P.has(s)).forEach(sn=>out.push({_id:sn._id,academy:sn.a,name:sn.name,dept:sn.dept,days:sn.days,_vdays:sn.days,subjects:sn.subjects,_src:v.month}));
   if(moved){ const M=ttVerStudents(v); out.forEach(c=>{ c.students=M[c.academy+'|'+c.name]||[]; c.count=c.students.length; }); }
+  else if(v.exam){ const d=ttExamDate(v); out.forEach(c=>{ try{ c.students=activeStudentsForDate(Object.assign({},c,{_src:c._src||state.month}),d); c.count=c.students.length; }catch(e){} }); } // 내신 기간 첫날 기준 명단
   return out;
 }
 const _ttNrm=x=>String(x||'').toLowerCase().replace(/\s+/g,'');
@@ -5153,7 +5174,7 @@ function ttVerFoldEdits(au,month,act){
   return n;
 }
 let _ttAutoBusy=false;
-function ttVerKeep(v){ return !!(v&&v.end&&ysAdd(v.end,1).slice(0,7)!==String(v.end).slice(0,7)); } // 종료일이 그 달 마지막 날이면 기간이 끝나도 되돌리지 않고 다음 달로 그대로 넘어간다
+function ttVerKeep(v){ return !!(v&&!v.exam&&v.end&&ysAdd(v.end,1).slice(0,7)!==String(v.end).slice(0,7)); } // 종료일이 그 달 마지막 날이면 기간이 끝나도 되돌리지 않고 다음 달로 그대로 넘어간다
 // [중요] 자동 전환은 반 자료(uploads)를 통째로 다시 쓰고 저장한다. 그런데 이 기기가 아직 서버의 최신 자료를 못 받은 상태(방금 연 화면 등)에서
 // 실행되면, 이 기기에 남아 있던 옛 자료 + 자동 전환 결과가 "방금 고친 최신본"으로 서버에 올라가 다른 기기에서 해 둔 합반·반 이동·시간표 수정을
 // 통째로 옛 내용으로 되돌려 버린다. 그래서 전환이 필요해 보이면 먼저 서버 최신본을 받아온 뒤 다시 판단하고, 서버에 닿지 못하면 이번에는 하지 않는다.
@@ -5335,16 +5356,25 @@ function bindPlanPanel(v){
 function ttVerRosterOpen(){ const v=(store.ttVersions||[]).find(x=>x.id===state.ttVer); if(!v) return; rmS={a:academies()[0],src:'',sel:new Set(),dest:Object.assign({},v.roster||{})}; rmRender(); }
 function ttVerBarHTML(){
   const admin=isAdminRole(); const vs=ttVerList(); const cur=state.ttVer; const au=store.ttVerAuto||{};
-  if(!vs.length && !admin) return '';
-  return `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;background:#f5f6ff;border:1px solid #d9dcff;border-radius:10px">
+  const ev=vs.find(x=>x.id===cur&&x.exam), exs=ttExamVers(), ex=exs.find(x=>x.end&&x.end>=todayISO())||exs[exs.length-1];
+  const md=x=>Number(x.slice(5,7))+'/'+Number(x.slice(8,10));
+  const tog=(admin||ex)?`<div style="display:flex;gap:0;margin-bottom:10px;border:1.5px solid #d0d5dd;border-radius:12px;overflow:hidden;width:max-content;max-width:100%">
+    <button type="button" data-ttexam="0" style="border:0;padding:9px 18px;font:inherit;font-weight:800;cursor:pointer;background:${ev?'#fff':'#1f2937'};color:${ev?'#475467':'#fff'}">📋 평소 시간표</button>
+    <button type="button" data-ttexam="1" style="border:0;border-left:1.5px solid #d0d5dd;padding:9px 18px;font:inherit;font-weight:800;cursor:pointer;background:${ev?'#1f7a4d':'#fff'};color:${ev?'#fff':'#1f7a4d'}">🎓 내신 시간표${ex&&ex.start?` <span style="font-weight:600;font-size:.8em;opacity:.85">${md(ex.start)}~${ex.end?md(ex.end):''}</span>`:''}</button></div>`:'';
+  if(ev) return tog+`<div style="margin:-2px 0 10px;padding:8px 12px;background:#ecfdf3;border:1px solid #abefc6;border-radius:10px;font-size:.82rem;color:#1f7a4d;font-weight:700">${ev.start?md(ev.start)+'~'+(ev.end?md(ev.end):''):''} 내신 기간에 쓰는 시간표예요.${admin?' ✎ 수정모드로 고치면 그 기간에만 바뀌고, 끝나면 평소 시간표로 돌아가요.':''}</div>${admin&&!au.on?`<div style="margin:-4px 0 10px;font-size:.8rem;color:#b45309;font-weight:700">⚠ ⏰ 기간 자동 전환이 꺼져 있어서 내신 기간이 돼도 안 바뀌어요. 📋 평소 시간표 화면의 ⏰ 칸을 켜 주세요.</div>`:''}`; // 내신 시간표를 볼 땐 버전 도구는 숨기고 안내만
+  if(!vs.length && !admin) return tog;
+  return tog+`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;background:#f5f6ff;border:1px solid #d9dcff;border-radius:10px">
     <b style="font-size:.82rem">🗂 시간표 버전</b>
     <select id="ttVerSel" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-weight:700;max-width:100%"><option value="">현재 시간표 (편집용)</option>${vs.map(v=>`<option value="${esc(v.id)}" ${cur===v.id?'selected':''}>${esc(ttVerLabel(v))}</option>`).join('')}</select>
     ${admin?`<button class="btn small" id="ttVerNew">＋ 현재 시간표를 버전으로 저장</button>`:''}
-    ${admin&&cur?`<button class="btn small" id="ttVerNewCls">＋ 새 반 추가</button><button class="btn small" id="ttVerRoster">👥 반 명단 이동${(()=>{ const v=(store.ttVersions||[]).find(x=>x.id===cur); const n=v&&v.roster?Object.keys(v.roster).length:0; return n?` (${n}명)`:''; })()}</button><button class="btn small" id="ttVerEdit">✎ 이름·기간·요일</button><button class="btn small primary" id="ttVerApply">지금 현재 시간표로 적용</button><button class="btn small" id="ttVerDel" style="color:#c02b2b">삭제</button>`:''}
+    ${admin&&cur?`<button class="btn small" id="ttVerNewCls">＋ 새 반 추가</button><button class="btn small" id="ttVerRoster"${(vs.find(x=>x.id===cur)||{}).exam?'style="display:none"':''}>👥 반 명단 이동${(()=>{ const v=(store.ttVersions||[]).find(x=>x.id===cur); const n=v&&v.roster?Object.keys(v.roster).length:0; return n?` (${n}명)`:''; })()}</button><button class="btn small" id="ttVerEdit">✎ 이름·기간·요일</button><button class="btn small primary" id="ttVerApply">지금 현재 시간표로 적용</button><button class="btn small" id="ttVerDel" style="color:#c02b2b">삭제</button>`:''}
     ${admin?`<label style="font-size:.78rem;font-weight:700;display:inline-flex;gap:5px;align-items:center;margin-left:auto;cursor:pointer" title="켜 두면 기간(·요일)이 되는 날 자동으로 그 버전이 현재 시간표에 적용되고, 기간이 끝나면 원래 시간표로 돌아와요"><input type="checkbox" id="ttVerAuto" ${au.on?'checked':''}> ⏰ 기간이 되면 자동 전환</label>`:''}
-    ${cur?`<span style="font-size:.74rem;color:#6d28d9;font-weight:700;flex-basis:100%">👁 저장된 버전 내용을 보는 중${admin?' — ✎ 수정모드로 이 버전 내용을 고칠 수 있어요 (완료를 눌러야 저장)':''}</span>`:''}${(()=>{ const v=cur&&vs.find(x=>x.id===cur); const L=v?ttVerNoTime(v):[]; return L.length?`<span style="font-size:.78rem;color:#b45309;font-weight:700;flex-basis:100%">⚠ 학생이 옮겨 가는데 이 버전에 수업 시간이 없는 반: ${L.map(esc).join(', ')}${admin?' — ✎ 수정모드에서 수업을 넣어야 시간표에 보여요':''}</span>`:''; })()}${(()=>{ const v=admin&&cur&&vs.find(x=>x.id===cur); const L=v?ttVerHidden(v):[]; return L.length?`<span style="font-size:.74rem;color:var(--sub);flex-basis:100%">학생이 0명이라 숨긴 반: ${L.map(esc).join(', ')} — 학생을 넣으려면 👥 반 명단 이동</span>`:''; })()}</div>`;
+    ${(()=>{ const v=cur&&vs.find(x=>x.id===cur); if(!v||!v.exam) return ''; const d=ttExamDate(v), md=x=>Number(x.slice(5,7))+'/'+Number(x.slice(8,10));
+      return `<span style="font-size:.78rem;color:#1f7a4d;font-weight:700;flex-basis:100%;background:#ecfdf3;border:1px solid #abefc6;border-radius:8px;padding:6px 10px">🎓 내신 시간표 — 🧭 반 개편·내신반의 내신반 기간과 이어져 있어요. ${md(d)} 기준 학생으로 보여요(내신반 학생은 내신반에만).${admin?' ✎ 수정모드에서 고친 반만 이 기간에 바뀌고, 끝나면 원래 시간표로 돌아와요.':''}</span>${admin&&!au.on?`<span style="font-size:.78rem;color:#b45309;font-weight:700;flex-basis:100%">⚠ ⏰ 자동 전환이 꺼져 있어서 내신 기간이 돼도 시간표가 안 바뀌어요. 오른쪽 위 ⏰ 를 켜 주세요.</span>`:''}`; })()}
+    ${cur?`<span style="font-size:.74rem;color:#6d28d9;font-weight:700;flex-basis:100%">👁 저장된 버전 내용을 보는 중${admin?' — ✎ 수정모드로 이 버전 내용을 고칠 수 있어요 (완료를 눌러야 저장)':''}</span>`:''}${(()=>{ const v=cur&&vs.find(x=>x.id===cur); const L=v?ttVerNoTime(v):[]; return L.length?`<span style="font-size:.78rem;color:#b45309;font-weight:700;flex-basis:100%">⚠ 학생이 옮겨 가는데 이 버전에 수업 시간이 없는 반: ${L.map(esc).join(', ')}${admin?' — ✎ 수정모드에서 수업을 넣어야 시간표에 보여요':''}</span>`:''; })()}${(()=>{ const v=admin&&cur&&vs.find(x=>x.id===cur); const L=v?ttVerHidden(v):[]; return L.length?`<span style="font-size:.74rem;color:var(--sub);flex-basis:100%">학생이 0명이라 숨긴 반: ${L.map(esc).join(', ')} — 학생을 넣으려면 ${v.exam?'🧭 반 개편·내신반':'👥 반 명단 이동'}</span>`:''; })()}</div>`;
 }
 function bindTtVer(v){
+  v.querySelectorAll('[data-ttexam]').forEach(b=>b.onclick=()=>{ if(state.ttEdit){ alert('수정 중에는 바꿀 수 없어요. ✔ 완료 또는 ✖ 취소를 먼저 눌러주세요.'); return; } if(b.dataset.ttexam==='1') ttExamOpen(); else { state.ttVer=null; render(true); } });
   const sel=v.querySelector('#ttVerSel'); if(sel) sel.onchange=()=>{ if(state.ttEdit){ alert('수정 중에는 버전을 바꿀 수 없어요. ✔ 완료 또는 ✖ 취소를 먼저 눌러주세요.'); sel.value=state.ttVer||''; return; } state.ttVer=sel.value||null; render(true); };
   const nb=v.querySelector('#ttVerNew'); if(nb) nb.onclick=()=>ttVerModal(null);
   const rb=v.querySelector('#ttVerRoster'); if(rb) rb.onclick=ttVerRosterOpen;
@@ -5634,7 +5664,7 @@ function ttgOpenEditor(i){
 function renderTimetableGrid(list){
   const admin=isAdminRole(); const edit=admin && !!state.ttEdit; ttgEdReg=[];
   // 학생이 한 명도 없는 반은 시간표에서 뺀다(합반 상대 반에 학생이 있으면 그대로). 수정모드에서는 시간을 고칠 수 있게 모두 보여준다
-  const verMoved=!!(state.ttVer&&Object.keys(((store.ttVersions||[]).find(x=>x.id===state.ttVer)||{}).roster||{}).length); const classHasStudentsOwn=c=>{ if(!verMoved) return classHasStudents(c); try{ return activeStudents(c).length>0; }catch(e){ return true; } };
+  const verMoved=!!(state.ttVer&&(()=>{ const x=(store.ttVersions||[]).find(q=>q.id===state.ttVer)||{}; return x.exam||Object.keys(x.roster||{}).length; })()); const classHasStudentsOwn=c=>{ if(!verMoved) return classHasStudents(c); try{ return activeStudents(c).length>0; }catch(e){ return true; } };
   const ttHasStu=c=>{ if(classHasStudentsOwn(c)) return true; const mp0=mergedCounterpart(c)||mergedPartnerClass(c); const mp=mp0&&(list.find(x=>x.academy===c.academy&&x._id===mp0._id)||mp0); return !!(mp && classHasStudentsOwn(mp)); };
   const classes=list.filter(c=>!c.examOnly && !c._deleted && (edit || ttHasStu(c)));
   const acs=academies().filter(a=>classes.some(c=>c.academy===a));
