@@ -3,11 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>강의실 통장</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
 <style>
 :root{--bg:#fff;--card:#fff;--ink:#1a1d24;--sub:#8a8f99;--line:#e6e8ec;--fill:#f2f3f5;--in:#15803d;--out:#d12f2f;--acc:#1a1d24}
 @media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#121417;--ink:#eef0f3;--sub:#9aa0ab;--line:#2a2e35;--fill:#1d2026;--in:#4ade80;--out:#f87171;--acc:#eef0f3}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;min-height:100vh}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;letter-spacing:-.01em;-webkit-font-smoothing:antialiased;min-height:100vh}
 .wrap{max-width:440px;margin:0 auto;padding:22px 20px 40px}
 .to{padding:0 0 16px;border-bottom:1px solid var(--line)}
 .to .l{font-size:.82rem;color:var(--sub)}.to .n{font-size:1.5rem;font-weight:700;margin-top:2px;letter-spacing:-.3px}
@@ -46,7 +47,7 @@ input.pin{letter-spacing:10px;text-align:center;font-size:1.4rem}
 <script>
 // 강의실 통장 — 아이가 강의실 QR을 찍고 영어 이름 + 비밀번호(원장님이 정해 준 4자리)로 자기 통장에서 보낸다.
 // 이름 칸에 staff + 스태프 코드를 치면 이 강의실이 받은 내역을 본다. 선생님 아이디로 로그인한 폰이면 내역에서 취소할 수 있다.
-var VER='r1217a';
+var VER='r1217b';
 var DB='https://ebest-b41ce-default-rtdb.asia-southeast1.firebasedatabase.app';
 var T=(new URLSearchParams(location.search).get('r')||'').trim();
 var app=document.getElementById('app');
@@ -72,16 +73,25 @@ function lockedLeft(){ var f=failInfo(); if(f.n<5) return 0; var left=f.t+10*600
 function clearFail(){ localStorage.removeItem('room-fail'); }
 
 // ── 선생님 아이디로 로그인한 폰이면 숨은 대시보드 창으로 받은 내역·취소 ──
-var TCH={on:false,who:'',rec:[]}, _fr=null, _pend={}, _bid=0;
+var TCH={on:false,wait:false,kid:false,who:'',rec:[]}, _fr=null, _pend={}, _bid=0;
 try{ var _s=JSON.parse(localStorage.getItem('academy-dash-v2')||'null');
   if(T && _s && _s.login){
     _fr=document.createElement('iframe'); _fr.src='index.html?bridge=1'; _fr.setAttribute('aria-hidden','true'); _fr.style.cssText='position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none;left:-9999px';
-    document.body.appendChild(_fr);
+    document.body.appendChild(_fr); TCH.wait=true; setTimeout(function(){ if(TCH.wait){ TCH.wait=false; draw(); } },9000);
     window.addEventListener('message',function(e){ if(e.origin!==location.origin) return; var m=e.data; if(!m) return;
-      if(m.wlr===1 && m.ready){ if(!TCH._asked){ TCH._asked=1; bridge({op:'list'}).then(function(r){ if(r&&r.ok&&r.rec){ TCH.on=true; TCH.who=r.who||''; TCH.rec=r.rec; draw(); } }); } return; }
+      if(m.wlr===1 && m.ready){ if(!TCH._asked){ TCH._asked=1; bridge({op:'list'}).then(function(r){ TCH.wait=false; if(r&&r.ok&&r.rec){ TCH.on=true; TCH.who=r.who||''; TCH.rec=r.rec; } if(ROOM) draw(); }); } return; }
       if(m.wrr!==1) return; var f=_pend[m.id]; if(f){ delete _pend[m.id]; f(m); } });
   } }catch(e){}
 function bridge(o){ return new Promise(function(res){ var id=++_bid; o.wrq=1; o.id=id; o.room=T; _pend[id]=res; try{ _fr.contentWindow.postMessage(o,location.origin); }catch(e){ res(null); } setTimeout(function(){ if(_pend[id]){ delete _pend[id]; res(null); } },25000); }); }
+function tRefresh(){ TCH.busy=true; draw(); bridge({op:'list'}).then(function(r){ TCH.busy=false; if(r&&r.ok&&r.rec){ TCH.rec=r.rec; TCH.who=r.who||TCH.who; } draw(); }); }
+function tView(){
+  var rec=TCH.rec||[], td=new Date(), today=td.getFullYear()+'-'+('0'+(td.getMonth()+1)).slice(-2)+'-'+('0'+td.getDate()).slice(-2);
+  var sum={}, cnt=0; rec.forEach(function(x){ if(x.d===today){ sum[x.u||'']=(sum[x.u||'']||0)+x.a; cnt++; } });
+  var tt=Object.keys(sum).map(function(u){ return fmt(sum[u])+' '+esc(u); }).join(' · ')||'0';
+  return '<div class="to"><div class="l">'+esc(ROOM.n||'')+' 받은 내역 · '+esc(TCH.who)+'</div><div class="n">오늘 '+tt+'</div><div style="font-size:.82rem;color:var(--sub);margin-top:2px">오늘 '+cnt+'건 · 전체 '+rec.length+'건</div></div>'+
+    '<div class="list" style="margin-top:0;border-top:0">'+(rec.length?rec.map(function(x){ return '<div class="row"><span class="d">'+md(x.d)+' '+hm(x.tm)+'</span><span class="r"><b>'+esc(x.e)+'</b> '+esc(x.k||'')+' <span style="color:var(--sub)">'+esc(x.c||'')+'</span>'+(x.r?' · '+esc(x.r):'')+'</span><span class="a">+'+fmt(x.a)+'</span><button onclick="tCancel(\''+esc(x.id)+'\')">취소</button></div>'; }).join(''):'<div class="msg">아직 받은 내역이 없어요.</div>')+'</div>'+
+    '<button class="go" id="tref" '+(TCH.busy?'disabled':'')+'>'+(TCH.busy?'불러오는 중…':'새로고침')+'</button><button class="go ghost" id="tkid">아이 보내기 화면 열기</button>';
+}
 function tCancel(id){ if(!confirm('이 보내기를 취소하고 아이 통장으로 돌려줄까요?')) return;
   bridge({op:'cancel',entry:id}).then(function(r){ if(!r){ alert('응답이 없어요. 잠시 후 다시 눌러주세요.'); return; } if(r.err){ alert(r.err); return; } TCH.rec=r.rec||TCH.rec; draw(); }); }
 
@@ -100,6 +110,8 @@ function unitOf(){ return (S.wal&&S.wal.u)||''; }
 
 function draw(){
   if(!ROOM) return; var h='';
+  if(TCH.wait){ app.innerHTML=head()+'<div class="msg">불러오는 중…</div>'; return; }
+  if(TCH.on && !TCH.kid){ app.innerHTML=tView()+'<div class="foot">'+VER+'</div>'; tBind(); return; }
   if(S.step==='id'){
     var lk=lockedLeft();
     h=head()+'<div class="lab">누가 보내요?</div><input class="f" id="nm" placeholder="영어 이름" autocomplete="off" autocapitalize="off" value="'+esc(S.name)+'">'+
@@ -121,8 +133,7 @@ function draw(){
     } else {
       if(m.length) h+='<button class="go ghost" id="tomenu" style="margin-top:12px">← 메뉴에서 고르기</button>';
       h+='<div class="amt"><input id="am" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="'+esc(S.amt)+'"> <b>'+esc(unitOf())+'</b></div>'+
-        '<div class="chips">'+[1,5,10,50].map(function(n){ return '<button data-add="'+n+'">+'+n+'</button>'; }).join('')+'<button data-add="0">지움</button></div>'+
-        '<input class="f" id="why" style="margin-top:8px;font-size:.95rem;font-weight:400" placeholder="무엇에 써요? (안 적어도 돼요)" value="'+esc(S.why)+'">';
+        '<div class="chips">'+[1,5,10,50].map(function(n){ return '<button data-add="'+n+'">+'+n+'</button>'; }).join('')+'<button data-add="0">지움</button></div>';
     }
     var over=tot>Number(w.bal||0);
     h+=(over?'<div class="err">잔액보다 많아요.</div>':'')+(S.err?'<div class="err">'+esc(S.err)+'</div>':'')+
@@ -141,17 +152,16 @@ function draw(){
       '<div class="list">'+(rec.length?rec.map(function(x){ return '<div class="row"><span class="d">'+md(x.d)+' '+hm(x.tm)+'</span><span class="r"><b>'+esc(x.e)+'</b> '+esc(x.c)+(x.r?' · '+esc(x.r):'')+'</span><span class="a">+'+fmt(x.a)+'</span></div>'; }).join(''):'<div class="msg">아직 받은 내역이 없어요.</div>')+'</div>'+
       '<button class="go ghost" id="back">닫기</button>';
   }
-  if(TCH.on && S.step!=='staff'){
-    h+='<div class="list" style="margin-top:18px;border:1.5px dashed var(--acc)"><div style="font-weight:800;font-size:.88rem;padding:10px 0 4px">🧑‍🏫 받은 내역 · 취소 <span style="font-weight:400;color:var(--sub);font-size:.74rem">('+esc(TCH.who)+' 로그인 · 아이 화면에는 안 보여요)</span></div>'+
-      (TCH.rec.length?TCH.rec.map(function(x){ return '<div class="row"><span class="d">'+md(x.d)+' '+hm(x.tm)+'</span><span class="r"><b>'+esc(x.e)+'</b> '+esc(x.k)+' '+esc(x.c)+(x.r?' · '+esc(x.r):'')+'</span><span class="a">+'+fmt(x.a)+'</span><button onclick="tCancel(\''+esc(x.id)+'\')">취소</button></div>'; }).join(''):'<div class="msg">아직 받은 내역이 없어요.</div>')+'</div>';
-  }
+  if(TCH.on && TCH.kid && S.step==='id') h+='<button class="go ghost" id="tlist" style="margin-top:18px">← 받은 내역으로</button>';
   h+='<div class="foot">'+VER+'</div>';
   app.innerHTML=h; bind();
 }
 function reset(){ clearTimeout(S._t); S={step:'id',name:'',who:null,cands:null,pay:null,wal:null,amt:'',why:'',sel:{},err:'',busy:false,res:null,staff:null}; draw(); var n=document.getElementById('nm'); if(n) n.focus(); }
+function tBind(){ document.getElementById('tref').onclick=tRefresh; document.getElementById('tkid').onclick=function(){ TCH.kid=true; reset(); }; }
 function bind(){
   var q=function(id){ return document.getElementById(id); };
   if(q('back')) q('back').onclick=reset;
+  if(q('tlist')) q('tlist').onclick=function(){ TCH.kid=false; tRefresh(); };
   if(S.step==='id'){
     var go=function(){ S.name=q('nm').value.trim(); var pw=q('pw').value.trim(); S.err='';
       if(!S.name){ S.err='영어 이름을 넣어 주세요.'; draw(); return; }
@@ -173,7 +183,7 @@ function bind(){
     Array.prototype.forEach.call(document.querySelectorAll('[data-cls]'),function(b){ b.onclick=function(){ pick(S.cands[Number(b.dataset.cls)]); }; });
   } else if(S.step==='amt'){
     Array.prototype.forEach.call(document.querySelectorAll('[data-mi]'),function(b){ b.onclick=function(e){ var i=Number(b.dataset.mi); if(e.target&&e.target.dataset&&e.target.dataset.mm!=null){ S.sel[i]=Math.max(0,(S.sel[i]||0)-1); } else S.sel[i]=(S.sel[i]||0)+1; S.err=''; draw(); }; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-add]'),function(b){ b.onclick=function(){ var n=Number(b.dataset.add); S.why=q('why').value; S.amt=n?String((parseInt(S.amt,10)||0)+n):''; draw(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-add]'),function(b){ b.onclick=function(){ var n=Number(b.dataset.add); if(q('why')) S.why=q('why').value; S.amt=n?String((parseInt(S.amt,10)||0)+n):''; draw(); }; });
     if(q('am')) q('am').oninput=function(){ S.amt=this.value.replace(/[^0-9]/g,''); var c=this.selectionStart; draw(); var a=q('am'); a.focus(); try{ a.setSelectionRange(c,c); }catch(e){} };
     if(q('why')) q('why').oninput=function(){ S.why=this.value; };
     if(q('send')) q('send').onclick=send;
