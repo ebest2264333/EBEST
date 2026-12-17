@@ -13376,7 +13376,7 @@ function renderToday(list, partsOnly){
   const evChips=eventsOn(state.date).map(ev=>`<span style="font-size:.74rem;font-weight:800;color:#fff;background:${catColor(ev.cat)};border-radius:8px;padding:2px 9px">${esc(ev.cat)} · ${esc(ev.title)}</span>`).join('');
   if(monthView) return alertSection+tiles+`<div class="hcard"><div class="hh"><h2>출석 체크</h2><span class="hsub2">월별 출결부</span><span class="sp"></span>${seg}</div>${renderAttend(list)}</div>`;
   const closedAll=(state.ac==='all'?academies():[state.ac]).every(a=>isClosedDay(a,state.date));
-  const emptyMsg=(closedAll?'<div class="empty" style="color:#6d28d9;font-weight:800;padding:30px 0">🏖 휴원일입니다 — 출결·숙제 기록과 자동 결석 처리를 하지 않아요.':'<div class="empty" style="padding:30px 0">이 요일에 수업하는 반이 없습니다.')+(lt&&state.myOnly?' ("내 수업만 보기"를 꺼보세요 — 담당 표기가 없는 반은 걸러집니다)':'')+'</div>';
+  const emptyMsg=(closedAll?'<div class="empty" style="color:#6d28d9;font-weight:800;padding:30px 0">🏖 휴원일(또는 수업 없는 행사)입니다 — 출결·숙제 기록과 자동 결석 처리를 하지 않아요.':'<div class="empty" style="padding:30px 0">이 요일에 수업하는 반이 없습니다.')+(lt&&state.myOnly?' ("내 수업만 보기"를 꺼보세요 — 담당 표기가 없는 반은 걸러집니다)':'')+'</div>';
   const boxHead=(x,prg)=>{ const r=parseRange(timeOfDay(x.c,wd)); return `<div class="hbox-h"><b>${hl(x.c.name)}${x.subjNames.length?' · '+esc(x.subjNames.join(', ')):''}</b>${MODE==='all'?bdg(x.c.academy):''}${x.noSubj?'<span style="color:#c0392b;font-weight:800">⚠ 이 요일 과목 미등록</span>':''}<span>${r?fmtH(r[0])+' · ':''}${esc(cdays(x.c))}${x.teas.length?' · 담당 '+esc(x.teas.join(', ')):''}</span>${x.n?`<span class="prg">${prg}</span>`:''}</div>`; };
   const attCard=`<div class="hcard" id="homeAtt"><div class="hh"><h2>출석 · 숙제 체크</h2><span class="hsub2">${wd}요일 수업 ${cards.length}개 반</span>${evChips}<span class="sp"></span>${cards.length?`<select id="homeCls" title="반 선택">${optHTML}</select>`:''}${seg}<input type="date" id="tdate" value="${state.date}"></div>
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px 0 10px">${lt?`<label class="hwlab" style="display:inline-flex"><input type="checkbox" id="myOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}<span class="sp" style="margin-left:auto"></span><button class="hlink todogo" data-tab="hwrange">숙제·과제검사 전체 보기</button></div>
@@ -16392,11 +16392,11 @@ function calSorted(includePast){
     return (ev.end||ev.start) >= today; // 기본값: 이미 끝난(지난) 일정은 목록에서 숨김
   }).sort((x,y)=>x.start.localeCompare(y.start));
 }
-// 🏖 학원이 쉬는 날(학사일정에서 구분을 '휴원'으로 등록) — 그날은 수업·출결·자동 결석 처리를 하지 않는다
+// 🏖 학원이 쉬는 날(학사일정에서 구분을 '휴원'으로 등록, 또는 행사 등에 '수업 없음'을 체크) — 그날은 수업·출결·자동 결석 처리를 하지 않는다
 // dept(초등/중등/고등)를 같이 주면 그 부서만 쉬는 휴원도 포함해서 판단하고, 안 주면 학원 전체 휴원만 본다
 function isClosedDay(academy, dateISO, dept){
   const tomb=store.calendarTombstones||{};
-  return (store.calendar||[]).some(ev=>ev && ev.cat==='휴원' && tomb[String(ev.id)]==null && (ev.a==='all'||ev.a===academy) && (!ev.dept || (dept && ev.dept===dept)) && ev.start<=dateISO && dateISO<=(ev.end||ev.start));
+  return (store.calendar||[]).some(ev=>ev && (ev.cat==='휴원' || ev.noClass) && tomb[String(ev.id)]==null && (ev.a==='all'||ev.a===academy) && (!ev.dept || (dept && ev.dept===dept)) && ev.start<=dateISO && dateISO<=(ev.end||ev.start));
 }
 function eventsOn(dateISO){
   return calSorted(true).filter(ev=>ev.start<=dateISO && dateISO<=(ev.end||ev.start));
@@ -16529,6 +16529,7 @@ function renderCal(){
       <select id="evA" style="padding:7px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-weight:700">
         ${[['all','두 학원 공통'],['ebest','이베스트'],['icon','아이콘']].map(([v,l])=>`<option value="${v}" ${v===(MODE==='all'?'all':MODE)?'selected':''}>${l}</option>`).join('')}</select>
       <select id="evDept" title="휴원일 때 초등부·중등부만 따로 쉬는 경우 부서를 고르세요" style="padding:7px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-weight:700"><option value="">전체 부서</option><option value="초등">초등부만</option><option value="중등">중등부만</option><option value="고등">고등부만</option></select>
+      <label title="행사 날처럼 이날 수업을 하지 않으면 체크 — 휴원일처럼 출결·자동 결석 처리를 하지 않아요" style="display:flex;align-items:center;gap:4px;font-size:.82rem;font-weight:700;color:#6d28d9;cursor:pointer"><input type="checkbox" id="evNoClass">수업 없음</label>
       <button class="btn primary" id="evAdd">일정 추가</button></div>`;
   }
   // 기본은 왼쪽 월 달력 + 오른쪽 일정 목록을 같이 보여준다
@@ -16544,9 +16545,9 @@ function renderCal(){
         const col=catColor(ev.cat);
         h+=`<div class="rowitem" style="border-left:4px solid ${col}">
           <span class="key" style="min-width:150px">${ev.start.slice(5)}${ev.end&&ev.end!==ev.start?' ~ '+ev.end.slice(5):''} (${wdOf(ev.start)})</span>
-          <span class="val"><b style="color:${col}">[${esc(ev.cat)}]</b> <b style="color:var(--ink)">${esc(ev.title)}</b>${ev.dept?` <span class="badge" style="background:#fff4d6;color:#9a6a00">${esc(ev.dept)}부만</span>`:''}
+          <span class="val"><b style="color:${col}">[${esc(ev.cat)}]</b> <b style="color:var(--ink)">${esc(ev.title)}</b>${ev.dept?` <span class="badge" style="background:#fff4d6;color:#9a6a00">${esc(ev.dept)}부만</span>`:''}${ev.noClass&&ev.cat!=='휴원'?` <span class="badge" style="background:#efe7ff;color:#6d28d9">수업 없음</span>`:''}
           ${ev.a!=='all'?`<span class="badge ${AC[ev.a].cls}">${AC[ev.a].label}</span>`:'<span class="badge" style="background:#eef0f6;color:var(--sub)">공통</span>'}
-          ${admin?`<button class="del evDel" data-id="${ev.id}">삭제</button>`:''}</span></div>`;
+          ${admin&&ev.cat!=='휴원'?`<button class="btn small evNoClass" data-id="${ev.id}" title="${ev.noClass?'이날 수업을 다시 하는 것으로 되돌려요':'이날 수업이 없으면 눌러주세요 — 휴원일처럼 출결·자동 결석 처리를 하지 않아요'}" style="font-size:.72rem;padding:3px 8px;margin-left:4px">${ev.noClass?'수업 있음으로':'수업 없음으로'}</button>`:''}${admin?`<button class="del evDel" data-id="${ev.id}">삭제</button>`:''}</span></div>`;
       });
     }
   }
@@ -16687,9 +16688,13 @@ function bindCal(){
   if(ea) ea.onclick=()=>{
     const s=v.querySelector('#evStart').value, e2=v.querySelector('#evEnd').value, t=v.querySelector('#evTitle').value.trim();
     if(!s||!t){ alert('시작일과 제목을 입력해주세요.'); return; }
-    store.calendar.push({id:Date.now(), start:s, end:e2||'', title:t, cat:v.querySelector('#evCat').value, a:v.querySelector('#evA').value, dept:(v.querySelector('#evDept')||{}).value||''});
+    store.calendar.push({id:Date.now(), start:s, end:e2||'', title:t, cat:v.querySelector('#evCat').value, a:v.querySelector('#evA').value, dept:(v.querySelector('#evDept')||{}).value||'', ...((v.querySelector('#evNoClass')||{}).checked?{noClass:true}:{})});
     save(); render(true);
   };
+  v.querySelectorAll('.evNoClass').forEach(b=>b.onclick=()=>{
+    const ev=store.calendar.find(x=>String(x.id)===b.dataset.id); if(!ev) return;
+    if(ev.noClass) delete ev.noClass; else ev.noClass=true;
+    save(); render(true); });
   v.querySelectorAll('.evDel').forEach(b=>b.onclick=()=>{
     store.calendarTombstones=store.calendarTombstones||{};
     store.calendarTombstones[b.dataset.id]=Date.now(); // 삭제 표시(비석) — 나중에 병합할 때 이 id가 되살아나지 않도록
