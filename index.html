@@ -18747,7 +18747,7 @@ function renderEaTrendForm(){
       ${inp('학년','etGrade',d.grade)}
     </div>
     <div style="font-size:.82rem;font-weight:800;color:var(--sub);margin:4px 0 8px">비교할 시험 고르기 <span style="font-weight:400;font-size:.74rem">(내신 분석에 등록된 시험 중 · 같은 학교가 위로 올라와요)</span></div>
-    <div style="border:1.5px solid var(--line);border-radius:10px;max-height:240px;overflow:auto;margin-bottom:8px">`;
+    <div id="etEntryList" style="border:1.5px solid var(--line);border-radius:10px;max-height:240px;overflow:auto;margin-bottom:8px">`;
   if(!ents.length) h+='<div style="padding:10px 14px;font-size:.8rem;color:#8b93a7">등록된 내신 분석이 없어요. 아래 "추가 자료"로 파일만 올려도 만들 수 있어요.</div>';
   ents.forEach(en=>{
     h+=`<label style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:.84rem;cursor:pointer">
@@ -18777,8 +18777,18 @@ function renderEaTrendForm(){
         <input type="file" id="etFile" accept=".pdf,image/png,image/jpeg,image/webp" multiple style="display:none">
         <button type="button" class="btn small" id="etAiKeyBtn" style="margin-left:auto" title="AI 분석에 쓰는 키(이 기기에만 저장)">🔑 AI 키</button>
       </div>
-      <div style="font-size:.74rem;color:var(--sub);margin-bottom:6px">다른 학교 시험지나 기존 분석 자료를 올리면 같이 읽어요. 파일은 Firebase Storage에 저장돼요.</div>`;
-  if(!(d.files||[]).filter(p=>p.kind!=='book').length) h+='<div style="font-size:.78rem;color:#8b93a7">올린 파일이 없습니다.</div>';
+      <div style="font-size:.74rem;color:var(--sub);margin-bottom:6px">다른 학교 시험지나 기존 분석 자료를 올리면 같이 읽어요. 위에서 고른 시험(기존 내신 분석)에 들어 있는 파일은 자동으로 붙어요. 파일은 Firebase Storage에 저장돼요.</div>`;
+  // 고른 시험(기존 내신 분석)에 올려둔 시험지 파일 — 따로 올리지 않아도 자동으로 같이 읽는다(eaTrendDocBlocks에서 d.usePapers가 켜져 있으면 포함)
+  const autoFiles=[]; { const seen=new Set();
+    (d.entryIds||[]).map(id=>eaFindActive(id)).filter(Boolean).forEach(en=>(en.papers||[]).forEach(p=>{ const k=p.path||((p.fileName||'')+'|'+(p.size||'')); if(seen.has(k)) return; seen.add(k); autoFiles.push({p,en}); })); }
+  const autoOn=d.usePapers!==false;
+  autoFiles.forEach(({p,en})=>{
+    h+=`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line);${autoOn?'':'opacity:.5'}">
+      <a href="${esc(stoUrl(p))}" target="_blank" rel="noopener" style="font-weight:700;font-size:.84rem;color:#2e5fb7;text-decoration:none;word-break:break-all">📄 ${esc(p.fileName||'시험지')}</a>
+      <span style="font-size:.72rem;color:var(--sub)">${eaFmtSize(p.size||0)}</span>
+      <span style="margin-left:auto;font-size:.7rem;font-weight:700;border-radius:999px;padding:2px 9px;background:${autoOn?'#e8f1ff;color:#2e5fb7':'#eef0f4;color:#8b93a7'}" title="${esc([en.school,en.grade,en.examTitle].filter(Boolean).join(' '))}">${autoOn?'🔗 자동 · '+esc(en.examTitle||en.school||'선택한 시험'):'읽지 않음(아래 체크 꺼짐)'}</span></div>`;
+  });
+  if(!autoFiles.length && !(d.files||[]).filter(p=>p.kind!=='book').length) h+='<div style="font-size:.78rem;color:#8b93a7">올린 파일이 없습니다.</div>';
   (d.files||[]).filter(p=>p.kind!=='book').forEach(p=>{
     h+=`<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line)">
       <a href="${esc(stoUrl(p))}" target="_blank" rel="noopener" style="font-weight:700;font-size:.84rem;color:#2e5fb7;text-decoration:none;word-break:break-all">📄 ${esc(p.fileName)}</a>
@@ -18848,8 +18858,11 @@ function bindEaTrendForm(){
     d.entryIds=d.entryIds||[];
     if(cb.checked){ if(!d.entryIds.includes(cb.dataset.id)) d.entryIds.push(cb.dataset.id); }
     else d.entryIds=d.entryIds.filter(x=>x!==cb.dataset.id);
+    const lst=byId('etEntryList'); state.etListScroll=lst?lst.scrollTop:0;
+    render(true); // 고른 시험의 파일이 "추가 자료"에 자동으로 보이게 다시 그린다
   });
-  const up=byId('etUsePapers'); if(up) up.onchange=()=>{ d.usePapers=up.checked; };
+  const up=byId('etUsePapers'); if(up) up.onchange=()=>{ d.usePapers=up.checked; render(true); };
+  { const lst=byId('etEntryList'); if(lst && state.etListScroll){ lst.scrollTop=state.etListScroll; state.etListScroll=0; } }
   const bindUpload=(btnId, inpId, kind, label)=>{
     const fileBtn=byId(btnId), fileInp=byId(inpId);
     if(!(fileBtn && fileInp)) return;
