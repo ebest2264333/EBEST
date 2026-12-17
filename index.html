@@ -24073,18 +24073,17 @@ function wpOpen(){
   let ov=document.getElementById('wpP'); if(ov) ov.remove();
   if(!store.login){ mountLogin(); return; } // 로그인 안 했으면 로그인 화면부터(로그인하면 다시 열림)
   ov=document.createElement('div'); ov.id='wpP';
-  ov.style.cssText='position:fixed;inset:0;z-index:10001;background:#f6f2e7;overflow:auto;-webkit-overflow-scrolling:touch';
+  ov.style.cssText='position:fixed;inset:0;z-index:10001;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch';
   document.body.appendChild(ov);
-  if(!document.getElementById('wpFont')){ const l=document.createElement('link'); l.id='wpFont'; l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap'; document.head.appendChild(l); }
   let step='pick', q='', sel=[], amt='', done=null;
   const lt=loginTeacher(); const who=lt?lt.t.name+' '+roleTitle(lt.t):'관리자';
   const norm=x=>String(x||'').toLowerCase().replace(/\s+/g,'');
-  const G='#1f4d36', GOLD='#d9c38c', INK='#1d2b22', SUB='#7d8577', LINE='#e2dac4', RED='#b3261e';
-  const head=sub=>`<div style="background:${G};color:#fff;padding:18px 20px 16px;border-bottom:3px solid ${GOLD}">
-      <div style="display:flex;align-items:flex-end;gap:10px"><div style="flex:1"><div style="font-family:'Dancing Script',cursive;color:${GOLD};font-size:19px;line-height:1">Merry Christmas</div>
-      <div style="font-size:25px;font-weight:900;letter-spacing:-.5px;margin-top:2px">달러 보내기</div></div>
-      <div style="text-align:right;font-size:12px;color:#cfe0d4;line-height:1.5">${esc(who)}<br><a id="wpOut" style="color:${GOLD};text-decoration:underline;cursor:pointer">로그아웃</a></div></div>
-      ${sub?`<div style="margin-top:10px;font-size:12px;letter-spacing:3px;color:${GOLD};font-weight:700">${sub}</div>`:''}</div>`;
+  const G='var(--pri)', GOLD='var(--line)', INK='var(--ink)', SUB='var(--sub)', LINE='var(--line)', RED='var(--danger)';
+  const head=sub=>`<div style="background:linear-gradient(165deg,#151a30,#222b4d 65%,#26305a);color:#fff;padding:16px 18px 14px;position:relative">
+      <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;font-size:21px;font-weight:800;letter-spacing:-.3px">💵 달러 보내기</div>
+      <div style="text-align:right;font-size:12px;color:#c4cae0;line-height:1.5">${esc(who)}<br><a id="wpOut" style="color:#fff;text-decoration:underline;cursor:pointer">로그아웃</a></div></div>
+      ${sub?`<div style="margin-top:6px;font-size:12.5px;color:#aab3d6;font-weight:600">${sub}</div>`:''}
+      <div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--ebest),#7b8ff0 45%,var(--icon))"></div></div>`;
   const nameOf=s=>esc(s.nameKo||s.nameEn||'');
   const draw=()=>{
     const all=wpPeople(); const k=norm(q);
@@ -24097,34 +24096,34 @@ function wpOpen(){
         <div style="font-size:15px;color:${SUB}">${done.ok.length}명에게</div>
         <div style="font-size:54px;font-weight:900;color:${G};line-height:1.1;margin:6px 0 4px">$${done.n.toLocaleString()}</div>
         <div style="font-size:20px;font-weight:800">보냈어요</div>
-        <div style="margin:26px auto 0;max-width:320px;text-align:left;border-top:1px solid ${LINE}">${done.ok.map(o=>`<div style="display:flex;padding:11px 2px;border-bottom:1px solid ${LINE};font-size:16px"><span style="flex:1;font-weight:700">${esc(o.nm)}</span><span style="color:${SUB}">잔액 $${o.bal.toLocaleString()}</span></div>`).join('')}
+        <div style="margin:26px auto 0;max-width:320px;text-align:left;background:#fff;border:1px solid ${LINE};border-radius:10px;padding:0 14px">${done.ok.map(o=>`<div style="display:flex;padding:12px 0;border-bottom:1px solid ${LINE};font-size:16px"><span style="flex:1;font-weight:700">${esc(o.nm)}</span><span style="color:${SUB}">잔액 $${o.bal.toLocaleString()}</span></div>`).join('')}
         ${done.bad.map(t=>`<div style="padding:11px 2px;border-bottom:1px solid ${LINE};font-size:14px;color:${RED}">${esc(t)}</div>`).join('')}</div>
-        <button id="wpAgain" style="margin-top:34px;width:100%;max-width:320px;padding:17px;border:0;border-radius:4px;background:${G};color:#fff;font-size:17px;font-weight:800;font-family:inherit">계속 보내기</button></div>`;
+        <button id="wpAgain" style="margin-top:34px;width:100%;max-width:320px;padding:17px;border:0;border-radius:10px;background:${G};color:#fff;font-size:17px;font-weight:800;font-family:inherit">계속 보내기</button></div>`;
     } else if(step==='pick'){
       const hits=k?all.filter(x=>norm(x.s.nameKo).includes(k)||norm(x.s.nameEn).includes(k)).slice(0,20):[];
-      body=head('STEP 1 · 받을 사람 찾기')+`<div style="padding:18px 20px 130px">
-        <input id="wpQ" type="search" autocomplete="off" placeholder="이름 검색" value="${esc(q)}" style="width:100%;box-sizing:border-box;border:0;border-bottom:2px solid ${G};background:transparent;padding:10px 2px;font-size:22px;font-weight:700;color:${INK};font-family:inherit;outline:none;border-radius:0">
+      body=head('1. 받을 사람 고르기')+`<div style="padding:18px 20px 130px">
+        <input id="wpQ" type="search" autocomplete="off" placeholder="이름 검색" value="${esc(q)}" style="width:100%;box-sizing:border-box;border:1.5px solid ${LINE};background:#fff;padding:13px 14px;font-size:18px;font-weight:600;color:${INK};font-family:inherit;outline:none;border-radius:10px">
         <div style="font-size:12px;color:${SUB};margin-top:6px">한글 · 영어 이름 · guest3 모두 돼요</div>
-        <div style="margin-top:10px">${hits.map(x=>{ const on=sel.includes(x.s.id); const d=dupN.has(norm(x.s.nameKo)); return `<div data-wptog="${x.s.id}" style="display:flex;align-items:center;gap:12px;padding:14px 2px;border-bottom:1px solid ${LINE};cursor:pointer">
+        <div style="margin-top:12px;background:#fff;border:1px solid ${LINE};border-radius:10px;padding:0 14px;${(hits.length||(!k&&pick.length)||k)?'':'display:none'}">${hits.map(x=>{ const on=sel.includes(x.s.id); const d=dupN.has(norm(x.s.nameKo)); return `<div data-wptog="${x.s.id}" style="display:flex;align-items:center;gap:12px;padding:14px 2px;border-bottom:1px solid ${LINE};cursor:pointer;margin:0 -14px;padding-left:14px;padding-right:14px">
             <div style="flex:1;min-width:0"><div style="font-size:19px;font-weight:800;color:${on?G:INK}">${nameOf(x.s)}${x.s.nameEn&&norm(x.s.nameEn)!==norm(x.s.nameKo)?` <span style="font-weight:500;color:${SUB};font-size:15px">${esc(x.s.nameEn)}</span>`:''}</div>
             <div style="font-size:13px;margin-top:2px;color:${d?RED:SUB};font-weight:${d?800:400}">${d?'동명이인 · ':''}${esc(wlCls(x.s,state.month)||'반 없음')}</div></div>
             <div style="font-size:14px;color:${SUB}">$${wlBal(x.s.id).toLocaleString()}</div>
-            <div style="width:62px;text-align:right;font-size:15px;font-weight:800;color:${on?'#fff':G}">${on?`<span style="background:${G};padding:6px 10px;border-radius:3px">선택됨</span>`:'선택'}</div></div>`; }).join('')}
+            <div style="width:74px;text-align:right;font-size:15px;font-weight:800;white-space:nowrap;color:${on?'#fff':G}">${on?`<span style="background:${G};padding:6px 11px;border-radius:8px">선택됨</span>`:'선택'}</div></div>`; }).join('')}
           ${k&&!hits.length?`<div style="color:${SUB};padding:18px 2px">찾는 이름이 없어요.</div>`:''}
-          ${!k&&pick.length?`<div style="font-size:12px;letter-spacing:3px;color:${SUB};margin-top:18px;font-weight:700">고른 사람</div>${pick.map(x=>`<div style="display:flex;align-items:center;padding:12px 2px;border-bottom:1px solid ${LINE}"><span style="flex:1;font-size:17px;font-weight:700">${nameOf(x.s)} <span style="font-size:13px;font-weight:400;color:${SUB}">${esc(wlCls(x.s,state.month)||'')}</span></span><a data-wptog="${x.s.id}" style="color:${RED};font-size:14px;cursor:pointer">빼기</a></div>`).join('')}`:''}
+          ${!k&&pick.length?`<div style="font-size:12.5px;color:${SUB};margin-top:12px;font-weight:700">고른 사람</div>${pick.map(x=>`<div style="display:flex;align-items:center;padding:12px 2px;border-bottom:1px solid ${LINE}"><span style="flex:1;font-size:17px;font-weight:700">${nameOf(x.s)} <span style="font-size:13px;font-weight:400;color:${SUB}">${esc(wlCls(x.s,state.month)||'')}</span></span><a data-wptog="${x.s.id}" style="color:${RED};font-size:14px;cursor:pointer">빼기</a></div>`).join('')}`:''}
         </div></div>
         <div style="position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid ${LINE};padding:12px 20px calc(12px + env(safe-area-inset-bottom))">
           <div style="max-width:480px;margin:0 auto;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;font-size:14px;color:${SUB};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${pick.length?`<b style="color:${INK};font-size:16px">${pick.length}명</b> · ${pick.map(x=>nameOf(x.s)).join(', ')}`:'받을 사람을 골라 주세요'}</div>
-          <button id="wpNext" ${pick.length?'':'disabled'} style="padding:15px 26px;border:0;border-radius:4px;background:${pick.length?G:'#c9c4b4'};color:#fff;font-size:17px;font-weight:800;font-family:inherit">다음</button></div></div>`;
+          <button id="wpNext" ${pick.length?'':'disabled'} style="padding:15px 26px;border:0;border-radius:10px;background:${pick.length?G:'#c3c8d4'};color:#fff;font-size:17px;font-weight:800;font-family:inherit">다음</button></div></div>`;
     } else {
-      const key=(t,v)=>`<button data-wpk="${v}" style="padding:16px 0;border:0;background:transparent;font-size:26px;font-weight:700;color:${INK};font-family:inherit">${t}</button>`;
-      body=head('STEP 2 · 금액')+`<div style="padding:16px 20px 30px">
+      const key=(t,v)=>`<button data-wpk="${v}" style="padding:14px 0;border:0;background:transparent;font-size:25px;font-weight:700;color:${INK};font-family:inherit">${t}</button>`;
+      body=head('2. 금액 넣기')+`<div style="padding:16px 20px 30px">
         <div style="font-size:15px;line-height:1.6"><a id="wpBack" style="color:${G};font-weight:800;cursor:pointer;text-decoration:underline">${pick.length}명</a> <span style="color:${SUB}">${pick.map(x=>nameOf(x.s)).join(', ')}</span></div>
-        <div style="text-align:center;margin:22px 0 6px"><span style="font-size:30px;font-weight:800;color:${GOLD};vertical-align:top">$</span><span style="font-size:68px;font-weight:900;color:${amt?INK:'#c9c4b4'};letter-spacing:-2px">${amt?Number(amt).toLocaleString():'0'}</span></div>
+        <div style="text-align:center;margin:22px 0 6px"><span style="font-size:30px;font-weight:800;color:${SUB};vertical-align:top">$</span><span style="font-size:68px;font-weight:900;color:${amt?INK:'#c3c8d4'};letter-spacing:-2px">${amt?Number(amt).toLocaleString():'0'}</span></div>
         <div style="text-align:center;font-size:13px;color:${SUB}">한 명당 · ${unit}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;margin:18px 0 6px;border-top:1px solid ${LINE};border-bottom:1px solid ${LINE}">${[5,10,20].map((n,i)=>`<button data-wpn="${n}" style="padding:13px 0;border:0;${i?`border-left:1px solid ${GOLD};`:''}background:transparent;font-size:19px;font-weight:800;color:${G};font-family:inherit">+${n}</button>`).join('')}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr">${['1','2','3','4','5','6','7','8','9'].map(n=>key(n,n)).join('')}${key('C','c')}${key('0','0')}${key('⌫','b')}</div>
-        <button id="wpGo" ${Number(amt)>0?'':'disabled'} style="width:100%;margin-top:12px;padding:19px;border:0;border-radius:4px;background:${Number(amt)>0?G:'#c9c4b4'};color:#fff;font-size:19px;font-weight:900;font-family:inherit">${Number(amt)>0?`$${Number(amt).toLocaleString()} 전송`:'금액을 넣어 주세요'}</button></div>`;
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:18px 0 8px">${[5,10,20].map(n=>`<button data-wpn="${n}" style="padding:12px 0;border:1.5px solid ${LINE};border-radius:10px;background:#fff;font-size:18px;font-weight:800;color:${G};font-family:inherit">+${n}</button>`).join('')}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;background:#fff;border:1px solid ${LINE};border-radius:10px">${['1','2','3','4','5','6','7','8','9'].map(n=>key(n,n)).join('')}${key('C','c')}${key('0','0')}${key('⌫','b')}</div>
+        <button id="wpGo" ${Number(amt)>0?'':'disabled'} style="width:100%;margin-top:12px;padding:19px;border:0;border-radius:10px;background:${Number(amt)>0?G:'#c3c8d4'};color:#fff;font-size:19px;font-weight:900;font-family:inherit">${Number(amt)>0?`$${Number(amt).toLocaleString()} 전송`:'금액을 넣어 주세요'}</button></div>`;
     }
     ov.innerHTML=`<div class="wq" style="max-width:480px;margin:0 auto;min-height:100%;color:${INK}">${body}</div>`;
     const w=ov.querySelector('.wq'); if(w) w.style.zoom=wlFitZoom(420,2.8);
