@@ -3512,7 +3512,10 @@ function renderOverview(){
   const nd=new Date(), nowH=nd.getHours()+nd.getMinutes()/60;
   const dayCls=d=>{ const w=wdOf(d); return classesFor(monthForDate(d)).filter(c=>{ if(c.examOnly || !acs.includes(c.academy) || isClosedDay(c.academy,d,c.dept)) return false; if(classMeets(c,w)) return true; const hst=mergeHostOf(c); return !!(hst && classMeets(hst,w)); }); }; // 합반 짝 반은 주 반이 수업하는 날 같이 센다
   const dayAtt=d=>{ const w=wdOf(d), at=store.attend[d]||{}; let tot=0,chk=0,abs=0,late=0; const rows=[];
-    dayCls(d).forEach(c=>activeStudentsForDate(c,d).forEach(s=>{ tot++; const a=attStatusAgg(c,w,s,at); if(!a) return; chk++;
+    // 같은 이름의 반이 한 달 자료에 두 개 있으면(중복 반) 출결 키(학원|반이름)가 같아 같은 학생이 두 번 세지고 결석 목록에도 두 줄로 나왔다
+    // → 반 키+학생으로 한 번만 센다. 그날 수업(과목)이 있는 반을 먼저 봐서 담당 선생님이 보이는 쪽이 남게 한다
+    const seen=new Set(); const cls=dayCls(d).slice().sort((x,y)=>(daySubjectNames(y,w).length?1:0)-(daySubjectNames(x,w).length?1:0));
+    cls.forEach(c=>activeStudentsForDate(c,d).forEach(s=>{ const sk=ckey(c)+'\u241f'+s; if(seen.has(sk)) return; seen.add(sk); tot++; const a=attStatusAgg(c,w,s,at); if(!a) return; chk++;
       if(a==='결'){ abs++; rows.push({c,s,a}); } else if(a==='지'){ late++; rows.push({c,s,a}); } else if(a==='조퇴') rows.push({c,s,a}); }));
     return {tot,chk,abs,late,rows,rate:chk?Math.round((chk-abs)/chk*100):null}; };
   const tc=dayCls(today);
