@@ -12551,10 +12551,11 @@ if(!useSubs.length) return; // 오늘은 이 반에 내 과목이 없으면 통�
     if(s.toUpperCase()==='IBT') return 'SELFSTUDY';
     if(s==='수행코디') return 'SELFSTUDY';
     if(s==='단어시험') return 'WT';
-    return null;
+    return 'S:'+s.toUpperCase(); // 그 밖의 과목도 같은 시간에 여러 반이 같은 과목이면(예: PJ1·PJ3 Writing L) 한 줄로 묶는다
   };
   const mergeLabel=(kind, subjSet)=>{
     if(kind==='WT') return '📖 단어시험';
+    if(String(kind).startsWith('S:')) return [...subjSet][0]||'';
     const parts=[...subjSet].sort((a,b)=>a==='IBT'?-1:b==='IBT'?1:a.localeCompare(b,'ko'));
     return parts.join(' · ');
   };
@@ -12565,11 +12566,13 @@ if(!useSubs.length) return; // 오늘은 이 반에 내 과목이 없으면 통�
       const tkey=mk+'|'+x.r[0].toFixed(4)+'-'+x.r[1].toFixed(4);
       if(!mergeGroups[tkey]){ mergeGroups[tkey]={r:x.r, isMerged:true, kind:mk, subjSet:new Set(), classes:[]}; timed.push(mergeGroups[tkey]); }
       mergeGroups[tkey].subjSet.add(String(x.subs[0]).trim().toUpperCase()==='IBT' ? 'IBT' : String(x.subs[0]).trim());
-      mergeGroups[tkey].classes.push(x.c);
+      mergeGroups[tkey].classes.push(x.c); mergeGroups[tkey].subs=x.subs;
     } else {
       timed.push({r:x.r, isMerged:false, classes:[x.c], subs:x.subs});
     }
   });
+  // 일반 과목(S:)은 같은 시간에 그 반 하나뿐이면 예전처럼 반 이름으로 한 줄 보여준다
+  timed.forEach(x=>{ if(x.isMerged && String(x.kind).startsWith('S:') && x.classes.length===1){ x.isMerged=false; } });
   timed.sort((x,y)=>x.r[0]-y.r[0]);
   // 인원수: 반에 적힌 count가 아니라 실제 활성 학생을 센다. 합반 상대 반 학생도 같이 수업하므로 더하고, 같은 학생은 한 번만 센다.
   // 단, 상대 반이 같은 과목을 '다른 시간'에 따로 하면 그 시간엔 같이 있지 않으므로 빼준다.
