@@ -23682,15 +23682,16 @@ const WL_CARD_BOX={x:900,y:244,s:420,W:1440,H:908,nx:625,ny:612};
 function wlCardName(s){ return String(s.nameEn||s.nameKo||'').trim(); }
 function wlLoadCardImg(){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('카드 그림을 읽지 못했어요')); i.src=WL_CARD; }); }
 /* 이름 글자는 카드 그림(E-BEST ACADEMY 로고)과 같은 해상도·같은 부드러움으로 그려서 화질이 따로 놀지 않게 한다 */
-function wlDrawName(x, nm){
+function wlDrawName(x, nm, sub){
   if(!nm) return; const B=WL_CARD_BOX; let fs=46; const F=z=>'700 '+z+'px "Montserrat","Malgun Gothic","Apple SD Gothic Neo",Arial,sans-serif';
   x.save(); x.font=F(fs); while(x.measureText(nm).width>400 && fs>20){ fs-=2; x.font=F(fs); }
   x.fillStyle='#14305f'; x.textAlign='center'; x.textBaseline='middle';
   try{ x.filter='blur(1.1px)'; }catch(e){}
   x.fillText(nm,B.nx,B.ny); x.fillText(nm,B.nx,B.ny); /* 두 번 겹쳐 흐려진 만큼 진하게 */
+  if(sub){ x.font='700 34px "Montserrat","Malgun Gothic","Apple SD Gothic Neo",Arial,sans-serif'; x.fillStyle='#9a7a2e'; x.fillText(sub,B.nx,B.ny+58); x.fillText(sub,B.nx,B.ny+58); }
   x.restore();
 }
-function wlNameLayer(nm){ const B=WL_CARD_BOX; const c=document.createElement('canvas'); c.width=B.W; c.height=B.H; wlDrawName(c.getContext('2d'),nm); return c.toDataURL('image/png'); }
+function wlNameLayer(nm,sub){ const B=WL_CARD_BOX; const c=document.createElement('canvas'); c.width=B.W; c.height=B.H; wlDrawName(c.getContext('2d'),nm,sub); return c.toDataURL('image/png'); }
 async function wlCardPng(s){
   const B=WL_CARD_BOX; const im=await wlLoadCardImg();
   const c=document.createElement('canvas'); c.width=B.W; c.height=B.H; const x=c.getContext('2d'); x.drawImage(im,0,0,B.W,B.H);
@@ -23709,13 +23710,13 @@ async function wlSaveCardImg(sid){
   }catch(err){ alert('이미지를 만들지 못했어요: '+(err&&err.message||err)); }
 }
 function wlPrintQrs(ids){
-  const items=ids.map(id=>store.students.find(x=>x.id===id)).filter(Boolean);
+  const items=ids.map(id=>wlPerson(id)).filter(Boolean);
   if(!items.length){ alert('인쇄할 학생이 없어요.'); return; }
   items.forEach(s=>wlToken(s.id,true));
   const PER=10, pages=[];
   for(let i=0;i<items.length;i+=PER) pages.push(items.slice(i,i+PER));
   const front=g=>g.map(s=>{ const nm=wlCardName(s);
-    return `<div class="c"><img data-b alt=""><div class="q">${wlQrSvg(wlUrl(wlToken(s.id,false)))}</div>${nm?`<img class="nl" src="${wlNameLayer(nm)}" alt="">`:''}</div>`; }).join('');
+    return `<div class="c"><img data-b alt=""><div class="q">${wlQrSvg(wlUrl(wlToken(s.id,false)))}</div>${nm?`<img class="nl" src="${wlNameLayer(nm, s.guest&&wrPin(s.id)?'PW  '+wrPin(s.id).split('').join(' '):'')}" alt="">`:''}</div>`; }).join('');
   const back=()=>`<img class="bk" data-k alt="">`;
   const body=pages.map(g=>`<section class="p">${front(g)}</section><section class="p bkp">${back()}</section>`).join('');
   const w=window.open('','_blank');
@@ -24098,26 +24099,7 @@ function wgOpenList(){
     da.disabled=true; da.textContent='지우는 중…'; const f=await wgRemove(gs.map(g=>g.id)); ov.remove(); render(true); toast(f?'⚠ '+f+'장은 서버에서 못 지웠어요':'게스트 카드를 모두 지웠어요');
   };
 }
-function wgPrint(gs){
-  if(!gs.length) return; const w=window.open('','_blank'); if(!w){ toast('팝업이 막혔어요 — 이 사이트의 팝업을 허용해 주세요'); return; }
-  const PER=10, pages=[]; for(let i=0;i<gs.length;i+=PER) pages.push(gs.slice(i,i+PER));
-  const card=g=>{ const tk=wlToken(g.id,true); const bal=Number(g.welcome)||0; return `<div class="cd"><div class="hd"><span>Merry Christmas</span><b>달러 파티 게스트 카드</b></div>
-    <div class="bd"><div class="tx"><div class="lb">영어 이름</div><div class="nm">${esc(g.nameEn)}</div><div class="lb">비밀번호</div><div class="pw">${esc(wrPin(g.id))}</div>
-    <div class="ft">${g.memo?'데려온 친구 <b>'+esc(g.memo)+'</b> · ':''}${wgDeptName(g)}${bal>0?' · 웰컴 <b>'+wgAmt(g,bal)+'</b>':''}</div></div>
-    <div class="qr">${wlQrSvg(wlUrl(tk))}<div>내 잔액 보기</div></div></div>
-    <div class="how">강의실 QR 찍기 → 영어 이름 + 비밀번호 → 송금</div></div>`; };
-  w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>게스트 카드 ${gs.length}장</title><style>@page{size:A4;margin:8mm}body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1d2b22}
-  .pg{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:54mm;gap:4mm;width:194mm;margin:0 auto;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}
-  .cd{border:1.6mm solid #1f4d36;border-radius:4mm;overflow:hidden;display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .hd{background:#1f4d36;color:#fff;padding:1.6mm 4mm;display:flex;justify-content:space-between;align-items:baseline}.hd span{font-family:Georgia,serif;font-style:italic;color:#e2cf9a;font-size:10pt}.hd b{font-size:11pt}
-  .bd{flex:1;display:flex;padding:2mm 4mm;gap:3mm}.tx{flex:1}.lb{font-size:8pt;color:#6b7a70;margin-top:1mm}.nm{font-size:20pt;font-weight:900;line-height:1.1}.pw{font-size:20pt;font-weight:900;letter-spacing:2mm;color:#b3261e;line-height:1.1}
-  .ft{font-size:8.5pt;margin-top:1.5mm;color:#3b4a40}.qr{width:24mm;text-align:center;font-size:7pt;color:#6b7a70}.qr svg{width:24mm;height:24mm}
-  .how{border-top:.3mm solid #e2cf9a;font-size:8.5pt;text-align:center;padding:1.2mm;color:#1f4d36;font-weight:700}
-  .tip{background:#fffbe6;padding:10px 14px;text-align:center;font-size:14px}@media print{.tip{display:none}}</style></head><body>
-  <div class="tip">🖨 인쇄(Ctrl+P) → A4 · <b>배경 그래픽 켜기</b> · 한 장에 10명씩, 잘라서 나눠 주세요.</div>
-  ${pages.map(p=>`<div class="pg">${p.map(card).join('')}</div>`).join('')}<script>setTimeout(()=>print(),400)<\/script></body></html>`);
-  w.document.close();
-}
+function wgPrint(gs){ if(!gs.length) return; wlPrintQrs(gs.map(g=>g.id)); } // 게스트도 학생 QR 카드와 같은 디자인 (이름 아래 비밀번호)
 // 🎉 달러 파티 탭 — 강의실(처음엔 1~9 강의실)마다 통장·메뉴·가격·스태프 코드
 function wrSeed(){
   if(!isAdminRole() || (store.walletRooms||[]).length) return;
