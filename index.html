@@ -23767,8 +23767,8 @@ function wgOpenCreate(){
     const ac=MODE==='all'?(ov.querySelector('#wgA')||{}).value||academies()[0]:MODE;
     const b=ov.querySelector('#wgGo'); b.disabled=true; b.textContent='만드는 중… (서버에 올리는 중)';
     const r=await wgCreate(ac,n,w); ov.remove(); render(true);
-    if(r.fail) toast('⚠ '+r.fail+'장은 서버에 못 올렸어요 — 인터넷 확인 후 게스트 목록에서 다시 올려 주세요'); else toast('게스트 카드 '+r.made.length+'장을 만들었어요');
-    wgOpenList();
+    if(r.fail) toast('⚠ '+r.fail+'장은 서버에 못 올렸어요 — 인터넷 확인 후 게스트 탭에서 다시 올려 주세요'); else toast('게스트 카드 '+r.made.length+'장을 만들었어요');
+    state.wlTab='guest'; render(true);
   };
 }
 function wgOpenList(){
@@ -23834,10 +23834,6 @@ function renderWalletParty(){
       <div style="display:flex;gap:6px;flex-wrap:wrap">${admin?`<button class="btn small" data-wrmenu="${r.id}">🍜 메뉴·가격</button>`:''}<button class="btn small" data-wrled="${r.id}">내역</button><button class="btn small" data-wrqr="${r.id}">QR</button></div></div>`; }).join('')+
     (admin?`<button class="btn" data-wradd style="min-height:120px;border:2px dashed var(--line);background:transparent;font-weight:800">＋ 강의실 추가</button>`:'')+`</div>`;
   if(!rooms.length && !admin) h+='<div class="empty">아직 강의실 통장이 없어요.</div>';
-  const gs=wgList();
-  if(gs.length||admin) h+=`<div style="margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-    <b style="font-size:1.02rem">🎟 게스트 카드</b><span style="font-size:.8rem;color:var(--sub)">학원 안 다니는 친구용 · ${gs.length?`<b style="color:var(--ink)">${gs.length}장</b> · 남은 달러 합계 $${gs.reduce((t,g)=>t+wlBal(g.id),0).toLocaleString()}`:'아직 없음'} · 학생 명단·재원생 수에는 안 들어가요</span><span style="flex:1"></span>
-    ${gs.length?`<button class="btn small" data-wglist>목록·비밀번호</button><button class="btn small" data-wgprint>🖨 카드 인쇄</button>`:''}${admin?`<button class="btn small ${gs.length?'':'primary'}" data-wgnew>＋ 게스트 카드 만들기</button>`:''}</div>`;
   return h;
 }
 function bindWalletRooms(v){
@@ -23848,10 +23844,29 @@ function bindWalletRooms(v){
   const ad=v.querySelector('[data-wradd]'); if(ad) ad.onclick=()=>wrOpenAdd();
   v.querySelectorAll('[data-wrmenu]').forEach(b=>b.onclick=()=>wrOpenMenu(b.dataset.wrmenu));
   v.querySelectorAll('[data-wrren]').forEach(b=>b.onclick=()=>wrRename(b.dataset.wrren));
-  const gl=v.querySelector('[data-wglist]'); if(gl) gl.onclick=()=>wgOpenList();
-  const gp=v.querySelector('[data-wgprint]'); if(gp) gp.onclick=()=>wgPrint(wgList());
-  const gn=v.querySelector('[data-wgnew]'); if(gn) gn.onclick=()=>wgOpenCreate();
 }
+// 🎟 게스트 탭 — 학원 안 다니는 친구용 게스트 카드 목록(만들기·인쇄·달러 주기·메모·전부 지우기)
+function renderWalletGuests(){
+  const gs=wgList(); const admin=isAdminRole(); const TD='padding:8px 10px;border-bottom:1px solid var(--line);font-size:.86rem';
+  let h=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:10px;line-height:1.6">학원 안 다니는 친구용 임시 통장이에요. 카드에 적힌 영어 이름(guest1…)과 비밀번호로 아이들처럼 강의실 QR에서 보내요. 학생 명단·재원생 수에는 안 들어가요.</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${admin?`<button class="btn primary" data-wgnew>＋ 게스트 카드 만들기</button>`:''}${gs.length?`<button class="btn" data-wgprint>🖨 카드 인쇄 (${gs.length}장)</button>`:''}${admin&&gs.length?`<button class="btn" data-wgre>🔄 서버에 다시 올리기</button>`:''}<span style="flex:1"></span>${gs.length?`<span style="font-size:.84rem;color:var(--sub)">${gs.length}장 · 남은 달러 합계 <b style="color:var(--ink)">$${gs.reduce((t,g)=>t+wlBal(g.id),0).toLocaleString()}</b></span>`:''}${admin&&gs.length?` <button class="btn" data-wgdel style="color:var(--danger)">파티 끝 · 전부 지우기</button>`:''}</div>`;
+  if(!gs.length) return h+'<div class="empty">아직 게스트 카드가 없어요.</div>';
+  h+=`<div style="background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:auto"><table style="width:100%;border-collapse:collapse"><tr style="font-size:.76rem;color:var(--sub);text-align:left;white-space:nowrap"><th style="${TD}">영어 이름</th>${MODE==='all'?`<th style="${TD}">학원</th>`:''}<th style="${TD}">비밀번호</th><th style="${TD}">데려온 친구</th><th style="${TD};text-align:right">잔액</th><th style="${TD}"></th></tr>`+
+    gs.map(g=>`<tr><td style="${TD}"><b>${esc(g.nameEn)}</b></td>${MODE==='all'?`<td style="${TD}">${bdg(g.academy)}</td>`:''}<td style="${TD};letter-spacing:2px;font-weight:700">${admin?esc(wrPin(g.id)):'••••'}</td>
+      <td style="${TD}"><input data-wgmemo="${g.id}" value="${esc(g.memo||'')}" placeholder="이름" style="${WL_INP};padding:4px 8px;font-size:.82rem;min-width:90px"></td>
+      <td style="${TD};text-align:right;font-weight:700">$${wlBal(g.id).toLocaleString()}</td>
+      <td style="${TD};white-space:nowrap"><button class="btn small" data-wgled="${g.id}|in">＋</button> <button class="btn small" data-wgled="${g.id}|out">－</button> <button class="btn small" data-wgled="${g.id}|led">내역</button></td></tr>`).join('')+`</table></div>`;
+  return h;
+}
+function bindWalletGuests(v){
+  const gn=v.querySelector('[data-wgnew]'); if(gn) gn.onclick=()=>wgOpenCreate();
+  const gp=v.querySelector('[data-wgprint]'); if(gp) gp.onclick=()=>wgPrint(wgList());
+  v.querySelectorAll('[data-wgmemo]').forEach(i=>i.onchange=()=>{ const g=(store.walletGuests||[]).find(x=>x.id===i.dataset.wgmemo); if(!g) return; g.memo=i.value.trim().slice(0,20); g.updatedAt=Date.now(); save(); });
+  v.querySelectorAll('[data-wgled]').forEach(b=>b.onclick=()=>{ const [id,t]=b.dataset.wgled.split('|'); if(t==='led') wlOpenLedger(id,'in'); else wlQuickGuest(id,t); });
+  const re=v.querySelector('[data-wgre]'); if(re) re.onclick=async()=>{ re.disabled=true; re.textContent='올리는 중…'; let f=0; for(const g of wgList()){ if(!(await wrPublishPin(g.id))) f++; } toast(f?'⚠ '+f+'장 실패 — 인터넷을 확인해 주세요':'다 올렸어요'); render(true); };
+  const dl=v.querySelector('[data-wgdel]'); if(dl) dl.onclick=async()=>{ const gs=wgList(); if(!confirm('게스트 카드 '+gs.length+'장을 전부 지울까요?\n지우면 그 카드로는 더 이상 보낼 수 없어요. (강의실이 받은 내역은 남아요)')) return; dl.disabled=true; dl.textContent='지우는 중…'; const f=await wgRemove(gs.map(g=>g.id)); render(true); toast(f?'⚠ '+f+'장은 서버에서 못 지웠어요':'게스트 카드를 모두 지웠어요'); };
+}
+function wlQuickGuest(id,t){ const g=wlPerson(id); if(!g) return; const v=prompt(`${g.nameEn} 에게 ${t==='in'?'줄':'뺄'} 달러`,''); if(v==null) return; const err=wlAdd(id,t,v,'',''); if(err){ alert(err); return; } toast(t==='in'?'줬어요':'뺐어요'); render(true); }
 /* 강의실 QR(room.html)을 선생님 아이디로 로그인한 폰으로 찍으면, 숨은 창(?bridge=1)으로 받은 내역을 보고 취소한다 */
 window.addEventListener('message',e=>{
   try{
@@ -23865,9 +23880,10 @@ window.addEventListener('message',e=>{
     rep({ok:true,who:lt?lt.t.name:'관리자',rec});
   }catch(x){}
 });
-function wlSubTabs(){ const t=state.wlTab||'stu'; const B=(k,l)=>`<button class="btn ${t===k?'primary':''}" data-wltab="${k}" style="font-weight:800">${l}</button>`; return `<div style="display:flex;gap:6px;margin-bottom:12px">${B('stu','💰 학생 통장')}${B('party','🎉 달러 파티')}</div>`; }
+function wlSubTabs(){ const t=state.wlTab||'stu'; const B=(k,l)=>`<button class="btn ${t===k?'primary':''}" data-wltab="${k}" style="font-weight:800">${l}</button>`; return `<div style="display:flex;gap:6px;margin-bottom:12px">${B('stu','💰 학생 통장')}${B('party','🎉 달러 파티')}${B('guest','🎟 게스트')}</div>`; }
 function renderWallet(){
   if(state.wlTab==='party') return wlSubTabs()+renderWalletParty();
+  if(state.wlTab==='guest') return wlSubTabs()+renderWalletGuests();
   return wlSubTabs()+renderWalletStu();
 }
 function renderWalletStu(){
@@ -23930,6 +23946,7 @@ function bindWallet(){
   const v=document.getElementById('view');
   v.querySelectorAll('[data-wltab]').forEach(b=>b.onclick=()=>{ state.wlTab=b.dataset.wltab; render(true); });
   if(state.wlTab==='party'){ bindWalletRooms(v); return; }
+  if(state.wlTab==='guest'){ bindWalletGuests(v); return; }
   // 부마다 반을 따로 고른다(중등부 JM1 + 고등부 고2를 동시에 보기 등)
   v.querySelectorAll('[data-wlclassdept]').forEach(cs=>cs.onchange=()=>{ state.wlClassBy=state.wlClassBy||{}; state.wlClassBy[cs.dataset.wlclassdept]=cs.value; render(true); });
   v.querySelectorAll('[data-wlsortdept]').forEach(cs=>cs.onchange=()=>{ state.wlSortBy=state.wlSortBy||{}; state.wlSortBy[cs.dataset.wlsortdept]=cs.value; render(true); });
@@ -24073,75 +24090,51 @@ function wpOpen(){
   let ov=document.getElementById('wpP'); if(ov) ov.remove();
   if(!store.login){ mountLogin(); return; } // 로그인 안 했으면 로그인 화면부터(로그인하면 다시 열림)
   ov=document.createElement('div'); ov.id='wpP';
-  ov.style.cssText='position:fixed;inset:0;z-index:10001;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch';
+  ov.style.cssText='position:fixed;inset:0;z-index:10001;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch';
   document.body.appendChild(ov);
-  let step='pick', q='', sel=[], amt='', done=null;
+  let q='', sel=[], amt='', msg='';
   const lt=loginTeacher(); const who=lt?lt.t.name+' '+roleTitle(lt.t):'관리자';
   const norm=x=>String(x||'').toLowerCase().replace(/\s+/g,'');
-  const G='var(--pri)', GOLD='var(--line)', INK='var(--ink)', SUB='var(--sub)', LINE='var(--line)', RED='var(--danger)';
-  const head=sub=>`<div style="background:linear-gradient(165deg,#151a30,#222b4d 65%,#26305a);color:#fff;padding:16px 18px 14px;position:relative">
-      <div style="display:flex;align-items:center;gap:10px"><div style="flex:1;font-size:21px;font-weight:800;letter-spacing:-.3px">💵 달러 보내기</div>
-      <div style="text-align:right;font-size:12px;color:#c4cae0;line-height:1.5">${esc(who)}<br><a id="wpOut" style="color:#fff;text-decoration:underline;cursor:pointer">로그아웃</a></div></div>
-      ${sub?`<div style="margin-top:6px;font-size:12.5px;color:#aab3d6;font-weight:600">${sub}</div>`:''}
-      <div style="position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--ebest),#7b8ff0 45%,var(--icon))"></div></div>`;
-  const nameOf=s=>esc(s.nameKo||s.nameEn||'');
-  const draw=()=>{
+  const C='var(--pri)', INK='#1a1d24', SUB='#8a8f99', LN='#eef0f3', RED='#d12f2f';
+  const box=on=>on?`<span style="width:20px;height:20px;flex:none;border:1.5px solid ${C};background:${C};border-radius:3px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700">✓</span>`:`<span style="width:20px;height:20px;flex:none;border:1.5px solid #c4c8d0;border-radius:3px;display:inline-block"></span>`;
+  const draw=(keepFocus)=>{
     const all=wpPeople(); const k=norm(q);
     const dupN=new Set(), seen={}; all.forEach(x=>{ const n=norm(x.s.nameKo); if(!n) return; if(seen[n]&&seen[n]!==x.s.id) dupN.add(n); else seen[n]=x.s.id; });
     const pick=sel.map(id=>all.find(x=>x.s.id===id)).filter(Boolean);
-    const unit=(pick.length&&pick.every(x=>x.u.name==='코인'))?'코인':'달러';
-    let body='';
-    if(done){
-      body=head('')+`<div style="padding:40px 24px 30px;text-align:center">
-        <div style="font-size:15px;color:${SUB}">${done.ok.length}명에게</div>
-        <div style="font-size:54px;font-weight:900;color:${G};line-height:1.1;margin:6px 0 4px">$${done.n.toLocaleString()}</div>
-        <div style="font-size:20px;font-weight:800">보냈어요</div>
-        <div style="margin:26px auto 0;max-width:320px;text-align:left;background:#fff;border:1px solid ${LINE};border-radius:10px;padding:0 14px">${done.ok.map(o=>`<div style="display:flex;padding:12px 0;border-bottom:1px solid ${LINE};font-size:16px"><span style="flex:1;font-weight:700">${esc(o.nm)}</span><span style="color:${SUB}">잔액 $${o.bal.toLocaleString()}</span></div>`).join('')}
-        ${done.bad.map(t=>`<div style="padding:11px 2px;border-bottom:1px solid ${LINE};font-size:14px;color:${RED}">${esc(t)}</div>`).join('')}</div>
-        <button id="wpAgain" style="margin-top:34px;width:100%;max-width:320px;padding:17px;border:0;border-radius:10px;background:${G};color:#fff;font-size:17px;font-weight:800;font-family:inherit">계속 보내기</button></div>`;
-    } else if(step==='pick'){
-      const hits=k?all.filter(x=>norm(x.s.nameKo).includes(k)||norm(x.s.nameEn).includes(k)).slice(0,20):[];
-      body=head('1. 받을 사람 고르기')+`<div style="padding:18px 20px 130px">
-        <input id="wpQ" type="search" autocomplete="off" placeholder="이름 검색" value="${esc(q)}" style="width:100%;box-sizing:border-box;border:1.5px solid ${LINE};background:#fff;padding:13px 14px;font-size:18px;font-weight:600;color:${INK};font-family:inherit;outline:none;border-radius:10px">
-        <div style="font-size:12px;color:${SUB};margin-top:6px">한글 · 영어 이름 · guest3 모두 돼요</div>
-        <div style="margin-top:12px;background:#fff;border:1px solid ${LINE};border-radius:10px;padding:0 14px;${(hits.length||(!k&&pick.length)||k)?'':'display:none'}">${hits.map(x=>{ const on=sel.includes(x.s.id); const d=dupN.has(norm(x.s.nameKo)); return `<div data-wptog="${x.s.id}" style="display:flex;align-items:center;gap:12px;padding:14px 2px;border-bottom:1px solid ${LINE};cursor:pointer;margin:0 -14px;padding-left:14px;padding-right:14px">
-            <div style="flex:1;min-width:0"><div style="font-size:19px;font-weight:800;color:${on?G:INK}">${nameOf(x.s)}${x.s.nameEn&&norm(x.s.nameEn)!==norm(x.s.nameKo)?` <span style="font-weight:500;color:${SUB};font-size:15px">${esc(x.s.nameEn)}</span>`:''}</div>
-            <div style="font-size:13px;margin-top:2px;color:${d?RED:SUB};font-weight:${d?800:400}">${d?'동명이인 · ':''}${esc(wlCls(x.s,state.month)||'반 없음')}</div></div>
-            <div style="font-size:14px;color:${SUB}">$${wlBal(x.s.id).toLocaleString()}</div>
-            <div style="width:74px;text-align:right;font-size:15px;font-weight:800;white-space:nowrap;color:${on?'#fff':G}">${on?`<span style="background:${G};padding:6px 11px;border-radius:8px">선택됨</span>`:'선택'}</div></div>`; }).join('')}
-          ${k&&!hits.length?`<div style="color:${SUB};padding:18px 2px">찾는 이름이 없어요.</div>`:''}
-          ${!k&&pick.length?`<div style="font-size:12.5px;color:${SUB};margin-top:12px;font-weight:700">고른 사람</div>${pick.map(x=>`<div style="display:flex;align-items:center;padding:12px 2px;border-bottom:1px solid ${LINE}"><span style="flex:1;font-size:17px;font-weight:700">${nameOf(x.s)} <span style="font-size:13px;font-weight:400;color:${SUB}">${esc(wlCls(x.s,state.month)||'')}</span></span><a data-wptog="${x.s.id}" style="color:${RED};font-size:14px;cursor:pointer">빼기</a></div>`).join('')}`:''}
-        </div></div>
-        <div style="position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid ${LINE};padding:12px 20px calc(12px + env(safe-area-inset-bottom))">
-          <div style="max-width:480px;margin:0 auto;display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0;font-size:14px;color:${SUB};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${pick.length?`<b style="color:${INK};font-size:16px">${pick.length}명</b> · ${pick.map(x=>nameOf(x.s)).join(', ')}`:'받을 사람을 골라 주세요'}</div>
-          <button id="wpNext" ${pick.length?'':'disabled'} style="padding:15px 26px;border:0;border-radius:10px;background:${pick.length?G:'#c3c8d4'};color:#fff;font-size:17px;font-weight:800;font-family:inherit">다음</button></div></div>`;
-    } else {
-      const key=(t,v)=>`<button data-wpk="${v}" style="padding:14px 0;border:0;background:transparent;font-size:25px;font-weight:700;color:${INK};font-family:inherit">${t}</button>`;
-      body=head('2. 금액 넣기')+`<div style="padding:16px 20px 30px">
-        <div style="font-size:15px;line-height:1.6"><a id="wpBack" style="color:${G};font-weight:800;cursor:pointer;text-decoration:underline">${pick.length}명</a> <span style="color:${SUB}">${pick.map(x=>nameOf(x.s)).join(', ')}</span></div>
-        <div style="text-align:center;margin:22px 0 6px"><span style="font-size:30px;font-weight:800;color:${SUB};vertical-align:top">$</span><span style="font-size:68px;font-weight:900;color:${amt?INK:'#c3c8d4'};letter-spacing:-2px">${amt?Number(amt).toLocaleString():'0'}</span></div>
-        <div style="text-align:center;font-size:13px;color:${SUB}">한 명당 · ${unit}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:18px 0 8px">${[5,10,20].map(n=>`<button data-wpn="${n}" style="padding:12px 0;border:1.5px solid ${LINE};border-radius:10px;background:#fff;font-size:18px;font-weight:800;color:${G};font-family:inherit">+${n}</button>`).join('')}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;background:#fff;border:1px solid ${LINE};border-radius:10px">${['1','2','3','4','5','6','7','8','9'].map(n=>key(n,n)).join('')}${key('C','c')}${key('0','0')}${key('⌫','b')}</div>
-        <button id="wpGo" ${Number(amt)>0?'':'disabled'} style="width:100%;margin-top:12px;padding:19px;border:0;border-radius:10px;background:${Number(amt)>0?G:'#c3c8d4'};color:#fff;font-size:19px;font-weight:900;font-family:inherit">${Number(amt)>0?`$${Number(amt).toLocaleString()} 전송`:'금액을 넣어 주세요'}</button></div>`;
-    }
-    ov.innerHTML=`<div class="wq" style="max-width:480px;margin:0 auto;min-height:100%;color:${INK}">${body}</div>`;
+    const hits=k?all.filter(x=>norm(x.s.nameKo).includes(k)||norm(x.s.nameEn).includes(k)).slice(0,30):pick;
+    const nm=x=>esc(x.s.nameKo||x.s.nameEn||'');
+    const row=x=>{ const on=sel.includes(x.s.id); const d=dupN.has(norm(x.s.nameKo)); const en=x.s.nameEn&&norm(x.s.nameEn)!==norm(x.s.nameKo)?` <span style="color:${SUB};font-size:13px">${esc(x.s.nameEn)}</span>`:'';
+      return `<div data-wptog="${x.s.id}" style="display:flex;align-items:center;gap:12px;padding:13px 20px;border-bottom:1px solid ${LN};cursor:pointer">${box(on)}<span style="flex:1;min-width:0"><span style="font-weight:500;font-size:16px">${nm(x)}</span>${en}<span style="color:${d?RED:SUB};font-size:13px;margin-left:6px">${esc(wlCls(x.s,state.month)||'')}</span></span><span style="color:${SUB};font-size:14px">${wlSymHtml(x.u)}${wlBal(x.s.id).toLocaleString()}</span></div>`; };
+    const n=Math.floor(Number(amt))||0;
+    ov.innerHTML=`<div class="wq" style="max-width:480px;margin:0 auto;min-height:100%;color:${INK};padding-bottom:190px;font-size:15px">
+      <div style="height:52px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid #e6e8ec;gap:10px"><span style="font-size:17px;font-weight:700;flex:1">달러 보내기</span><span style="font-size:13px;color:${SUB}">${esc(who)}</span><a id="wpOut" style="font-size:13px;color:${SUB};text-decoration:underline;cursor:pointer">로그아웃</a></div>
+      <div style="padding:12px 20px 8px"><input id="wpQ" type="search" autocomplete="off" placeholder="이름 검색 (한글·영어·guest3)" value="${esc(q)}" style="width:100%;box-sizing:border-box;background:#f2f3f5;border:0;border-radius:6px;padding:11px 12px;font-size:16px;color:${INK};font-family:inherit;outline:none"></div>
+      ${!k&&pick.length?`<div style="padding:6px 20px;font-size:13px;color:${SUB}">고른 사람</div>`:''}
+      ${hits.map(row).join('')}
+      ${k&&!hits.length?`<div style="padding:16px 20px;color:${SUB}">찾는 이름이 없어요.</div>`:''}
+      ${!k&&!pick.length&&!msg?`<div style="padding:16px 20px;color:${SUB};font-size:14px;line-height:1.6">이름을 검색해서 받을 사람을 체크하세요. 여러 명을 같이 골라도 돼요.<br>같은 이름이 있으면 반 이름이 빨간 글씨로 나와요.</div>`:''}
+      ${msg?`<div style="margin:14px 20px;padding:12px 14px;border-left:3px solid ${C};background:#f7f8fa;font-size:14px;line-height:1.6;white-space:pre-line">${msg}</div>`:''}
+      <div style="position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e6e8ec"><div style="max-width:480px;margin:0 auto;padding:12px 20px calc(16px + env(safe-area-inset-bottom))">
+        <div style="font-size:13px;color:${SUB};margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${pick.length?`<b style="color:${INK}">${pick.length}명 선택</b> · ${pick.map(x=>nm(x)+((dupN.has(norm(x.s.nameKo))&&wlCls(x.s,state.month))?'('+esc(wlCls(x.s,state.month))+')':'')).join(', ')}`:'아직 아무도 안 골랐어요'}</div>
+        <div style="display:flex;gap:8px;align-items:stretch"><label style="flex:1;min-width:0;display:flex;align-items:center;border:1.5px solid ${C};border-radius:6px;padding:0 12px"><input id="wpA" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="금액" value="${esc(amt)}" size="4" style="flex:1;width:0;min-width:0;border:0;outline:none;font-size:20px;font-weight:700;padding:10px 0;font-family:inherit;color:${INK};background:transparent"><span style="color:${SUB}">달러</span></label>
+          ${[5,10].map(v=>`<button data-wpn="${v}" style="border:1px solid #d6d9df;background:${n===v?'#f2f3f5':'#fff'};border-radius:6px;padding:0 15px;font-size:16px;font-weight:500;font-family:inherit;color:${INK}">${v}</button>`).join('')}</div>
+        <button id="wpGo" style="width:100%;margin-top:10px;border:0;background:${C};color:#fff;border-radius:6px;padding:14px;font-size:16px;font-weight:700;font-family:inherit;opacity:${pick.length&&n>0?1:.4}">${pick.length&&n>0?`${pick.length}명에게 ${n.toLocaleString()}달러 보내기`:'보내기'}</button></div></div>
+    </div>`;
     const w=ov.querySelector('.wq'); if(w) w.style.zoom=wlFitZoom(420,2.8);
     const $=id=>ov.querySelector(id);
-    const out=$('#wpOut'); if(out) out.onclick=()=>{ if(!confirm('로그아웃할까요?')) return; ov.remove(); document.getElementById('logoutBtn').click(); };
-    const qi=$('#wpQ'); if(qi) qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; draw(); const n=$('#wpQ'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} };
-    ov.querySelectorAll('[data-wptog]').forEach(b=>b.onclick=()=>{ const id=b.dataset.wptog; sel=sel.includes(id)?sel.filter(x=>x!==id):sel.concat(id); draw(); });
-    const nx=$('#wpNext'); if(nx) nx.onclick=()=>{ if(!sel.length) return; step='amt'; draw(); };
-    const bk=$('#wpBack'); if(bk) bk.onclick=()=>{ step='pick'; q=''; draw(); };
-    ov.querySelectorAll('[data-wpn]').forEach(b=>b.onclick=()=>{ amt=String((Number(amt)||0)+Number(b.dataset.wpn)); draw(); });
-    ov.querySelectorAll('[data-wpk]').forEach(b=>b.onclick=()=>{ const v=b.dataset.wpk; if(v==='c') amt=''; else if(v==='b') amt=amt.slice(0,-1); else if(amt.length<5) amt=(amt==='0'?'':amt)+v; draw(); });
-    const ag=$('#wpAgain'); if(ag) ag.onclick=()=>{ done=null; sel=[]; amt=''; q=''; step='pick'; draw(); };
-    const go=$('#wpGo'); if(go) go.onclick=()=>{
+    $('#wpOut').onclick=()=>{ if(!confirm('로그아웃할까요?')) return; ov.remove(); document.getElementById('logoutBtn').click(); };
+    const qi=$('#wpQ'); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; draw(); const nq=$('#wpQ'); nq.focus(); try{ nq.setSelectionRange(pos,pos); }catch(e){} };
+    if(keepFocus==='q'){ qi.focus(); }
+    ov.querySelectorAll('[data-wptog]').forEach(b=>b.onclick=()=>{ const id=b.dataset.wptog; sel=sel.includes(id)?sel.filter(x=>x!==id):sel.concat(id); msg=''; draw(); });
+    ov.querySelectorAll('[data-wpn]').forEach(b=>b.onclick=()=>{ amt=b.dataset.wpn; draw(); });
+    const ai=$('#wpA'); ai.oninput=()=>{ amt=ai.value.replace(/[^0-9]/g,'').slice(0,5); ai.value=amt; const g=$('#wpGo'); const nn=Number(amt)||0; g.style.opacity=(sel.length&&nn>0)?1:.4; g.textContent=(sel.length&&nn>0)?`${sel.length}명에게 ${nn.toLocaleString()}달러 보내기`:'보내기'; };
+    $('#wpGo').onclick=()=>{
       if(!store.login){ ov.remove(); mountLogin(); return; }
-      const n=Math.floor(Number(amt)); if(!sel.length||!(n>0)) return;
+      const nn=Math.floor(Number(amt)); if(!sel.length){ alert('받을 사람을 골라 주세요.'); return; } if(!(nn>0)){ alert('금액을 넣어 주세요.'); return; }
       const ok=[], bad=[];
-      sel.forEach(id=>{ const p=wlPerson(id); const err=wlAdd(id,'in',n,'',''); const nm=p?(p.nameKo||String(p.nameEn||'').trim()):id; if(err) bad.push(nm+' — '+err); else ok.push({nm,bal:wlBal(id)}); });
-      done={n,ok,bad}; draw();
+      sel.forEach(id=>{ const p=wlPerson(id); const err=wlAdd(id,'in',nn,'',''); const nm2=p?(p.nameKo||String(p.nameEn||'').trim()):id; if(err) bad.push(nm2+' — '+err); else ok.push(nm2+' (잔액 '+wlBal(id).toLocaleString()+')'); });
+      msg=(ok.length?`${ok.length}명에게 ${nn.toLocaleString()}달러를 보냈어요.\n${esc(ok.join(', '))}`:'')+(bad.length?`${ok.length?'\n':''}못 보낸 사람: ${esc(bad.join(' / '))}`:'');
+      sel=[]; amt=''; q=''; draw();
     };
   };
   draw();
