@@ -73,7 +73,7 @@ function lockedLeft(){ var f=failInfo(); if(f.n<5) return 0; var left=f.t+10*600
 function clearFail(){ localStorage.removeItem('room-fail'); }
 
 // ── 선생님 아이디로 로그인한 폰이면 숨은 대시보드 창으로 받은 내역·취소 ──
-var TCH={on:false,wait:false,kid:false,who:'',rec:[]}, _fr=null, _pend={}, _bid=0;
+var TCH={on:false,wait:false,who:'',rec:[]}, _fr=null, _pend={}, _bid=0;
 try{ var _s=JSON.parse(localStorage.getItem('academy-dash-v2')||'null');
   if(T && _s && _s.login){
     _fr=document.createElement('iframe'); _fr.src='index.html?bridge=1'; _fr.setAttribute('aria-hidden','true'); _fr.style.cssText='position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none;left:-9999px';
@@ -90,7 +90,7 @@ function tView(){
   var tt=Object.keys(sum).map(function(u){ return fmt(sum[u])+' '+esc(u); }).join(' · ')||'0';
   return '<div class="to"><div class="l">'+esc(ROOM.n||'')+' 받은 내역 · '+esc(TCH.who)+'</div><div class="n">오늘 '+tt+'</div><div style="font-size:.82rem;color:var(--sub);margin-top:2px">오늘 '+cnt+'건 · 전체 '+rec.length+'건</div></div>'+
     '<div class="list" style="margin-top:0;border-top:0">'+(rec.length?rec.map(function(x){ return '<div class="row"><span class="d">'+md(x.d)+' '+hm(x.tm)+'</span><span class="r"><b>'+esc(x.e)+'</b> '+esc(x.k||'')+' <span style="color:var(--sub)">'+esc(x.c||'')+'</span>'+(x.r?' · '+esc(x.r):'')+'</span><span class="a">+'+fmt(x.a)+'</span><button onclick="tCancel(\''+esc(x.id)+'\')">취소</button></div>'; }).join(''):'<div class="msg">아직 받은 내역이 없어요.</div>')+'</div>'+
-    '<button class="go" id="tref" '+(TCH.busy?'disabled':'')+'>'+(TCH.busy?'불러오는 중…':'새로고침')+'</button><button class="go ghost" id="tkid">아이 보내기 화면 열기</button>';
+    '<button class="go" id="tref" '+(TCH.busy?'disabled':'')+'>'+(TCH.busy?'불러오는 중…':'새로고침')+'</button>';
 }
 function tCancel(id){ if(!confirm('이 보내기를 취소하고 아이 통장으로 돌려줄까요?')) return;
   bridge({op:'cancel',entry:id}).then(function(r){ if(!r){ alert('응답이 없어요. 잠시 후 다시 눌러주세요.'); return; } if(r.err){ alert(r.err); return; } TCH.rec=r.rec||TCH.rec; draw(); }); }
@@ -111,7 +111,7 @@ function unitOf(){ return (S.wal&&S.wal.u)||''; }
 function draw(){
   if(!ROOM) return; var h='';
   if(TCH.wait){ app.innerHTML=head()+'<div class="msg">불러오는 중…</div>'; return; }
-  if(TCH.on && !TCH.kid){ app.innerHTML=tView()+'<div class="foot">'+VER+'</div>'; tBind(); return; }
+  if(TCH.on){ app.innerHTML=tView()+'<div class="foot">'+VER+'</div>'; tBind(); return; }
   if(S.step==='id'){
     var lk=lockedLeft();
     h=head()+'<div class="lab">누가 보내요?</div><input class="f" id="nm" placeholder="영어 이름" autocomplete="off" autocapitalize="off" value="'+esc(S.name)+'">'+
@@ -152,16 +152,14 @@ function draw(){
       '<div class="list">'+(rec.length?rec.map(function(x){ return '<div class="row"><span class="d">'+md(x.d)+' '+hm(x.tm)+'</span><span class="r"><b>'+esc(x.e)+'</b> '+esc(x.c)+(x.r?' · '+esc(x.r):'')+'</span><span class="a">+'+fmt(x.a)+'</span></div>'; }).join(''):'<div class="msg">아직 받은 내역이 없어요.</div>')+'</div>'+
       '<button class="go ghost" id="back">닫기</button>';
   }
-  if(TCH.on && TCH.kid && S.step==='id') h+='<button class="go ghost" id="tlist" style="margin-top:18px">← 받은 내역으로</button>';
   h+='<div class="foot">'+VER+'</div>';
   app.innerHTML=h; bind();
 }
 function reset(){ clearTimeout(S._t); S={step:'id',name:'',who:null,cands:null,pay:null,wal:null,amt:'',why:'',sel:{},err:'',busy:false,res:null,staff:null}; draw(); var n=document.getElementById('nm'); if(n) n.focus(); }
-function tBind(){ document.getElementById('tref').onclick=tRefresh; document.getElementById('tkid').onclick=function(){ TCH.kid=true; reset(); }; }
+function tBind(){ document.getElementById('tref').onclick=tRefresh; }
 function bind(){
   var q=function(id){ return document.getElementById(id); };
   if(q('back')) q('back').onclick=reset;
-  if(q('tlist')) q('tlist').onclick=function(){ TCH.kid=false; tRefresh(); };
   if(S.step==='id'){
     var go=function(){ S.name=q('nm').value.trim(); var pw=q('pw').value.trim(); S.err='';
       if(!S.name){ S.err='영어 이름을 넣어 주세요.'; draw(); return; }
