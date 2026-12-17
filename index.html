@@ -24055,7 +24055,7 @@ async function wgRemove(ids){
   }
   save(); return fail;
 }
-function wgOpenCreate(){
+function wgOpenCreate(dept){
   if(!isAdminRole()) return;
   const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🎟 게스트 카드 만들기</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
     <div style="margin-top:8px;font-size:.78rem;color:var(--sub);line-height:1.6">학원 안 다니는 친구용 통장이에요. 영어 이름은 guest1, guest2… 로, 비밀번호는 자동으로 정해져요.<br>학생 명단·재원생 수에는 안 들어가요.</div>
@@ -24063,7 +24063,7 @@ function wgOpenCreate(){
     <div style="margin-top:10px;font-size:.84rem;font-weight:700">몇 장</div>
     <input id="wgN" type="number" min="1" max="100" value="20" style="${WL_INP};margin-top:4px">
     <div style="margin-top:10px;font-size:.84rem;font-weight:700">부</div>
-    <select id="wgD" style="${WL_INP};margin-top:4px"><option value="초등">초등부 (달러)</option><option value="중고등">중고등부 (코인)</option></select>
+    <select id="wgD" style="${WL_INP};margin-top:4px"><option value="초등">초등부 (달러)</option><option value="중고등" ${dept==='중고등'?'selected':''}>중고등부 (코인)</option></select>
     <div style="margin-top:10px;font-size:.84rem;font-weight:700">웰컴 금액 (처음 넣어 줄 달러·코인, 없으면 0)</div>
     <input id="wgW" type="number" min="0" value="0" style="${WL_INP};margin-top:4px">
     <button class="btn primary" id="wgGo" style="width:100%;margin-top:14px">만들기</button>`);
@@ -24153,22 +24153,28 @@ function bindWalletRooms(v){
 }
 // 🎟 게스트 탭 — 학원 안 다니는 친구용 게스트 카드 목록(만들기·인쇄·달러 주기·메모·전부 지우기)
 function renderWalletGuests(){
-  const gs=wgList(); const admin=isAdminRole(); const TD='padding:8px 10px;border-bottom:1px solid var(--line);font-size:.86rem';
-  let h=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:10px;line-height:1.6">학원 안 다니는 친구용 임시 통장이에요. 카드에 적힌 영어 이름(guest1…)과 비밀번호로 아이들처럼 강의실 QR에서 보내요. 학생 명단·재원생 수에는 안 들어가요.</div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px">${admin?`<button class="btn primary" data-wgnew>＋ 게스트 카드 만들기</button>`:''}${gs.length?`<button class="btn" data-wgprint>🖨 카드 인쇄 (${gs.length}장)</button>`:''}${admin&&gs.length?`<button class="btn" data-wgre>🔄 서버에 다시 올리기</button>`:''}<span style="flex:1"></span>${gs.length?`<span style="font-size:.84rem;color:var(--sub)">${gs.length}장 · 남은 잔액 <b style="color:var(--ink)">${(()=>{ const d=gs.filter(g=>g.dept!=='중고등').reduce((t,g)=>t+wlBal(g.id),0), c=gs.filter(g=>g.dept==='중고등').reduce((t,g)=>t+wlBal(g.id),0); return ['$'+d.toLocaleString(), c?c.toLocaleString()+' 코인':''].filter(Boolean).join(' · '); })()}</b></span>`:''}${admin&&gs.length?` <button class="btn" data-wgdel style="color:var(--danger)">파티 끝 · 전부 지우기</button>`:''}</div>`;
-  if(!gs.length) return h+'<div class="empty">아직 게스트 카드가 없어요.</div>';
-  h+=`<div style="background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:auto"><table style="width:100%;border-collapse:collapse"><tr style="font-size:.76rem;color:var(--sub);text-align:left;white-space:nowrap"><th style="${TD}">영어 이름</th>${MODE==='all'?`<th style="${TD}">학원</th>`:''}<th style="${TD}">부</th><th style="${TD}">비밀번호</th><th style="${TD}">데려온 친구</th><th style="${TD};text-align:right">잔액</th><th style="${TD}"></th></tr>`+
-    gs.map(g=>`<tr><td style="${TD}"><b>${esc(g.nameEn)}</b></td>${MODE==='all'?`<td style="${TD}">${bdg(g.academy)}</td>`:''}<td style="${TD};white-space:nowrap">${admin?`<select data-wgdept="${g.id}" style="${WL_INP};padding:3px 6px;font-size:.8rem;width:auto"><option value="초등" ${g.dept!=='중고등'?'selected':''}>초등부 · 달러</option><option value="중고등" ${g.dept==='중고등'?'selected':''}>중고등부 · 코인</option></select>`:wgDeptName(g)}</td><td style="${TD};white-space:nowrap">${admin?`<span style="letter-spacing:2px;font-weight:700">${esc(wrPin(g.id))||'<span style="color:#c0392b;letter-spacing:0;font-weight:500">없음</span>'}</span> <button class="btn small" data-wrpin="${g.id}" style="margin-left:6px">수정</button>`:'••••'}</td>
-      <td style="${TD}"><input data-wgmemo="${g.id}" value="${esc(g.memo||'')}" placeholder="이름" style="${WL_INP};padding:4px 8px;font-size:.82rem;min-width:90px"></td>
-      <td style="${TD};text-align:right;font-weight:700;white-space:nowrap">${wgAmt(g,wlBal(g.id))}</td>
-      <td style="${TD};white-space:nowrap"><button class="btn small" data-wgled="${g.id}|in">＋</button> <button class="btn small" data-wgled="${g.id}|out">－</button> <button class="btn small" data-wgled="${g.id}|led">내역</button></td></tr>`).join('')+`</table></div>`;
-  return h;
+  const gs=wgList(); const admin=isAdminRole(); const TD='padding:8px 8px;border-bottom:1px solid var(--line);font-size:.86rem';
+  let h=`<div style="font-size:.8rem;color:var(--sub);margin-bottom:10px;line-height:1.6">학원 안 다니는 친구용 임시 통장이에요. 카드에 적힌 영어 이름(guest1…)과 비밀번호로 아이들처럼 강의실 QR에서 보내요. 학생 명단·재원생 수에는 안 들어가요. 초등부는 달러, 중고등부는 코인이에요.</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px">${gs.length?`<button class="btn" data-wgprint="">🖨 전체 카드 인쇄 (${gs.length}장)</button>`:''}${admin&&gs.length?`<button class="btn" data-wgre>🔄 서버에 다시 올리기</button>`:''}<span style="flex:1"></span>${admin&&gs.length?`<button class="btn" data-wgdel style="color:var(--danger)">파티 끝 · 전부 지우기</button>`:''}</div>`;
+  const panel=(d,label)=>{
+    const L=gs.filter(g=>(g.dept==='중고등'?'중고등':'초등')===d); const sum=L.reduce((t,g)=>t+wlBal(g.id),0); const other=d==='초등'?'중고등':'초등';
+    let p=`<div style="background:#fff;border:1px solid var(--line);border-radius:var(--radius-sm);min-width:0">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line)"><b style="font-size:1rem">${label}</b><span style="font-size:.8rem;color:var(--sub)">${L.length}장 · 남은 ${d==='초등'?'$'+sum.toLocaleString():sum.toLocaleString()+' 코인'}</span><span style="flex:1"></span>${admin?`<button class="btn small primary" data-wgnew="${d}">＋ 만들기</button>`:''}${L.length?`<button class="btn small" data-wgprint="${d}">🖨 인쇄</button>`:''}</div>`;
+    if(!L.length) return p+`<div style="padding:18px 12px;color:var(--sub);font-size:.84rem">아직 없어요.</div></div>`;
+    p+=`<div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><tr style="font-size:.76rem;color:var(--sub);text-align:left;white-space:nowrap"><th style="${TD}">영어 이름</th>${MODE==='all'?`<th style="${TD}">학원</th>`:''}<th style="${TD}">비밀번호</th><th style="${TD}">데려온 친구</th><th style="${TD};text-align:right">잔액</th><th style="${TD}"></th></tr>`+
+      L.map(g=>`<tr><td style="${TD}"><b>${esc(g.nameEn)}</b></td>${MODE==='all'?`<td style="${TD}">${bdg(g.academy)}</td>`:''}<td style="${TD};white-space:nowrap">${admin?`<span style="letter-spacing:2px;font-weight:700">${esc(wrPin(g.id))||'<span style="color:#c0392b;letter-spacing:0;font-weight:500">없음</span>'}</span> <button class="btn small" data-wrpin="${g.id}" style="margin-left:4px">수정</button>`:'••••'}</td>
+        <td style="${TD}"><input data-wgmemo="${g.id}" value="${esc(g.memo||'')}" placeholder="이름" style="${WL_INP};padding:4px 8px;font-size:.82rem;min-width:70px"></td>
+        <td style="${TD};text-align:right;font-weight:700;white-space:nowrap">${wgAmt(g,wlBal(g.id))}</td>
+        <td style="${TD};white-space:nowrap"><button class="btn small" data-wgled="${g.id}|in">＋</button> <button class="btn small" data-wgled="${g.id}|out">－</button> <button class="btn small" data-wgled="${g.id}|led">내역</button>${admin?` <button class="btn small" data-wgmove="${g.id}|${other}" title="${other==='초등'?'초등부(달러)':'중고등부(코인)'}로 옮기기">${other==='초등'?'← 초등':'중고등 →'}</button>`:''}</td></tr>`).join('')+`</table></div></div>`;
+    return p;
+  };
+  return h+`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:12px;align-items:start">${panel('초등','초등부 · 달러')}${panel('중고등','중고등부 · 코인')}</div>`;
 }
 function bindWalletGuests(v){
-  const gn=v.querySelector('[data-wgnew]'); if(gn) gn.onclick=()=>wgOpenCreate();
-  const gp=v.querySelector('[data-wgprint]'); if(gp) gp.onclick=()=>wgPrint(wgList());
+  v.querySelectorAll('[data-wgnew]').forEach(b=>b.onclick=()=>wgOpenCreate(b.dataset.wgnew));
+  v.querySelectorAll('[data-wgprint]').forEach(b=>b.onclick=()=>{ const d=b.dataset.wgprint; wgPrint(wgList().filter(g=>!d||(g.dept==='중고등'?'중고등':'초등')===d)); });
   v.querySelectorAll('[data-wrpin]').forEach(b=>b.onclick=()=>wrOpenPin(b.dataset.wrpin));
-  v.querySelectorAll('[data-wgdept]').forEach(sel=>sel.onchange=()=>{ const g=(store.walletGuests||[]).find(x=>x.id===sel.dataset.wgdept); if(!g) return; g.dept=sel.value==='중고등'?'중고등':'초등'; g.updatedAt=Date.now(); save(); wrPublishPin(g.id); toast(g.nameEn+' → '+wgDeptName(g)); render(true); });
+  v.querySelectorAll('[data-wgmove]').forEach(b=>b.onclick=()=>{ const [id,to]=b.dataset.wgmove.split('|'); const g=(store.walletGuests||[]).find(x=>x.id===id); if(!g) return; if(wlBal(id) && !confirm(g.nameEn+' 잔액 '+wgAmt(g,wlBal(id))+'이 '+(to==='중고등'?'코인':'달러')+'로 바뀌어요(숫자는 그대로). 옮길까요?')) return; g.dept=to==='중고등'?'중고등':'초등'; g.updatedAt=Date.now(); save(); wrPublishPin(g.id); toast(g.nameEn+' → '+wgDeptName(g)); render(true); });
   v.querySelectorAll('[data-wgmemo]').forEach(i=>i.onchange=()=>{ const g=(store.walletGuests||[]).find(x=>x.id===i.dataset.wgmemo); if(!g) return; g.memo=i.value.trim().slice(0,20); g.updatedAt=Date.now(); save(); });
   v.querySelectorAll('[data-wgled]').forEach(b=>b.onclick=()=>{ const [id,t]=b.dataset.wgled.split('|'); if(t==='led') wlOpenLedger(id,'in'); else wlQuickGuest(id,t); });
   const re=v.querySelector('[data-wgre]'); if(re) re.onclick=async()=>{ re.disabled=true; re.textContent='올리는 중…'; let f=0; for(const g of wgList()){ if(!(await wrPublishPin(g.id))) f++; } toast(f?'⚠ '+f+'장 실패 — 인터넷을 확인해 주세요':'다 올렸어요'); render(true); };
