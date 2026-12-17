@@ -23716,7 +23716,7 @@ function wlPrintQrs(ids){
   const PER=10, pages=[];
   for(let i=0;i<items.length;i+=PER) pages.push(items.slice(i,i+PER));
   const front=g=>g.map(s=>{ const nm=wlCardName(s);
-    return `<div class="c"><img data-b alt=""><div class="q">${wlQrSvg(wlUrl(wlToken(s.id,false)))}</div>${nm?`<img class="nl" src="${wlNameLayer(nm, s.guest&&wrPin(s.id)?'PW  '+wrPin(s.id).split('').join(' '):'')}" alt="">`:''}</div>`; }).join('');
+    return `<div class="c"><img data-b alt=""><div class="q">${wlQrSvg(wlUrl(wlToken(s.id,false)))}</div>${nm?`<img class="nl" src="${wlNameLayer(nm)}" alt="">`:''}</div>`; }).join('');
   const back=()=>`<img class="bk" data-k alt="">`;
   const body=pages.map(g=>`<section class="p">${front(g)}</section><section class="p bkp">${back()}</section>`).join('');
   const w=window.open('','_blank');
@@ -24099,7 +24099,7 @@ function wgOpenList(){
     da.disabled=true; da.textContent='지우는 중…'; const f=await wgRemove(gs.map(g=>g.id)); ov.remove(); render(true); toast(f?'⚠ '+f+'장은 서버에서 못 지웠어요':'게스트 카드를 모두 지웠어요');
   };
 }
-function wgPrint(gs){ if(!gs.length) return; wlPrintQrs(gs.map(g=>g.id)); } // 게스트도 학생 QR 카드와 같은 디자인 (이름 아래 비밀번호)
+function wgPrint(gs){ if(!gs.length) return; wlPrintQrs(gs.map(g=>g.id)); } // 게스트도 학생 QR 카드와 같은 디자인 (비밀번호는 카드에 안 찍음 — 선생님이 따로 알려 줌)
 // 🎉 달러 파티 탭 — 강의실(처음엔 1~9 강의실)마다 통장·메뉴·가격·스태프 코드
 function wrSeed(){
   if(!isAdminRole() || (store.walletRooms||[]).length) return;
