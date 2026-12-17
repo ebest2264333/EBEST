@@ -4,49 +4,49 @@
 <meta name="robots" content="noindex,nofollow">
 <title>강의실 통장</title>
 <style>
-:root{--bg:#f4f6fb;--card:#fff;--ink:#1c2433;--sub:#6b7690;--line:#e3e8f2;--in:#0e9f6e;--out:#d6453d;--acc:#4f46e5}
-@media (prefers-color-scheme:dark){:root{--bg:#10131c;--card:#1a1f2d;--ink:#eef1f8;--sub:#9aa5bd;--line:#2a3144;--in:#34d399;--out:#f87171;--acc:#818cf8}}
+:root{--bg:#fff;--card:#fff;--ink:#1a1d24;--sub:#8a8f99;--line:#e6e8ec;--fill:#f2f3f5;--in:#15803d;--out:#d12f2f;--acc:#1a1d24}
+@media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#121417;--ink:#eef0f3;--sub:#9aa0ab;--line:#2a2e35;--fill:#1d2026;--in:#4ade80;--out:#f87171;--acc:#eef0f3}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard','Malgun Gothic',system-ui,sans-serif;min-height:100vh}
-.wrap{max-width:440px;margin:0 auto;padding:18px 16px 40px}
-.to{background:linear-gradient(135deg,#0e9f6e,#22b07d);color:#fff;border-radius:18px;padding:16px 18px}
-.to .l{font-size:.8rem;opacity:.9}.to .n{font-size:1.55rem;font-weight:900;margin-top:2px}
-.dark{background:linear-gradient(135deg,#1c2433,#3b4660)}
-.lab{font-weight:800;font-size:.9rem;margin:16px 2px 6px}
-input.f{width:100%;padding:13px;border:2px solid var(--line);border-radius:12px;font-size:1.15rem;font-weight:800;background:var(--card);color:var(--ink);font-family:inherit}
-input.f:focus{outline:none;border-color:var(--acc)}
-input.pin{letter-spacing:10px;text-align:center;font-size:1.5rem}
-.go{width:100%;margin-top:14px;padding:15px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-size:1.1rem;font-weight:900;font-family:inherit;cursor:pointer}
-.go:disabled{opacity:.5}
-.go.ghost{background:transparent;color:var(--acc);border:1.5px solid var(--acc)}
-.msg{color:var(--sub);text-align:center;padding:24px 8px;font-size:.92rem;line-height:1.6}
-.err{color:var(--out);font-size:.86rem;margin-top:10px;text-align:center;font-weight:700}
-.me{display:flex;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:.92rem}
-.amt{margin-top:12px;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:12px;text-align:center}
-.amt input{border:0;background:transparent;color:var(--ink);font-size:2rem;font-weight:900;text-align:center;width:60%;font-family:inherit}
-.amt input:focus{outline:none}
-.chips{display:flex;gap:6px;margin-top:8px}.chips button{flex:1;padding:9px 0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:800;font-family:inherit;font-size:.95rem}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:440px;margin:0 auto;padding:22px 20px 40px}
+.to{padding:0 0 16px;border-bottom:1px solid var(--line)}
+.to .l{font-size:.82rem;color:var(--sub)}.to .n{font-size:1.5rem;font-weight:700;margin-top:2px;letter-spacing:-.3px}
+.dark{}
+.lab{font-weight:500;font-size:.88rem;color:var(--sub);margin:18px 0 6px}
+input.f{width:100%;padding:13px 14px;border:1.5px solid transparent;border-radius:6px;font-size:1.1rem;font-weight:600;background:var(--fill);color:var(--ink);font-family:inherit}
+input.f:focus{outline:none;border-color:var(--acc);background:var(--card)}
+input.pin{letter-spacing:10px;text-align:center;font-size:1.4rem}
+.go{width:100%;margin-top:14px;padding:15px;border:0;border-radius:6px;background:var(--acc);color:var(--bg);font-size:1.05rem;font-weight:700;font-family:inherit;cursor:pointer}
+.go:disabled{opacity:.35}
+.go.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.msg{color:var(--sub);text-align:center;padding:24px 8px;font-size:.9rem;line-height:1.6}
+.err{color:var(--out);font-size:.86rem;margin-top:10px;text-align:center;font-weight:500}
+.me{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line);font-size:.92rem;color:var(--sub)}
+.me b{color:var(--ink);font-weight:600}
+.amt{margin-top:16px;border:1.5px solid var(--acc);border-radius:6px;padding:10px 14px;display:flex;align-items:center}
+.amt input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-size:1.9rem;font-weight:700;font-family:inherit;padding:0}
+.amt input:focus{outline:none}.amt b{font-weight:500;color:var(--sub)}
+.chips{display:flex;gap:6px;margin-top:8px}.chips button{flex:1;padding:10px 0;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-weight:500;font-family:inherit;font-size:.95rem}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.mi{position:relative;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 10px;text-align:left;font-family:inherit;color:var(--ink);cursor:pointer}
-.mi b{display:block;font-size:1rem}.mi span{font-size:.85rem;color:var(--sub)}
-.mi.on{border-color:var(--acc);background:rgba(79,70,229,.07)}
-.mi .q{position:absolute;top:-8px;right:-6px;background:var(--acc);color:#fff;border-radius:999px;min-width:24px;height:24px;font-size:.8rem;font-weight:900;display:grid;place-items:center;padding:0 6px}
-.mi .m{position:absolute;bottom:6px;right:8px;font-size:.75rem;color:var(--out);font-weight:800}
-.list{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:12px;padding:2px 14px}
-.row{display:flex;align-items:center;gap:8px;padding:11px 0;border-bottom:1px solid var(--line);font-size:.9rem}
-.row:last-child{border-bottom:0}
-.row .d{font-size:.74rem;color:var(--sub);min-width:60px}
-.row .r{flex:1}.row .a{font-weight:900;color:var(--in)}
-.row button{border:1.5px solid var(--out);color:var(--out);background:transparent;border-radius:8px;padding:4px 8px;font-weight:800;font-family:inherit;font-size:.78rem}
-.ok{text-align:center;padding:26px 0 8px}.ok .c{width:72px;height:72px;border-radius:50%;background:var(--in);color:#fff;font-size:2.4rem;display:grid;place-items:center;margin:0 auto 12px}
-.cls{display:flex;gap:6px;flex-wrap:wrap}.cls button{flex:1;min-width:80px;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:800;font-family:inherit}
+.mi{position:relative;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 10px;text-align:left;font-family:inherit;color:var(--ink);cursor:pointer}
+.mi b{display:block;font-size:1rem;font-weight:600}.mi span{font-size:.85rem;color:var(--sub)}
+.mi.on{border-color:var(--acc)}
+.mi .q{position:absolute;top:8px;right:10px;color:var(--ink);font-size:.85rem;font-weight:700;font-style:normal}
+.mi .m{position:absolute;bottom:8px;right:10px;font-size:.78rem;color:var(--out);font-weight:500;font-style:normal}
+.list{margin-top:14px;border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.row .d{font-size:.76rem;color:var(--sub);min-width:60px}
+.row .r{flex:1}.row .a{font-weight:700;color:var(--in)}
+.row button{border:1px solid var(--line);color:var(--out);background:transparent;border-radius:6px;padding:4px 8px;font-weight:500;font-family:inherit;font-size:.78rem}
+.ok{text-align:left;padding:28px 0 10px}.ok .c{color:var(--in);font-size:1.6rem;font-weight:700;margin-bottom:6px}
+.cls{display:flex;gap:6px;flex-wrap:wrap}.cls button{flex:1;min-width:80px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-weight:600;font-family:inherit}
 .foot{margin-top:16px;text-align:center;font-size:.68rem;color:var(--sub);opacity:.6}
 </style></head>
 <body><div class="wrap" id="app"><div class="msg">불러오는 중…</div></div>
 <script>
 // 강의실 통장 — 아이가 강의실 QR을 찍고 영어 이름 + 비밀번호(원장님이 정해 준 4자리)로 자기 통장에서 보낸다.
 // 이름 칸에 staff + 스태프 코드를 치면 이 강의실이 받은 내역을 본다. 선생님 아이디로 로그인한 폰이면 내역에서 취소할 수 있다.
-var VER='r1214a';
+var VER='r1217a';
 var DB='https://ebest-b41ce-default-rtdb.asia-southeast1.firebasedatabase.app';
 var T=(new URLSearchParams(location.search).get('r')||'').trim();
 var app=document.getElementById('app');
@@ -92,7 +92,7 @@ function load(){
     ROOM=d; document.title=(d.n||'강의실')+' 통장'; draw();
   }).catch(function(e){ app.innerHTML='<div class="msg">불러오지 못했어요.<br>인터넷을 확인하고 다시 시도해주세요.<br><button class="go ghost" style="width:auto;padding:9px 18px" onclick="load()">다시 시도</button><div style="font-size:.68rem;margin-top:8px">'+VER+' · '+esc(e&&e.message||e)+'</div></div>'; });
 }
-function head(){ return '<div class="to"><div class="l">받는 통장</div><div class="n">🏫 '+esc(ROOM.n||'')+'</div></div>'; }
+function head(){ return '<div class="to"><div class="l">받는 통장</div><div class="n">'+esc(ROOM.n||'')+'</div></div>'; }
 function menu(){ return (ROOM&&ROOM.m)||[]; }
 function menuTotal(){ var t=0; menu().forEach(function(x,i){ t+=(S.sel[i]||0)*x.p; }); return t; }
 function menuWhy(){ var a=[]; menu().forEach(function(x,i){ var q=S.sel[i]||0; if(q) a.push(x.n+(q>1?' ×'+q:'')); }); return a.join(', '); }
@@ -116,7 +116,7 @@ function draw(){
     h=head()+'<div class="me"><span>보내는 사람 <b>'+esc(w.e||S.name)+'</b> '+esc(w.n||'')+'</span><span>잔액 <b>'+fmt(w.bal)+'</b> '+esc(w.u||'')+'</span></div>';
     if(useMenu){
       h+='<div class="lab">무엇을 사요?</div><div class="menu">'+m.map(function(x,i){ var q=S.sel[i]||0; return '<button class="mi '+(q?'on':'')+'" data-mi="'+i+'"><b>'+esc(x.n)+'</b><span>'+fmt(x.p)+' '+esc(unitOf())+'</span>'+(q?'<i class="q">'+q+'</i><i class="m" data-mm="'+i+'">－</i>':'')+'</button>'; }).join('')+
-        '<button class="mi" id="free" style="border-style:dashed"><b>✏ 직접 입력</b><span>금액을 내가 쳐요</span></button></div>'+
+        '<button class="mi" id="free" style="border-style:dashed"><b>직접 입력</b><span>금액을 내가 쳐요</span></button></div>'+
         '<div class="amt" style="margin-top:12px"><div style="font-size:.8rem;color:var(--sub)">합계</div><div style="font-size:2rem;font-weight:900">'+fmt(tot)+' <small style="font-size:1rem">'+esc(unitOf())+'</small></div></div>';
     } else {
       if(m.length) h+='<button class="go ghost" id="tomenu" style="margin-top:12px">← 메뉴에서 고르기</button>';
@@ -129,7 +129,7 @@ function draw(){
       '<button class="go" id="send" '+(!tot||over||S.busy?'disabled':'')+'>'+(S.busy?'보내는 중…':(tot?fmt(tot)+' '+esc(unitOf())+' 보내기':'보내기'))+'</button><button class="go ghost" id="back">처음으로</button>';
   } else if(S.step==='done'){
     var r=S.res||{};
-    h='<div class="ok"><div class="c">'+(r.pending?'…':'✓')+'</div><div style="font-size:1.25rem;font-weight:900">'+fmt(r.a)+' '+esc(unitOf())+(r.pending?' 보냈어요 (처리 중)':' 보냈어요')+'</div><div style="color:var(--sub);font-size:.9rem;margin-top:4px">🏫 '+esc(ROOM.n)+' 통장</div></div>'+
+    h='<div class="ok"><div class="c">'+(r.pending?'…':'✓')+'</div><div style="font-size:1.25rem;font-weight:900">'+fmt(r.a)+' '+esc(unitOf())+(r.pending?' 보냈어요 (처리 중)':' 보냈어요')+'</div><div style="color:var(--sub);font-size:.9rem;margin-top:4px">'+esc(ROOM.n)+' 통장으로</div></div>'+
       '<div class="list"><div class="row"><span class="r">'+esc((S.wal&&S.wal.e)||S.name)+' 잔액</span><b>'+(r.pending?'곧 반영돼요':fmt(r.bal))+'</b></div>'+(r.why?'<div class="row"><span class="r">내용</span><b>'+esc(r.why)+'</b></div>':'')+'</div>'+
       (r.pending?'<div class="msg" style="padding:12px 4px 0;font-size:.8rem">학원 컴퓨터가 켜지면 바로 통장에 반영돼요.</div>':'')+
       '<button class="go ghost" id="back">처음으로 (다음 친구)</button><div class="msg" style="padding:8px 0 0;font-size:.76rem">10초 뒤 처음 화면으로 돌아가요</div>';
