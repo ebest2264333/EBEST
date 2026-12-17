@@ -14065,7 +14065,7 @@ function autoLessons(who, date){
   const w=whoTeacher(who); if(!w) return [];
   const wd=wdOf(date); const month=monthForDate(date);
   const hasStu=c=>{ if(classHasStudents(c)) return true; const mp=mergedCounterpart(c)||mergedPartnerClass(c); return !!(mp && classHasStudents(mp)); }; // 학생 없는 반은 업무일지에 넣지 않는다
-  let cls=dedupeMergedClasses(classesFor(month).filter(c=>c.academy===w.a && classMeets(c,wd) && hasStu(c)));
+  let cls=dedupeMergedClasses(classesFor(month).filter(c=>c.academy===w.a && classMeets(c,wd) && hasStu(c) && !isClosedDay(c.academy,date,c.dept))); // 휴원일·수업 없는 행사 날은 넣지 않는다
   const rows=[];
   cls.forEach(c=>{
     const nm=norm(w.t.name);
@@ -14614,9 +14614,16 @@ function wpGet(who, wkStart, days){
   list.forEach(c=>(c.subjects||[]).forEach(s=>{ if(s.subject) names.add(s.subject); }));
   return [...names];
 }
+// 주간 진도계획표 줄의 날짜가 그 반의 휴원일·수업 없는 행사 날이면 true (이미 적어 둔 계획표도 화면에서 가려준다)
+function wpRowClosed(academy, r){
+  if(!r || !r.date) return false;
+  const cs=r.cls?classesMatchingName(academy, monthForDate(r.date), r.cls):[];
+  return cs.length ? cs.every(c=>isClosedDay(c.academy, r.date, c.dept)) : isClosedDay(academy, r.date);
+}
 function weekPlanForm(who, days, readOnly){
   const w=whoTeacher(who); const wp=wpGet(who,days[0],days);
   const mo=Number(days[0].slice(5,7));
+  const offDays=[...new Set((wp.rows||[]).filter(r=>wpRowClosed(w.a,r)).map(r=>r.date))].sort();
   let h=`<div class="mypanel" style="border-top-color:${w.t.color}">
     <h2><span class="tdot" style="background:${w.t.color}"></span>주간 진도계획표 — ${esc(w.t.name)} 선생님
       <span style="font-weight:400;font-size:.78rem;color:var(--sub)">${days[0]} ~ ${days[5]} · ${readOnly?'다른 선생님 계획표 (조회 전용)':'자동 저장'}</span>
@@ -14624,6 +14631,7 @@ function weekPlanForm(who, days, readOnly){
     <div style="overflow-x:auto;margin-top:8px"><table style="min-width:900px;border-collapse:collapse">
     <thead><tr>${['날짜','반명','교재','과목','진도','테스트','과제',mo+'월 진도',''].map(x=>`<th style="background:var(--ink);color:#fff;padding:6px 8px;font-size:.72rem;text-align:center">${x}</th>`).join('')}</tr></thead><tbody>`;
   (wp.rows||[]).forEach((r,i)=>{
+    if(wpRowClosed(w.a,r)) return; // 수업 없는 날 줄은 숨김(자료는 그대로 두어서 '수업 있음'으로 되돌리면 다시 보임)
     const wd=r.date?wdOf(r.date):'';
     const cell=(f,w2)=>`<td style="border:1px solid #e7eaf2;padding:2px"><input type="text" class="wp-c" data-i="${i}" data-f="${f}" value="${esc(r[f]||'')}" ${readOnly?'disabled':''} style="width:${w2||'100%'};border:none;padding:5px 7px;font-family:inherit;font-size:.8rem;background:transparent;text-align:center"></td>`;
     const subjOpts=subjectOptionsForClass(w.a, r.cls, r.date);
@@ -14640,7 +14648,7 @@ function weekPlanForm(who, days, readOnly){
         <button class="wp-down" data-i="${i}" title="아래로" ${i===wp.rows.length-1?'disabled':''} style="border:none;background:none;color:${i===wp.rows.length-1?'#c9cfdd':'#5a6478'};cursor:${i===wp.rows.length-1?'default':'pointer'};font-weight:800;padding:0 3px">▼</button>
         <button class="del wp-del" data-i="${i}">✕</button>`}</td></tr>`;
   });
-  h+=`</tbody></table></div>
+  h+=`</tbody></table></div>${offDays.length?`<div style="font-size:.76rem;color:#6d28d9;font-weight:700;margin-top:6px">🏖 ${offDays.map(d=>d.slice(5)+' ('+wdOf(d)+')').join(', ')} — 휴원일·수업 없는 행사라 그날 수업 줄은 숨겼어요</div>`:''}
     <div style="display:flex;gap:8px;margin-top:8px">
       ${readOnly?'':'<button class="btn small" id="wpAdd">+ 줄 추가</button>'}
       <span style="font-size:.74rem;color:#8b93a7;align-self:center">${readOnly?'다른 선생님의 계획표는 조회만 가능합니다.':'진도의 "→" 뒷부분(월말 목표)이 '+mo+'월 진도 칸에 자동으로 들어갑니다 · 테스트는 직접 입력'}</span>
@@ -14763,7 +14771,7 @@ function repWeekPlan(who, days){
     <div style="height:8px"></div>`;
   h+=`<table style="width:100%;border-collapse:collapse;${rF}"><tr>
     ${['YYYY-MM-DD','강사명','반명','교재','진도','테스트','과제',mo+'월 진도'].map(x=>`<td style="${BD}background:#16233b;color:#ffffff;font-weight:bold;font-size:8.5pt;text-align:center;padding:5px">${x}</td>`).join('')}</tr>`;
-  const rows=[...(wp.rows||[])].filter(r=>r.cls||r.book).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const rows=[...(wp.rows||[])].filter(r=>(r.cls||r.book) && !wpRowClosed(w.a,r)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   rows.forEach(r=>{
     const wd=r.date?wdOf(r.date):'';
     h+=`<tr><td style="${BD}background:${WDCOLOR[wd]||'#fff'};text-align:center;font-size:9pt;font-weight:bold;padding:4px;white-space:nowrap">${esc(r.date||'')}</td>
