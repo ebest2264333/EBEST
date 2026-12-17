@@ -23726,7 +23726,7 @@ function wlPrintQrs(ids,opt){
   const PER=10, pages=[];
   for(let i=0;i<items.length;i+=PER) pages.push(items.slice(i,i+PER));
   const front=g=>g.map(s=>{ const nm=wlCardName(s);
-    return `<div class="c"><img ${guest?'data-g':'data-b'} alt=""><div class="q">${wlQrSvg(wlUrl(wlToken(s.id,false)))}</div>${nm?`<img class="nl" src="${guest?wgNameLayer(nm,s.dept==='중고등'?'#7a5a1e':'#14305f'):wlNameLayer(nm)}" alt="">`:''}</div>`; }).join('');
+    return `<div class="c"><img ${guest?'data-g':'data-b'} alt=""><div class="q">${wlQrSvg(wlUrl(wlToken(s.id,false)))}</div>${nm?`<img class="nl" src="${guest?wgNameLayer(nm,s.dept==='중고등'?'#a5812f':'#14305f'):wlNameLayer(nm)}" alt="">`:''}</div>`; }).join('');
   /* 게스트: 앞면 칸을 늘 10칸으로 채워 자리를 고정, 뒷면은 A4 전체 크림 */
   const pad=g=>guest?'<div class="c" style="visibility:hidden"></div>'.repeat(PER-g.length):'';
   const back=g=>`<section class="p bkp"><img class="bk" ${guest?'data-gk':'data-k'} alt=""></section>`;
