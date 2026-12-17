@@ -2772,7 +2772,6 @@ function roSchoolOpen(){
 #rsW .chip small{color:#98a2b3}#rsW .both{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:.78rem;color:#475467}
 #rsTip{font-size:.8rem;color:#475467;line-height:1.6;background:#f6fef9;border:1px solid #d1fadf;border-radius:10px;padding:8px 12px}</style>`;
   const ov=bkModal('🏫 학교별 내신 기간',css+`<div id="rsTip">시험 기간과 <span class="tagA" style="background:#2563eb;color:#fff;border-radius:6px;padding:1px 5px;font-weight:800;font-size:.72rem">A</span> <span style="background:#ea7a1a;color:#fff;border-radius:6px;padding:1px 5px;font-weight:800;font-size:.72rem">B</span> 내신반을 고르면, 그 기간엔 내신반에만 나오고 끝나면 원래 반으로 돌아가요. 학생 이름표를 누르면 <b>A → B → 빼기</b> 순서로 바뀌어요.</div>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.8rem;color:#475467" title="내신 기간에만 쓰는 시간표를 따로 두고, 기간이 되면 자동으로 바뀌어요">📅 내신 시간표 <select id="rsV" style="padding:6px 8px;border:1px solid #d0d5dd;border-radius:8px;font:inherit">${ttExamOptHTML('')}</select><span style="color:#98a2b3">고른 줄들의 가장 이른 시작 ~ 가장 늦은 끝 기간 · 🕒 시간표에서 고쳐요</span></div>
     <div id="rsW">${groups.map((gr,i)=>`<div class="card" data-rsg="${i}">
       <div class="hd"><span class="ttl">${esc(gr.sc)} ${esc(gr.g?gr.g+'학년':'')}</span><span class="cnt">${gr.list.length}명</span><span class="ab" data-rsn="${i}"></span></div>
       <div class="row"><span>시작</span><input type="date" data-rsf="${i}"><span>끝</span><input type="date" data-rsto="${i}">
@@ -2788,8 +2787,6 @@ function roSchoolOpen(){
     const on=!!(q(`[data-rsc="${i}"]`).value||q(`[data-rscb="${i}"]`).value); q(`[data-rsg="${i}"]`).classList.toggle('on',on); });
   ov.querySelectorAll('[data-rss]').forEach(x=>{ x.querySelector('.k').textContent=x.dataset.v==='-'?'–':x.dataset.v; x.onclick=()=>{ const nx={A:'B',B:'-','-':'A'}[x.dataset.v]||'A'; x.dataset.v=nx; x.querySelector('.k').textContent=nx==='-'?'–':nx; cnt(); }; });
   ov.querySelectorAll('[data-rsc],[data-rscb]').forEach(x=>x.onchange=cnt); cnt();
-  const span=()=>{ let f='',t=''; groups.forEach((gr,i)=>{ const a1=q(`[data-rsf="${i}"]`).value, b1=q(`[data-rsto="${i}"]`).value; if(!a1||!b1||b1<a1) return; if(!f||a1<f) f=a1; if(!t||b1>t) t=b1; }); return {f,t}; };
-  ov.querySelectorAll('[data-rsf],[data-rsto]').forEach(x=>x.addEventListener('change',()=>{ const {f,t}=span(); if(!f) return; const ex=ttExamFor(f,t); q('#rsV').value=ex?ex.id:'new'; }));
   const go=async()=>{
     const plan=[]; let bad='';
     groups.forEach((gr,i)=>{ const f=q(`[data-rsf="${i}"]`).value, tt=q(`[data-rsto="${i}"]`).value, cA=q(`[data-rsc="${i}"]`).value, cB=q(`[data-rscb="${i}"]`).value, both=q(`[data-rsb="${i}"]`).checked;
@@ -2800,16 +2797,12 @@ function roSchoolOpen(){
       per.forEach(p=>{ const c=live.find(x=>x._id===pick(p.v)); if(c) plan.push({st:p.st,c,f,t:tt,both,lab:gr.sc+gr.g}); }); });
     if(bad){ msg(bad,true); return; } if(!plan.length){ msg('내신반을 고른 줄이 없어요.',true); return; }
     const sum={}; plan.forEach(p=>{ const k=p.lab+' → '+p.c.name+' ('+p.f+'~'+p.t+')'; sum[k]=(sum[k]||0)+1; });
-    const vPick=q('#rsV').value, vOld=vPick&&vPick!=='new'?(store.ttVersions||[]).find(x=>x.id===vPick):null; const pf=plan.reduce((m,p)=>!m||p.f<m?p.f:m,''), pt=plan.reduce((m,p)=>!m||p.t>m?p.t:m,'');
-    const vTxt=!vPick?'\n\n📅 내신 시간표: 연결 안 함':vOld?'\n\n📅 내신 시간표: '+vOld.name+' 에 연결':'\n\n📅 내신 시간표: 새로 만들어 연결 ('+pf+' ~ '+pt+')';
-    if(!confirm(plan.length+'명을 내신반 기간으로 넣을까요?\n\n'+Object.entries(sum).map(([k,v])=>k+' '+v+'명').join('\n')+vTxt)) return;
+    if(!confirm(plan.length+'명을 내신반 기간으로 넣을까요?\n\n'+Object.entries(sum).map(([k,v])=>k+' '+v+'명').join('\n'))) return;
     if(syncOn()){ msg('서버 최신 자료를 받는 중…'); try{ await refreshReplaceFieldsFromServer(['uploads','students']); }catch(e){ msg('서버에 연결하지 못해서 바꾸지 않았어요.',true); return; } }
     let n=0; plan.forEach(p=>{ const st=(store.students||[]).find(x=>x.id===p.st.id); if(!st||!Array.isArray(st.cls)) return; const g=p.c.gid||p.c._id;
       if(st.cls.some(mb=>mb.k==='n' && mb.g===g && mb.f===p.f && mb.t===p.t)) return;
       st.cls.push({g, n:p.c.name, k:'n', f:p.f, t:p.t, both:!!p.both}); st.updatedAt=Date.now(); n++; });
-    const tv=ttExamLink(pf,pt,vPick); if(tv) ttExamAutoAsk();
-    save(); ov.remove(); toast('✅ '+n+'명을 내신반 기간으로 넣었어요');
-    if(tv && confirm('📅 내신 시간표를 지금 열어서 고칠까요?\n(나중에 🕒 시간표 → 🗂 시간표 버전에서 🎓 표시된 걸 골라도 돼요)')) ttExamOpen(tv); else render(true);
+    ttExamSync(); save(); ov.remove(); render(true); toast('✅ '+n+'명을 내신반 기간으로 넣었어요 · 🕒 시간표 → 🎓 내신 시간표에서 시간을 고쳐요');
   };
 }
 function roOpen(){
@@ -2843,7 +2836,6 @@ function roOpen(){
       <button type="button" class="btn small" id="roSch" style="margin-left:auto">🏫 학교별 내신 기간</button></div>
     <div class="panel"><label>시작 <input type="date" id="roF" value="${t}"></label><label id="roTL" style="display:none">끝 <input type="date" id="roT"></label>
       <label id="roBL" style="display:none" title="체크하면 내신 기간에도 일반반 명단·출석부에 같이 나와요"><input type="checkbox" id="roB"> 일반반 수업도 같이 들음</label>
-      <label id="roVL" style="display:none;flex-basis:100%" title="내신 기간에만 쓰는 시간표를 따로 두고, 기간이 되면 자동으로 바뀌어요">📅 내신 시간표 <select id="roV">${ttExamOptHTML('')}</select> <span style="color:#98a2b3">기간 동안만 쓰는 시간표 · 🕒 시간표에서 고쳐요</span></label>
       <label style="margin-left:auto">보기 <select id="roFil"><option value="">전체 반</option>${groupsR.map(g=>`<option>${esc(g.k)}</option>`).join('')}</select></label></div>
     <div style="font-size:.78rem;color:#667085">새 반을 고른 학생만 바뀌어요. 두 반에 다니는 학생은 두 반 아래에 모두 나와요. <b id="roCnt" style="color:#1f7a4d"></b></div>
     <div class="list"><table><tbody>${groupsR.map(g=>`<tr class="g" data-roc="${esc(g.k)}"><td colspan="2">${esc(g.k)} · ${g.list.length}명</td></tr>`+g.list.map(i=>{ const r=rows[i]; return `<tr class="s" data-roc="${esc(g.k)}"><td>${esc(r.st.nameKo)} ${r.st.nameEn?`<span class="en">${esc(r.st.nameEn)}</span>`:''}</td><td style="width:42%"><select data-roi="${i}">${opt}</select></td></tr>`; }).join('')).join('')}</tbody></table></div>
@@ -2855,30 +2847,26 @@ function roOpen(){
   const $=s=>ov.querySelector(s), kind=()=>(ov.querySelector('[name=roK]:checked')||{}).value||'g', msg=(x,bad)=>{ const e=$('#roMsg'); e.textContent=x; e.style.color=bad?'#c0392b':'var(--pri)'; };
   $('#roSch').onclick=()=>{ ov.remove(); roSchoolOpen(); };
   $('#roFil').onchange=e=>{ const v=e.target.value; ov.querySelectorAll('[data-roc]').forEach(tr=>{ tr.style.display=(!v||tr.dataset.roc===v)?'':'none'; }); };
-  ov.querySelectorAll('[name=roK]').forEach(r=>r.onchange=()=>{ const n=kind()==='n'; $('#roTL').style.display=n?'':'none'; $('#roBL').style.display=n?'':'none'; $('#roVL').style.display=n?'':'none'; });
-  const vAuto=()=>{ const ex=ttExamFor($('#roF').value,$('#roT').value); $('#roV').value=ex?ex.id:'new'; }; $('#roF').addEventListener('change',vAuto); $('#roT').addEventListener('change',vAuto); // 기간이 겹치는 내신 시간표가 있으면 그걸로
+  ov.querySelectorAll('[name=roK]').forEach(r=>r.onchange=()=>{ const n=kind()==='n'; $('#roTL').style.display=n?'':'none'; $('#roBL').style.display=n?'':'none'; });
   ov.querySelectorAll('[data-rotv]').forEach(b=>b.onclick=()=>{ ov.remove(); ttExamOpen(b.dataset.rotv); });
   ov.querySelectorAll('[data-rox]').forEach(b=>b.onclick=()=>{ const ps=b.dataset.rox.split(',').map(x=>pend[+x]).filter(Boolean); if(!ps.length||!confirm(ps.length+'명의 이 예정을 취소할까요?\n'+ps.map(p=>p.st.nameKo).join(', '))) return;
     ps.forEach(p=>{ const st=p.st; if(p.mb.k==='n' && p.mb.f && p.mb.f<=t) p.mb.t=ysAdd(t,-1); else { st.cls=st.cls.filter(x=>x!==p.mb);
       if(p.mb.k==='g') st.cls.filter(x=>x.k==='g' && x.t===ysAdd(p.mb.f,-1)).forEach(x=>{ delete x.t; }); } // 미리 건 반 옮기기를 취소하면 옛 반은 계속
       st.updatedAt=Date.now(); });
-    save(); ov.remove(); render(true); roOpen(); });
+    ttExamSync(); save(); ov.remove(); render(true); roOpen(); });
   const go=async()=>{
     const k=kind(), f=$('#roF').value, tt=$('#roT').value, both=$('#roB').checked;
     const pick=[...ov.querySelectorAll('[data-roi]')].map(s=>({r:rows[+s.dataset.roi], c:live.find(c=>c._id===s.value)})).filter(x=>x.c);
     if(!pick.length){ msg('새 반을 고른 학생이 없어요.',true); return; }
     if(!f){ msg('시작 날짜를 골라 주세요.',true); return; }
     if(k==='n' && (!tt || tt<f)){ msg('내신반은 끝 날짜도 골라 주세요(시작 날짜보다 뒤).',true); return; }
-    const vPick=k==='n'?$('#roV').value:''; const vOld=vPick&&vPick!=='new'?(store.ttVersions||[]).find(x=>x.id===vPick):null;
-    const vTxt=k!=='n'?'':!vPick?'\n\n📅 내신 시간표: 연결 안 함':vOld?'\n\n📅 내신 시간표: '+vOld.name+' 에 연결':'\n\n📅 내신 시간표: 새로 만들어 연결 ('+f+' ~ '+tt+')';
-    if(!confirm(pick.length+'명을 '+(k==='n'?f+' ~ '+tt+' 내신반으로':f+'부터 새 반으로')+' 바꿀까요?\n\n'+pick.map(x=>x.r.st.nameKo+': '+(x.r.c||'반 없음')+' → '+x.c.name).join('\n')+vTxt)) return;
+    if(!confirm(pick.length+'명을 '+(k==='n'?f+' ~ '+tt+' 내신반으로':f+'부터 새 반으로')+' 바꿀까요?\n\n'+pick.map(x=>x.r.st.nameKo+': '+(x.r.c||'반 없음')+' → '+x.c.name).join('\n'))) return;
     if(syncOn()){ msg('서버 최신 자료를 받는 중…'); try{ await refreshReplaceFieldsFromServer(['uploads','students']); }catch(e){ msg('서버에 연결하지 못해서 바꾸지 않았어요.',true); return; } }
     let n=0; pick.forEach(({r,c})=>{ const st=(store.students||[]).find(x=>x.id===r.st.id); if(!st||!Array.isArray(st.cls)) return;
       if(k==='n'){ st.cls.push({g:c.gid||c._id, n:c.name, k:'n', f, t:tt, both:!!both}); st.updatedAt=Date.now(); n++; }
       else if(mbMove(st, r.c||null, c, f)) n++; });
-    const tv=k==='n'?ttExamLink(f,tt,vPick):''; if(tv) ttExamAutoAsk();
-    save(); ov.remove(); toast('✅ '+n+'명 반을 '+(k==='n'?'내신반 기간으로 정했어요':'바꿨어요'));
-    if(tv && confirm('📅 내신 시간표를 지금 열어서 고칠까요?\n(나중에 🕒 시간표 → 🗂 시간표 버전에서 🎓 표시된 걸 골라도 돼요)')) ttExamOpen(tv); else render(true);
+    if(k==='n') ttExamSync();
+    save(); ov.remove(); render(true); toast('✅ '+n+'명 반을 '+(k==='n'?'내신반 기간으로 정했어요 · 🕒 시간표 → 🎓 내신 시간표에서 시간을 고쳐요':'바꿨어요'));
   };
 }
 function updateClassField(a,m,id,field,value){
@@ -5066,15 +5054,15 @@ function ttVerSnapshot(name,start,end,month,days){
 function ttExamVers(){ return (store.ttVersions||[]).filter(v=>v&&v.exam).sort((x,y)=>String(x.start).localeCompare(String(y.start))); }
 function ttExamFor(f,t){ if(!f) return null; t=t||f; return ttExamVers().find(v=>v.start&&v.start<=t&&(!v.end||v.end>=f))||null; } // 기간이 겹치는 내신 시간표
 function ttExamDate(v){ const td=todayISO(); let d=v.start||td; if(td>d) d=td; if(v.end&&d>v.end) d=v.start||td; return d; } // 이 날 기준 학생으로 보여 준다
-function ttExamLink(f,t,pick){ // pick: 'new' | 버전 id | '' → 이어진 버전 id. 고른 버전 기간이 짧으면 내신 기간까지 늘린다
-  if(!pick||!f||!t) return '';
-  let v=pick==='new'?null:(store.ttVersions||[]).find(x=>x.id===pick);
-  const md=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8,10));
-  if(!v){ v={id:'tv'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:'내신 시간표 '+md(f)+'~'+md(t),start:f,end:t,days:[],month:state.month,classes:[],exam:true,updatedAt:Date.now()}; store.ttVersions=store.ttVersions||[]; store.ttVersions.push(v); }
-  else { let ch=false; if(!v.start||f<v.start){ v.start=f; ch=true; } if(v.end&&t>v.end){ v.end=t; ch=true; } if(!v.exam){ v.exam=true; ch=true; } if(ch) v.updatedAt=Date.now(); }
-  return v.id; }
-function ttExamOptHTML(sel){ return `<option value="new">＋ 새로 만들기 (이 기간)</option>${ttExamVers().map(v=>`<option value="${esc(v.id)}"${sel===v.id?' selected':''}>${esc(ttVerLabel(v))}</option>`).join('')}<option value="">연결 안 함</option>`; }
-function ttExamOpen(id){ if(!(store.ttVersions||[]).some(x=>x.id===id)) return; state.ttVer=id; state.ttEdit=false; state.ttView='week'; goTab('timetable'); }
+// 내신 시간표는 하나만 둔다. 기간은 🧭 반 개편·내신반에서 정한 내신반 기간들(아직 안 끝난 것)의 가장 이른 시작 ~ 가장 늦은 끝으로 저절로 맞춘다
+function ttExamSpan(){ const td=todayISO(); let f='',t=''; (store.students||[]).forEach(st=>{ if(!st||st._deleted||!Array.isArray(st.cls)||st.status==='퇴원') return;
+  st.cls.forEach(mb=>{ if(!mb||mb.k!=='n'||!mb.f||!mb.t||mb.t<td) return; if(!f||mb.f<f) f=mb.f; if(!t||mb.t>t) t=mb.t; }); }); return {f,t}; }
+function ttExamSync(){ const {f,t}=ttExamSpan(); const vs=ttExamVers(); let v=vs.find(x=>x.end&&x.end>=todayISO())||vs[vs.length-1]||null; if(!f) return v;
+  const md=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8,10)), nm='내신 시간표 '+md(f)+'~'+md(t);
+  if(!v){ v={id:'tv'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:nm,start:f,end:t,days:[],month:state.month,classes:[],exam:true,updatedAt:Date.now()}; store.ttVersions=store.ttVersions||[]; store.ttVersions.push(v); ttExamAutoAsk(); }
+  else if(v.start!==f||v.end!==t){ v.start=f; v.end=t; v.name=nm; v.updatedAt=Date.now(); }
+  return v; }
+function ttExamOpen(id){ if(!id){ const v=ttExamSync(); if(!v){ alert('아직 정해 둔 내신반 기간이 없어요.\n🧭 반 개편·내신반에서 내신반 기간을 먼저 정해 주세요.'); return; } save(); id=v.id; } if(!(store.ttVersions||[]).some(x=>x.id===id)) return; state.ttVer=id; state.ttEdit=false; state.ttView='week'; goTab('timetable'); }
 // 내신 시간표가 이어졌는데 자동 전환이 꺼져 있으면 켤지 묻는다(꺼져 있으면 기간이 돼도 시간표가 안 바뀐다)
 function ttExamAutoAsk(){ const au=store.ttVerAuto||{}; if(au.on) return; if(!confirm('⏰ 시간표 자동 전환이 꺼져 있어요.\n켜 두면 내신 기간 첫날 내신 시간표로 바뀌고, 끝나면 원래 시간표로 돌아와요.\n지금 켤까요?')) return;
   store.ttVerAuto=Object.assign({on:false,key:'',baseId:''},au); store.ttVerAuto.on=true; }
@@ -5368,8 +5356,14 @@ function bindPlanPanel(v){
 function ttVerRosterOpen(){ const v=(store.ttVersions||[]).find(x=>x.id===state.ttVer); if(!v) return; rmS={a:academies()[0],src:'',sel:new Set(),dest:Object.assign({},v.roster||{})}; rmRender(); }
 function ttVerBarHTML(){
   const admin=isAdminRole(); const vs=ttVerList(); const cur=state.ttVer; const au=store.ttVerAuto||{};
-  if(!vs.length && !admin) return '';
-  return `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;background:#f5f6ff;border:1px solid #d9dcff;border-radius:10px">
+  const ev=vs.find(x=>x.id===cur&&x.exam), exs=ttExamVers(), ex=exs.find(x=>x.end&&x.end>=todayISO())||exs[exs.length-1];
+  const md=x=>Number(x.slice(5,7))+'/'+Number(x.slice(8,10));
+  const tog=(admin||ex)?`<div style="display:flex;gap:0;margin-bottom:10px;border:1.5px solid #d0d5dd;border-radius:12px;overflow:hidden;width:max-content;max-width:100%">
+    <button type="button" data-ttexam="0" style="border:0;padding:9px 18px;font:inherit;font-weight:800;cursor:pointer;background:${ev?'#fff':'#1f2937'};color:${ev?'#475467':'#fff'}">📋 평소 시간표</button>
+    <button type="button" data-ttexam="1" style="border:0;border-left:1.5px solid #d0d5dd;padding:9px 18px;font:inherit;font-weight:800;cursor:pointer;background:${ev?'#1f7a4d':'#fff'};color:${ev?'#fff':'#1f7a4d'}">🎓 내신 시간표${ex&&ex.start?` <span style="font-weight:600;font-size:.8em;opacity:.85">${md(ex.start)}~${ex.end?md(ex.end):''}</span>`:''}</button></div>`:'';
+  if(ev) return tog+`<div style="margin:-2px 0 10px;padding:8px 12px;background:#ecfdf3;border:1px solid #abefc6;border-radius:10px;font-size:.82rem;color:#1f7a4d;font-weight:700">${ev.start?md(ev.start)+'~'+(ev.end?md(ev.end):''):''} 내신 기간에 쓰는 시간표예요.${admin?' ✎ 수정모드로 고치면 그 기간에만 바뀌고, 끝나면 평소 시간표로 돌아가요.':''}</div>${admin&&!au.on?`<div style="margin:-4px 0 10px;font-size:.8rem;color:#b45309;font-weight:700">⚠ ⏰ 기간 자동 전환이 꺼져 있어서 내신 기간이 돼도 안 바뀌어요. 📋 평소 시간표 화면의 ⏰ 칸을 켜 주세요.</div>`:''}`; // 내신 시간표를 볼 땐 버전 도구는 숨기고 안내만
+  if(!vs.length && !admin) return tog;
+  return tog+`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;background:#f5f6ff;border:1px solid #d9dcff;border-radius:10px">
     <b style="font-size:.82rem">🗂 시간표 버전</b>
     <select id="ttVerSel" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-weight:700;max-width:100%"><option value="">현재 시간표 (편집용)</option>${vs.map(v=>`<option value="${esc(v.id)}" ${cur===v.id?'selected':''}>${esc(ttVerLabel(v))}</option>`).join('')}</select>
     ${admin?`<button class="btn small" id="ttVerNew">＋ 현재 시간표를 버전으로 저장</button>`:''}
@@ -5380,6 +5374,7 @@ function ttVerBarHTML(){
     ${cur?`<span style="font-size:.74rem;color:#6d28d9;font-weight:700;flex-basis:100%">👁 저장된 버전 내용을 보는 중${admin?' — ✎ 수정모드로 이 버전 내용을 고칠 수 있어요 (완료를 눌러야 저장)':''}</span>`:''}${(()=>{ const v=cur&&vs.find(x=>x.id===cur); const L=v?ttVerNoTime(v):[]; return L.length?`<span style="font-size:.78rem;color:#b45309;font-weight:700;flex-basis:100%">⚠ 학생이 옮겨 가는데 이 버전에 수업 시간이 없는 반: ${L.map(esc).join(', ')}${admin?' — ✎ 수정모드에서 수업을 넣어야 시간표에 보여요':''}</span>`:''; })()}${(()=>{ const v=admin&&cur&&vs.find(x=>x.id===cur); const L=v?ttVerHidden(v):[]; return L.length?`<span style="font-size:.74rem;color:var(--sub);flex-basis:100%">학생이 0명이라 숨긴 반: ${L.map(esc).join(', ')} — 학생을 넣으려면 ${v.exam?'🧭 반 개편·내신반':'👥 반 명단 이동'}</span>`:''; })()}</div>`;
 }
 function bindTtVer(v){
+  v.querySelectorAll('[data-ttexam]').forEach(b=>b.onclick=()=>{ if(state.ttEdit){ alert('수정 중에는 바꿀 수 없어요. ✔ 완료 또는 ✖ 취소를 먼저 눌러주세요.'); return; } if(b.dataset.ttexam==='1') ttExamOpen(); else { state.ttVer=null; render(true); } });
   const sel=v.querySelector('#ttVerSel'); if(sel) sel.onchange=()=>{ if(state.ttEdit){ alert('수정 중에는 버전을 바꿀 수 없어요. ✔ 완료 또는 ✖ 취소를 먼저 눌러주세요.'); sel.value=state.ttVer||''; return; } state.ttVer=sel.value||null; render(true); };
   const nb=v.querySelector('#ttVerNew'); if(nb) nb.onclick=()=>ttVerModal(null);
   const rb=v.querySelector('#ttVerRoster'); if(rb) rb.onclick=ttVerRosterOpen;
