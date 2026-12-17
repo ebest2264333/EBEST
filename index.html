@@ -3065,6 +3065,7 @@ function routeInit(){
 }
 function routeSync(){
   try{
+    if(WP_MODE) return;
     if(!/^https?:$/.test(location.protocol)) return;
     const slug=ROUTE_SLUGS[state.tab]; if(!slug) return;
     const sub=routeSubSlug(state.tab);
@@ -3075,6 +3076,7 @@ function routeSync(){
     if(cur && cur!==want && !hasGo) history.pushState(null,'',url); else history.replaceState(null,'',url);
   }catch(e){}
 }
+const WP_MODE=(()=>{ try{ return new URLSearchParams(location.search).has('pay'); }catch(e){ return false; } })(); // 📱 선생님 폰 전용 달러 보내기 화면(?pay)
 routeInit();
 window.addEventListener('popstate',()=>{
   try{ const r=routeParse(location.pathname); if(r){ routeApply(r); render(); } }catch(e){}
@@ -3379,6 +3381,7 @@ function finishLogin(who){
   document.getElementById('lgAlt').open=false;
   refreshLoginSel(); mountLogin(); render();
   if(syncOn()) pullShared(true);
+  if(WP_MODE) setTimeout(wpOpen,50);
 }
 document.getElementById('lgPw').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('lgGo').click(); });
 refreshLoginSel();
@@ -24058,6 +24061,68 @@ setTimeout(wlBridgeReady,1200); setTimeout(wlBridgeReady,3500);
 /* 시간표가 바뀌어도 학생 화면이 낡지 않게, 관리자가 하루 한 번 처음 열 때 모든 학생 화면을 조용히 최신으로 올린다 */
 setTimeout(()=>{ try{ if(!syncOn()||!isAdminRole()||window.parent!==window) return; const k='wl_repub_day', t=todayISO(); if(localStorage.getItem(k)===t) return; localStorage.setItem(k,t); wlRepublishAll(null,true); }catch(e){} },9000);
 
+/* 📱 선생님 폰 전용 달러 보내기 — 주소 뒤에 ?pay (또는 pay.html). 로그인한 아이디만 쓸 수 있다.
+   이름(한글·영어·guest3) 검색 → 여러 명 고르기 → 금액 → 적립/사용. 대시보드 통장(walletLog)에 그대로 기록된다 */
+function wpPeople(){
+  const ok=s=>MODE==='all'||s.academy===MODE;
+  const st=store.students.filter(s=>!s._deleted && s.status==='재원' && ok(s)).map(s=>({s,u:wlUnit(s)})).filter(x=>x.u);
+  const gs=(store.walletGuests||[]).filter(g=>!g._deleted && ok(g)).map(g=>({s:g,u:wlUnit(g)}));
+  return st.concat(gs);
+}
+function wpOpen(){
+  let ov=document.getElementById('wpP'); if(ov) ov.remove();
+  ov=document.createElement('div'); ov.id='wpP';
+  ov.style.cssText='position:fixed;inset:0;z-index:10001;background:#f3f5fa;overflow:auto;-webkit-overflow-scrolling:touch';
+  document.body.appendChild(ov);
+  if(!store.login){ ov.remove(); mountLogin(); return; } // 로그인 안 했으면 로그인 화면부터(로그인하면 다시 열림)
+  let q='', sel=[], type='in', amt='', why='', msg='';
+  const lt=loginTeacher(); const who=lt?lt.t.name+' '+roleTitle(lt.t):'관리자';
+  const norm=x=>String(x||'').toLowerCase().replace(/\s+/g,'');
+  const IN='width:100%;box-sizing:border-box;padding:13px 14px;border:2px solid #c5ccd8;border-radius:12px;font-family:inherit';
+  const draw=()=>{
+    const all=wpPeople(); const k=norm(q);
+    const hits=k?all.filter(x=>!sel.includes(x.s.id) && (norm(x.s.nameKo).includes(k)||norm(x.s.nameEn).includes(k))).slice(0,12):[];
+    const pick=sel.map(id=>all.find(x=>x.s.id===id)).filter(Boolean);
+    const units=[...new Set(pick.map(x=>x.u.name))];
+    const dupN=new Set(), seen={}; all.forEach(x=>{ [norm(x.s.nameKo),norm(x.s.nameEn)].filter(Boolean).forEach(n=>{ if(seen[n]&&seen[n]!==x.s.id) dupN.add(n); else seen[n]=x.s.id; }); });
+    const dup=x=>dupN.has(norm(x.s.nameKo))||dupN.has(norm(x.s.nameEn));
+    const line=x=>`<b style="font-size:1.05rem">${esc(x.s.nameKo||'')}</b>${x.s.nameEn&&norm(x.s.nameEn)!==norm(x.s.nameKo)?` <span style="color:#7b8498">${esc(x.s.nameEn)}</span>`:''} <span style="${dup(x)?'background:#fff3c4;color:#8a5a00;font-weight:800;border-radius:6px;padding:1px 6px;':'color:#7b8498;'}font-size:.82rem">${esc(wlCls(x.s,state.month)||'반 없음')}</span>`;
+    ov.innerHTML=`<div class="wq" style="max-width:460px;margin:0 auto;padding:14px 14px 60px;color:#1c2333">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><b style="font-size:1.15rem">💵 달러 보내기</b><span style="flex:1"></span><span style="font-size:.78rem;color:#7b8498">${esc(who)}</span><button id="wpOut" style="border:1.5px solid #d5dae3;background:#fff;border-radius:10px;padding:6px 10px;font-family:inherit;font-size:.8rem">로그아웃</button></div>
+      <input id="wpQ" type="search" autocomplete="off" placeholder="이름 검색 (한글·영어·guest3)" value="${esc(q)}" style="${IN};font-size:1.15rem">
+      <div style="margin-top:6px">${hits.map(x=>`<button data-wpadd="${x.s.id}" style="display:flex;width:100%;align-items:center;gap:8px;text-align:left;background:#fff;border:1.5px solid #e1e5ec;border-radius:12px;padding:12px 14px;margin-top:6px;font-family:inherit;cursor:pointer"><span style="flex:1">${line(x)}</span><span style="color:#7b8498;font-size:.85rem">${wlSymHtml(x.u)}${wlBal(x.s.id).toLocaleString()}</span><b style="color:#1f9d63;font-size:1.3rem">＋</b></button>`).join('')}${k&&!hits.length?'<div style="color:#7b8498;font-size:.9rem;padding:10px 4px">찾는 이름이 없어요.</div>':''}</div>
+      <div style="margin-top:14px;background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06)">
+        <div style="font-size:.82rem;color:#7b8498;margin-bottom:4px">보낼 사람 ${pick.length?`<b style="color:#1c2333">${pick.length}명</b>`:''}</div>
+        ${pick.length?pick.map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px dashed #e1e5ec"><span style="flex:1">${line(x)}</span><span style="font-size:.85rem;color:#7b8498">${wlSymHtml(x.u)}${wlBal(x.s.id).toLocaleString()}</span><button data-wpdel="${x.s.id}" style="border:0;background:#f1f3f7;border-radius:8px;padding:6px 10px;font-family:inherit">빼기</button></div>`).join(''):'<div style="color:#7b8498;font-size:.9rem;padding:6px 0">위에서 이름을 검색해서 눌러 주세요.</div>'}
+      </div>
+      <input id="wpA" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="금액 (한 명당)" value="${esc(amt)}" style="${IN};margin-top:10px;font-size:1.5rem;font-weight:800;text-align:center">
+      <div style="display:flex;gap:8px;margin-top:8px">${[1,3,5,10,20].map(n=>`<button data-wpn="${n}" style="flex:1;padding:10px 0;border-radius:10px;border:1.5px solid #d5dae3;background:#fff;font-weight:800;font-family:inherit">${n}</button>`).join('')}</div>
+      <button id="wpGo" style="width:100%;margin-top:12px;padding:16px;border:0;border-radius:14px;background:${pick.length&&Number(amt)>0?'#1c2333':'#aab1bf'};color:#fff;font-size:1.15rem;font-weight:900;font-family:inherit">${pick.length?`${pick.length}명에게 ${Number(amt)>0?Number(amt).toLocaleString()+' ':''}${units.length===1?units[0]+' ':''}전송`:'보낼 사람을 골라 주세요'}</button>
+      ${msg?`<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#ecfdf5;font-size:.9rem;white-space:pre-line">${msg}</div>`:''}
+      <div style="margin-top:18px;text-align:center"><button id="wpDash" style="border:0;background:none;color:#7b8498;text-decoration:underline;font-family:inherit;font-size:.82rem">대시보드 전체 화면으로</button></div>
+    </div>`;
+    const w=ov.querySelector('.wq'); if(w) w.style.zoom=wlFitZoom(420,2.8);
+    const qi=ov.querySelector('#wpQ'); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; draw(); const n=ov.querySelector('#wpQ'); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} };
+    ov.querySelectorAll('[data-wpadd]').forEach(b=>b.onclick=()=>{ sel.push(b.dataset.wpadd); q=''; msg=''; draw(); });
+    ov.querySelectorAll('[data-wpdel]').forEach(b=>b.onclick=()=>{ sel=sel.filter(x=>x!==b.dataset.wpdel); draw(); });
+    ov.querySelectorAll('[data-wpn]').forEach(b=>b.onclick=()=>{ amt=b.dataset.wpn; draw(); });
+    ov.querySelector('#wpA').oninput=e=>{ amt=e.target.value.replace(/[^0-9]/g,''); const g=ov.querySelector('#wpGo'); if(g) g.style.background=(sel.length&&Number(amt)>0)?'#1c2333':'#aab1bf'; };
+    ov.querySelector('#wpA').onchange=()=>draw();
+    ov.querySelector('#wpOut').onclick=()=>{ if(!confirm('로그아웃할까요?')) return; ov.remove(); document.getElementById('logoutBtn').click(); };
+    ov.querySelector('#wpDash').onclick=()=>{ ov.remove(); try{ history.replaceState(null,'',routeBase()); }catch(e){} };
+    ov.querySelector('#wpGo').onclick=()=>{
+      if(!store.login){ ov.remove(); mountLogin(); return; }
+      const n=Math.floor(Number(amt)); if(!sel.length||!(n>0)){ alert(!sel.length?'보낼 사람을 골라 주세요.':'금액을 넣어 주세요.'); return; }
+      const ok=[], bad=[];
+      sel.forEach(id=>{ const p=wlPerson(id); const err=wlAdd(id,type,n,why,''); const nm=p?(p.nameKo||String(p.nameEn||'').trim()):id; if(err) bad.push(nm+' — '+err); else ok.push(nm+' ($'+wlBal(id).toLocaleString()+')'); });
+      msg=(ok.length?`✅ ${ok.length}명에게 ${n.toLocaleString()}씩 보냈어요
+${esc(ok.join(', '))}`:'')+(bad.length?`${ok.length?'\n':''}⚠ 못 한 사람: ${esc(bad.join(' / '))}`:'');
+      sel=[]; amt=''; why=''; draw();
+    };
+  };
+  draw();
+}
+if(WP_MODE) setTimeout(()=>{ if(store.login) wpOpen(); },300);
 render();
 </script>
 <script>/* QR Code Generator (c) Kazuhiko Arase, MIT */
