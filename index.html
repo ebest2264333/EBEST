@@ -18480,11 +18480,13 @@ ${mScale}
   const tail=`${_books?'\n[교과서·부교재 정보 — 출처 판단 기준]\n'+String(_books).slice(0,3000):''}${d.instr?'\n추가 요청: '+d.instr:''}\n${entText?'\n[학원이 입력한 내신 분석]\n'+entText.slice(0,40000):''}`;
   const exN=`  "examNames": ["비교 시험 표기 이름, 시간순, 이번 시험이 마지막. 학교 용어 그대로 \\"1학기 중간\\", \\"1학기 기말\\", \\"2학기 중간\\", \\"2학기 기말\\"(또는 \\"1학기 1차 지필\\" 등). 학년이 서로 다르면 \\"고1 2학기 기말\\"처럼 학년을 앞에"]`;
   if(part==='appendix') return head+`
-이 요청에서는 리포트 맨 끝 "정답과 해설"(시험지 원본 뒤에 붙는 답지)만 만듭니다. 이번 시험(가장 최근 시험)의 모든 문항(선택형·서술형 전부)을 시험지 번호 순서대로 빠짐없이 넣으세요. 아래 JSON 객체 하나로만 답하세요.
+이 요청에서는 리포트 맨 끝 "정답과 해설"(시험지 원본 뒤에 붙는 답지)만 만듭니다. 비교하는 시험 전부(이번 시험과 비교 대상 시험 모두)에 대해, 시험마다 모든 문항(선택형·서술형 전부)을 시험지 번호 순서대로 빠짐없이 넣으세요. 아래 JSON 객체 하나로만 답하세요.
 {
-  "appendix": [{"no": "번호(1, 2, ... 서술형은 시험지 표기대로 \"논1\"·\"서1\")", "type": "유형(짧게)", "points": "배점(숫자만)", "answer": "정답(선택형은 ① 등 번호, 어법·<보기> 개수형은 \"③ 4개\"처럼, 서술형은 모범 답안 전문)", "why": "해설 1~2문장: 정답 근거 문장·표현, 대표 오답 함정(서술형은 채점 포인트·허용 답안)"}]
+${exN},
+  "appendix": [{"exam": "시험 이름(examNames의 이름 그대로)", "items": [{"no": "번호(1, 2, ... 서술형은 시험지 표기대로 '논1'·'서1')", "type": "유형(짧게)", "points": "배점(숫자만)", "answer": "정답(선택형은 ① 등 번호, 어법·<보기> 개수형은 '③ 4개'처럼, 서술형은 모범 답안 전문)", "why": "해설 1~2문장: 정답 근거 문장·표현, 대표 오답 함정(서술형은 채점 포인트·허용 답안)"}]}]
 }
 규칙:
+- appendix는 examNames 순서(시간순)로 시험마다 한 묶음씩. 시험지가 없어 문항을 알 수 없는 시험은 items를 빈 배열로 두세요.
 - 정답은 학교 정답표가 있으면 그대로, 없으면 지문과 선지를 직접 대조해 확정하세요. 확정이 어려우면 answer 끝에 "(추정)".`+tail;
   if(part==='items') return head+`
 이 요청에서는 이번 시험의 "문항별 분석", "체감 난도가 높았을 문항", "변형 방식 상세"만 만듭니다. 아래 JSON 객체 하나로만 답하세요.
@@ -18495,13 +18497,13 @@ ${exN},
   "hard": [["문항 번호+유형+(배점) 예: 10 어법 개수 (4.5)", "왜 어려웠나 — 1~2문장(지문 길이·신규 포인트·함정·형식의 새로움 등 근거)"]],
   "hardNote": "선정 기준 한 문장(예: 학생 채점 결과가 없어 변형 단계·읽기 난도·형식의 새로움으로 골랐다)",
   "methods": [["변형 방식(예: 서사·소재 교체 (M5), 범위 밖 신규 지문, 논지 반전·전환 (M4), 원문 암기 역이용, 두 지문 엮기, 원문 예시 삭제 → 새 사례 선택, 문장 단위 밑줄)", "해당 문항(예: 1 목적 · 8 일치 · 13 어휘)", "원문 → 시험지 — 어떻게 바꿨는지 1~3문장, 이전 시험 대비 늘었는지 함께"]],
-  "methodsSub": "변형 방식 상세의 부제 한 줄(예: 2학기 중간보다 강화되거나 새로 나온 방식)"
+  "methodsSub": "변형 방식 상세의 부제 — 25자 이내 짧은 구(예: 2학기 중간보다 강화되거나 새로 나온 방식)"
 }
 규칙:
 - questions는 이번 시험의 모든 문항(선택형·서술형 전부)을 시험지 번호 순서대로 빠짐없이, 각 항목은 문자열 8개 배열.
 - hard는 4~7개, 체감 난도가 높은 순서로.
 - methods는 5~9개, 이번 시험에서 쓰인 변형 방식별로.`+tail;
-  return head+`
+  const full=head+`
 이 요청에서는 문항별 분석표를 뺀 나머지 항목을 만듭니다. 아래 JSON 객체 하나로만 답하세요.
 {
 ${exN},
@@ -18534,6 +18536,11 @@ ${exN},
 - msteps는 정확히 7행(M0~M6), 각 행 첫 칸은 코드만.
 - common은 비교 시험마다 "공통점"·"차이점" 두 행씩(비교 시험이 없으면 이번 시험의 특징 한 행).
 - next는 5~8개.`+tail;
+  // 한 번에 다 쓰면 뒤쪽 항목(시사점 등)이 빠지거나 잘리므로 앞(main)·뒤(main2) 두 번으로 나눠 요청한다
+  const A=['title','subtitle','basis','glanceSub','glance','composition','compositionNote','typeDist','typeDistNotes'];
+  const keyOf=l=>{ const m=l.match(/^  "(\w+)":/)||l.match(/^- (\w+)(?:는|은| 행)/); return m?m[1]:null; };
+  const want=part==='main2'?(k=>k==='examNames'||!A.includes(k)):(k=>k==='examNames'||A.includes(k));
+  return full.split('\n').filter(l=>{ const k=keyOf(l); return !k||want(k); }).join('\n').replace(/,\n\}/,'\n}');
 }
 function eaTrendCleanReportV3(o, q){
   const str=v=>String(v==null?'':v).trim();
@@ -18554,22 +18561,26 @@ function eaTrendCleanReportV3(o, q){
     methods:rows(q.methods,3,12), methodsSub:str(q.methodsSub),
     commonSub:str(o.commonSub), common:arr(o.common).slice(0,10).map(c=>({label:str(c&&c.label), items:strs(c&&c.items,6)})).filter(c=>c.label||c.items.length),
     next:arr(o.next).slice(0,10).map(g=>({lead:str(g&&g.lead), text:str(g&&g.text)})).filter(g=>g.lead||g.text),
-    appendix:arr(q.appendix).slice(0,60).filter(a=>a&&typeof a==='object').map(a=>({no:str(a.no), type:str(a.type), points:str(a.points), answer:str(a.answer), why:str(a.why)})).filter(a=>a.no&&a.answer)};
+    appendix:(()=>{ const its=v=>arr(v).slice(0,60).filter(a=>a&&typeof a==='object').map(a=>({no:str(a.no), type:str(a.type), points:str(a.points), answer:str(a.answer), why:str(a.why)})).filter(a=>a.no&&a.answer);
+      const ap=arr(q.appendix).filter(a=>a&&typeof a==='object');
+      return ap.some(a=>Array.isArray(a.items)) ? ap.slice(0,6).map(g=>({exam:str(g.exam), items:its(g.items)})).filter(g=>g.items.length) : (its(ap).length?[{exam:'', items:its(ap)}]:[]); })()};
 }
 async function eaTrendGenerateV3(d, entries, blocks, count){
   const run=async part=>{ let last; for(let t=0;t<2;t++){ try{ const extra=t>0?[{type:'text', text:'※ 직전 응답이 JSON이 아니었습니다. 설명·사과·질문 없이 { 로 시작해 } 로 끝나는 JSON 객체 하나만 출력하세요. 자료가 부족해도 거부하지 말고, 확인되지 않는 값은 "(추정)"이나 "—"로 표시한 채 가능한 범위에서 모두 채우세요.'}]:[]; return await eaAiJson([...blocks, {type:'text', text:eaTrendPromptV3(d, entries, count, part)}, ...extra], 14000); }catch(e){ last=e; console.error('기출 분석 리포트 '+part+' 시도 '+(t+1)+' 실패', e); } } throw last; };
   // 문항별 분석(길다)과 나머지 항목을 동시에 따로 만든다 — 한 번에 만들면 잘리거나 간추려지기 때문
-  const [o, q, ap]=await Promise.all([run('main'), run('items').catch(e=>{ console.error(e); return null; }), run('appendix').catch(e=>{ console.error(e); return null; })]);
-  return {v3:true, o:o||{}, q:Object.assign({}, q||{}, {appendix:(ap&&ap.appendix)||[]}), qFailed:!q, apFailed:!ap};
+  const soft=part=>run(part).catch(e=>{ console.error(e); return null; });
+  const [o1, o2, q, ap]=await Promise.all([run('main'), soft('main2'), soft('items'), soft('appendix')]);
+  const o=Object.assign({}, o2||{}, o1||{}); // 시험 이름(examNames)은 앞부분 것을 쓴다
+  return {v3:true, o, q:Object.assign({}, q||{}, {appendix:(ap&&ap.appendix)||[]}), qFailed:!q, apFailed:!ap};
 }
-// 부록 시험지: 리포트의 "이번 시험"(고른 시험 중 날짜가 가장 늦은 것)에 올려둔 시험지 파일. 사진은 그대로, PDF는 쪽마다 그림으로 바꿔 보여준다(한 번 바꾼 건 이 창에서 기억)
+// 부록 시험지: 리포트에서 고른 시험마다 내신 분석에 올려둔 시험지 파일. 사진은 그대로, PDF는 쪽마다 그림으로 바꿔 보여준다(한 번 바꾼 건 이 창에서 기억)
 const EA_PAPER_PAGES={}, EA_PAPER_LOADING={};
-function eaTrendPapersOf(t){
-  const ents=(t&&t.entryIds||[]).map(id=>eaFindActive(id)).filter(Boolean);
-  if(!ents.length) return [];
-  const last=ents.slice().sort((a,b)=>String(a.examDate||'').localeCompare(String(b.examDate||'')))[ents.length-1];
-  return (last.papers||[]).filter(p=>p&&p.path);
+// 리포트에서 고른 시험들(날짜순)과 각 시험에 올려둔 시험지
+function eaTrendExamsOf(t){
+  return (t&&t.entryIds||[]).map(id=>eaFindActive(id)).filter(Boolean).sort((a,b)=>String(a.examDate||'').localeCompare(String(b.examDate||'')))
+    .map(en=>({en, papers:(en.papers||[]).filter(p=>p&&p.path)}));
 }
+function eaTrendPapersOf(t){ return [].concat(...eaTrendExamsOf(t).map(x=>x.papers)); }
 function eaPaperIsPdf(p){ return /pdf/i.test(p.mime||'') || /\.pdf$/i.test(p.fileName||''); }
 function eaTrendPaperPagesHTML(papers){
   const img=src=>`<div style="margin:0 0 12px;page-break-inside:avoid;break-inside:avoid;text-align:center"><img src="${esc(src)}" alt="" style="max-width:100%;max-height:250mm;border:1px solid #c8ccd2"></div>`;
@@ -18610,9 +18621,9 @@ function eaTrendReportBodyV3(t, ac, r){
   const td=`padding:6px 9px;font-size:.8rem;color:#1d1f23;border:1px solid ${B};vertical-align:middle;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere`;
   const exams=(r.examNames||[]).length?r.examNames:[];
   let n=0;
-  const bar=(title,sub)=>{ n++; return `<div style="display:flex;align-items:stretch;background:linear-gradient(180deg,#55595f,#3a3d42);color:#fff;margin:22px 0 10px;page-break-after:avoid;break-after:avoid">
+  const bar=(title,sub)=>{ n++; const longSub=sub&&String(sub).length>48; const after=longSub?`<div style="font-size:.78rem;color:#3b3f45;line-height:1.65;margin:-4px 0 10px">${esc(sub)}</div>`:''; if(longSub) sub=''; return `<div style="display:flex;align-items:stretch;background:linear-gradient(180deg,#55595f,#3a3d42);color:#fff;margin:22px 0 10px;page-break-after:avoid;break-after:avoid">
     <div style="flex:none;width:46px;display:flex;align-items:center;justify-content:center;background:#24272b;font-weight:800;font-size:1.02rem">${n}</div>
-    <div style="padding:7px 14px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px"><span style="font-weight:800;font-size:1.02rem;letter-spacing:-.01em">${esc(title)}</span>${sub?`<span style="font-size:.76rem;color:#d4d7dc">${esc(sub)}</span>`:''}</div></div>`; };
+    <div style="padding:7px 14px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px"><span style="font-weight:800;font-size:1.02rem;letter-spacing:-.01em">${esc(title)}</span>${sub?`<span style="font-size:.76rem;color:#d4d7dc">${esc(sub)}</span>`:''}</div></div>`+after; };
   const table=(cols,rows,o)=>{ o=o||{}; const nc=cols.length;
     return `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;${o.minW?'min-width:'+o.minW+'px;':''}table-layout:${o.widths?'fixed':'auto'}">${o.widths?`<colgroup>${o.widths.map(w=>`<col style="width:${w}">`).join('')}</colgroup>`:''}<thead style="display:table-header-group"><tr>${cols.map(c=>`<th style="${th}">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>{
       const total=/^합계$/.test(row[0]||'');
@@ -18672,16 +18683,30 @@ function eaTrendReportBodyV3(t, ac, r){
     h+=bar('다음 시험 대비 시사점');
     h+=`<div style="padding:2px 2px 0">${leads(r.next)}</div>`;
   }
-  // 맨 뒤 부록: 이번 시험 시험지 원본(내신 분석에 올려둔 파일) + 정답과 해설
-  const papers=eaTrendPapersOf(t);
-  if(papers.length || (r.appendix||[]).length || r.apFailed){
-    h+=`<div style="page-break-before:always;break-before:page"></div>`;
-    if(papers.length){ h+=bar('부록 — 시험지', papers.map(p=>p.fileName).join(' · ')); h+=eaTrendPaperPagesHTML(papers); }
-    if((r.appendix||[]).length){
-      h+=bar('부록 — 정답과 해설','이번 시험 전 문항');
-      h+=table(['번호','유형 · 배점','정답','해설'], r.appendix.map(a=>[a.no,[a.type,a.points].filter(Boolean).join('\n'),a.answer,a.why]),
-        {widths:['7%','15%','20%','58%'], align:{0:'center',1:'center',2:'center'}, minW:620, cell:(v,ci)=>ci===0||(ci===2&&v.length<=14)?`<b>${fmt(v)}</b>`:(ci===2?`<div style="text-align:left;font-size:.78rem">${fmt(v)}</div>`:fmt(v))});
-    } else if(r.apFailed) h+=`<div style="border:1.5px dashed #f5b5b0;background:#fff1f0;color:#b42318;padding:10px 14px;font-size:.82rem;margin:14px 0">⚠ 정답과 해설을 만들지 못했어요. 새 리포트를 다시 만들어 보세요.</div>`;
+  // 맨 뒤 부록: 비교한 시험마다 시험지 원본(내신 분석에 올려둔 파일) + 정답과 해설 — 이번 시험 먼저, 그다음 이전 시험
+  const exs=eaTrendExamsOf(t), groups=(r.appendix||[]).slice(), used=new Set();
+  const keyN=x=>String(x||'').replace(/\s+/g,'');
+  const groupFor=(en,i)=>{
+    const nm=exams[i]; let gi=-1;
+    if(groups.length===exs.length) gi=i;
+    if(gi<0 && nm) gi=groups.findIndex((g,k)=>!used.has(k)&&g.exam&&keyN(g.exam)===keyN(nm));
+    if(gi<0) gi=groups.findIndex((g,k)=>!used.has(k)&&g.exam&&en.examTitle&&(keyN(en.examTitle).includes(keyN(g.exam))||keyN(g.exam).includes(keyN(en.examTitle))));
+    if(gi<0 && i===exs.length-1) gi=groups.findIndex((g,k)=>!used.has(k)&&!g.exam);
+    if(gi<0 || used.has(gi)) return null; used.add(gi); return groups[gi];
+  };
+  const parts=exs.map((x,i)=>({x, label:exams[i]||[x.en.examTitle,x.en.examDate].filter(Boolean).join(' · ')||'시험', g:groupFor(x.en,i), last:i===exs.length-1})).reverse();
+  groups.forEach((g,k)=>{ if(!used.has(k)) parts.push({x:{papers:[]}, label:g.exam||'시험', g, last:false}); }); // 시험과 짝을 못 찾은 답지도 버리지 않는다
+  const ansTable=items=>table(['번호','유형 · 배점','정답','해설'], items.map(a=>[a.no,[a.type,a.points].filter(Boolean).join('\n'),a.answer,a.why]),
+    {widths:['7%','15%','20%','58%'], align:{0:'center',1:'center',2:'center'}, minW:620, cell:(v,ci)=>ci===0||(ci===2&&v.length<=14)?`<b>${fmt(v)}</b>`:(ci===2?`<div style="text-align:left;font-size:.78rem">${fmt(v)}</div>`:fmt(v))});
+  const anyAp=parts.some(p=>p.x.papers.length||p.g);
+  if(anyAp || r.apFailed){
+    parts.forEach(p=>{
+      if(!p.x.papers.length && !p.g) return;
+      h+=`<div style="page-break-before:always;break-before:page"></div>`;
+      if(p.x.papers.length){ h+=bar('부록 — 시험지 · '+p.label+(p.last&&exs.length>1?' (이번 시험)':''), p.x.papers.map(q=>q.fileName).join(' · ')); h+=eaTrendPaperPagesHTML(p.x.papers); }
+      if(p.g){ h+=bar('부록 — 정답과 해설 · '+p.label, p.g.items.length+'문항'); h+=ansTable(p.g.items); }
+    });
+    if(r.apFailed) h+=`<div style="border:1.5px dashed #f5b5b0;background:#fff1f0;color:#b42318;padding:10px 14px;font-size:.82rem;margin:14px 0">⚠ 정답과 해설을 만들지 못했어요. 새 리포트를 다시 만들어 보세요.</div>`;
   }
   if(t.memo) h+=`<div style="font-size:.84rem;line-height:1.6;white-space:pre-wrap;border:1.5px dashed ${B};padding:10px 14px;margin:18px 0 0"><b>📝 메모</b>\n${esc(t.memo)}</div>`;
   const files=t.files||[];
