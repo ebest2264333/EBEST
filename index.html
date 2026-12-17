@@ -18300,7 +18300,7 @@ async function eaAiText(content, maxTokens){
     res=await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:eaAiModel(), max_tokens:maxTokens||6000, temperature:0, messages:[{role:'user', content}]})
+      body:JSON.stringify({model:eaAiModel(), max_tokens:maxTokens||6000, messages:[{role:'user', content}]})
     });
   }catch(e){ throw new Error('AI 서버(api.anthropic.com)에 연결하지 못했습니다. API 키에 한글·공백이 섞이지 않았는지(🔑 AI 키로 다시 입력), 광고차단/보안 프로그램·학원 네트워크가 막고 있지 않은지 확인해주세요. ('+((e&&e.message)||e)+')'); }
   if(!res.ok){
@@ -21200,7 +21200,7 @@ async function handleTtGridImage(file, academy){
         const res=await fetch('https://api.anthropic.com/v1/messages',{
           method:'POST',
           headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-          body:JSON.stringify({model:eaAiModel(), max_tokens:16000, temperature:0, messages:[{role:'user', content:[...images.map(t=>({type:'image', source:{type:'base64', media_type:'image/jpeg', data:t}})), {type:'text', text:promptText}]}]})
+          body:JSON.stringify({model:eaAiModel(), max_tokens:16000, messages:[{role:'user', content:[...images.map(t=>({type:'image', source:{type:'base64', media_type:'image/jpeg', data:t}})), {type:'text', text:promptText}]}]})
         });
         if((res.status===429||res.status===529||res.status===503) && attempt<2){ await new Promise(r=>setTimeout(r,3000*(attempt+1))); continue; }
         if(!res.ok){
