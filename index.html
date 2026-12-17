@@ -1817,7 +1817,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026121701;
+const APP_BUILD=2026121702;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -2469,6 +2469,13 @@ function rosterNameInactive(a,raw){
 }
 function editArr(a,m){
   const key=m+'|'+a;
+  // [수정 2026-12-17] 동기화를 켠 기기가 아직 서버 자료를 한 번도 못 받았으면(새 브라우저·기록을 지운 브라우저에서 켠 직후)
+  // 없는 달을 여기서 새로 만들어 저장하지 않는다. 예전엔 이때 프로그램 안의 옛 반 목록(2026-08)을 복사해 12월·8월을 만들었고,
+  // 서버와 합쳐지며 같은 이름 반이 한 벌 더 생겼다(12-17 00:08). 서버를 받기 전엔 저장하지 않는 임시 사본만 돌려준다.
+  if(!store.uploads[key] && syncOn() && !mbReady){
+    const ms=monthsOf(a).filter(x=>x<=m); const use=ms[ms.length-1];
+    return use ? JSON.parse(JSON.stringify(dataFor(a,use)||[])) : [];
+  }
   if(!store.uploads[key]){
     if(store.uploadTombstones[key]){
       // 예전에 이 자료를 명시적으로 삭제한 적이 있으면(tombstone) 되살리지 않고 빈 채로 시작한다
