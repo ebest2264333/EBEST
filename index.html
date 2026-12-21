@@ -18561,9 +18561,15 @@ function eaTrendCleanReportV3(o, q){
     methods:rows(q.methods,3,12), methodsSub:str(q.methodsSub),
     commonSub:str(o.commonSub), common:arr(o.common).slice(0,10).map(c=>({label:str(c&&c.label), items:strs(c&&c.items,6)})).filter(c=>c.label||c.items.length),
     next:arr(o.next).slice(0,10).map(g=>({lead:str(g&&g.lead), text:str(g&&g.text)})).filter(g=>g.lead||g.text),
-    appendix:(()=>{ const its=v=>arr(v).slice(0,60).filter(a=>a&&typeof a==='object').map(a=>({no:str(a.no), type:str(a.type), points:str(a.points), answer:str(a.answer), why:str(a.why)})).filter(a=>a.no&&a.answer);
-      const ap=arr(q.appendix).filter(a=>a&&typeof a==='object');
-      return ap.some(a=>Array.isArray(a.items)) ? ap.slice(0,6).map(g=>({exam:str(g.exam), items:its(g.items)})).filter(g=>g.items.length) : (its(ap).length?[{exam:'', items:its(ap)}]:[]); })()};
+    appendix:eaTrendApNorm(q.appendix)};
+}
+// 부록(정답과 해설)을 [{exam, items:[...]}] 모양으로 맞춘다 — AI가 묶음 없이 문항만 나열해 보내기도 하고,
+// 그렇게 저장된 예전 리포트도 있어서 화면에 그릴 때도 이 함수로 한 번 더 정리한다(안 하면 items.length 오류로 탭이 안 열림)
+function eaTrendApNorm(v){
+  const arr=x=>Array.isArray(x)?x:[], str=x=>x==null?'':String(x).trim();
+  const its=x=>arr(x).slice(0,60).filter(a=>a&&typeof a==='object').map(a=>({no:str(a.no), type:str(a.type), points:str(a.points), answer:str(a.answer), why:str(a.why)})).filter(a=>a.no&&a.answer);
+  const ap=arr(v).filter(a=>a&&typeof a==='object');
+  return ap.some(a=>Array.isArray(a.items)) ? ap.filter(a=>Array.isArray(a.items)).slice(0,6).map(g=>({exam:str(g.exam), items:its(g.items)})).filter(g=>g.items.length) : (its(ap).length?[{exam:'', items:its(ap)}]:[]);
 }
 async function eaTrendGenerateV3(d, entries, blocks, count){
   const run=async part=>{ let last; for(let t=0;t<2;t++){ try{ const extra=t>0?[{type:'text', text:'※ 직전 응답이 JSON이 아니었습니다. 설명·사과·질문 없이 { 로 시작해 } 로 끝나는 JSON 객체 하나만 출력하세요. 자료가 부족해도 거부하지 말고, 확인되지 않는 값은 "(추정)"이나 "—"로 표시한 채 가능한 범위에서 모두 채우세요.'}]:[]; return await eaAiJson([...blocks, {type:'text', text:eaTrendPromptV3(d, entries, count, part)}, ...extra], 14000); }catch(e){ last=e; console.error('기출 분석 리포트 '+part+' 시도 '+(t+1)+' 실패', e); } } throw last; };
@@ -18684,7 +18690,7 @@ function eaTrendReportBodyV3(t, ac, r){
     h+=`<div style="padding:2px 2px 0">${leads(r.next)}</div>`;
   }
   // 맨 뒤 부록: 비교한 시험마다 시험지 원본(내신 분석에 올려둔 파일) + 정답과 해설 — 이번 시험 먼저, 그다음 이전 시험
-  const exs=eaTrendExamsOf(t), groups=(r.appendix||[]).slice(), used=new Set();
+  const exs=eaTrendExamsOf(t), groups=eaTrendApNorm(r.appendix), used=new Set();
   const keyN=x=>String(x||'').replace(/\s+/g,'');
   const groupFor=(en,i)=>{
     const nm=exams[i]; let gi=-1;
