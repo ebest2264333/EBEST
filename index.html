@@ -6070,7 +6070,17 @@ function removeStudentFromActiveRosters(academy, nameKo, nameEn, student){
     });
   });
 }
-function purgeStudentFromAllRosters(academy, nameKo, nameEn){
+// [수정 2026-12-21] 학생을 삭제할 때 반 명단에서 뺄 이름은 '이 학생이 확실한 것'만 고른다.
+// 예전엔 한글 이름이나 영어 이름 중 하나만 같아도 뺐다. 그래서 가짜 '이서윤(Grace)'을 지우면 진짜 '이서윤(Sophia)'·'김해솔(Grace)'까지 반 명단에서 빠질 수 있었다.
+// 이제 "영어(한글)"·"한글(영어)" 형태는 두 이름이 모두 맞아야 하고, 이름 하나만 적힌 경우는 그 이름을 가진 다른 학생이 없을 때만 뺀다.
+function rosterNameIsThisStudent(raw, nameKo, nameEn, academy, student){
+  if(!rosterNameMatchesStudent(raw, nameKo, nameEn)) return false;
+  const r=String(raw||'').trim(), ko=String(nameKo||'').trim(), en=String(nameEn||'').trim();
+  const m=r.match(/^(.*?)\(([^)]+)\)\s*$/);
+  if(m && ko && en){ const a=m[1].trim(), b=m[2].trim(); return (a===ko&&b===en)||(a===en&&b===ko); }
+  return !(store.students||[]).some(x=>x && x!==student && (!student || x.id!==student.id) && !x._deleted && x.academy===academy && rosterNameMatchesStudent(r, x.nameKo, x.nameEn));
+}
+function purgeStudentFromAllRosters(academy, nameKo, nameEn, student){
   // 학생을 완전히 삭제할 때는, 남아있는 반 배정(더미 데이터)이 없도록 그 학원의 모든 달(月) 자료에서 이름을 지운다
   // (removeStudentFromActiveRosters는 최신 달·현재 보는 달만 정리해서, 완전 삭제 시에는 부족할 수 있음)
   monthsOf(academy).forEach(month=>{
@@ -6078,7 +6088,7 @@ function purgeStudentFromAllRosters(academy, nameKo, nameEn){
     arr.forEach(c=>{
       if(!c.students || !c.students.length) return;
       const before=c.students.length;
-      c.students=c.students.filter(sname=>!rosterNameMatchesStudent(sname, nameKo, nameEn));
+      c.students=c.students.filter(sname=>!rosterNameIsThisStudent(sname, nameKo, nameEn, academy, student));
       if(c.students.length!==before){ c.count=c.students.length; c.updatedAt=Date.now(); }
     });
   });
@@ -6088,7 +6098,7 @@ function removeStudentRecord(id){
   store.students.forEach(x=>{ if(x.siblings) x.siblings=x.siblings.filter(sid=>sid!==id); });
   const s=store.students.find(x=>x.id===id);
   if(s){
-    purgeStudentFromAllRosters(s.academy, s.nameKo, s.nameEn);
+    purgeStudentFromAllRosters(s.academy, s.nameKo, s.nameEn, s);
     s._deleted=true; s.updatedAt=Date.now();
   }
   save(); render(true);
