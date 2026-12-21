@@ -1817,7 +1817,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026121703;
+const APP_BUILD=2026122101;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -14616,8 +14616,31 @@ function wpGet(who, wkStart, days){
     // (직접 한 글자라도 고친 순간부터는 updatedAt이 찍혀서 더 이상 여기서 덮어쓰지 않는다)
     store.weekplan[who][wkStart].rows=autoWeekRows(who,days);
     save();
+  } else if(wpAddMissingDays(who, store.weekplan[who][wkStart], days)){
+    save();
   }
   return store.weekplan[who][wkStart];
+}
+// 이미 직접 고친 계획표(updatedAt 있음)는 다시 계산하지 않아서, 고칠 때 휴원일로 잘못 잡혀 있던 날(예: 부서를 안 고른 '초등 겨울방학')이
+// 나중에 일정을 바로잡아도 계속 빠져 있었다 → 계획표에 한 줄도 없는 날만 지금 시간표로 채워 넣는다(적어 둔 다른 줄은 그대로).
+// 선생님이 그날 줄을 일부러 다 지운 경우 다시 생기지 않도록, 한 번이라도 줄이 있었던 날은 days에 기록해 둔다.
+function wpAddMissingDays(who, wp, days){
+  const rows=wp.rows||[];
+  const had=Array.isArray(wp.days) ? wp.days.slice() : [];
+  rows.forEach(r=>{ if(r && r.date && !had.includes(r.date)) had.push(r.date); });
+  let added=false;
+  days.forEach(d=>{
+    if(had.includes(d) || d<todayISO()) return; // 지난 날은 건드리지 않는다
+    const extra=autoWeekRows(who,[d]);
+    if(!extra.length) return;
+    let at=rows.findIndex(r=>r && r.date && r.date>d); if(at<0) at=rows.length;
+    rows.splice(at,0,...extra);
+    had.push(d); added=true;
+  });
+  wp.rows=rows;
+  const changedDays=!Array.isArray(wp.days) || had.length!==wp.days.length;
+  if(changedDays) wp.days=had.sort();
+  return added || changedDays;
 }
   function subjectOptionsForClass(academy, className, dateForMonth){
   // 그 반(합반이면 관련 반 전부)에 실제로 등록된 과목 목록을 뽑아서 드롭다운 후보로 쓴다
