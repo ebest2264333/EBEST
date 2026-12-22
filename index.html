@@ -18497,7 +18497,67 @@ function eaTrendCleanReportV2(o, q){
 /* ---- 기출 분석형 리포트(v3): 학교 기출 분석 견본 양식 — 1 한눈에 보기 · 2 시험 구성 비교 · 3 유형 분포 비교 · 4 문항별 분석 · 5 배점과 변형도
         · 6 변형도·난도 지표 비교(+체감 난도 높았을 문항) · 7 변형 방식 상세 · 8 공통점과 차이점 · 9 다음 시험 대비 시사점 ---- */
 const EA_TREND_MSTEPS=[['M0','원문 유지','원문 문장을 거의 그대로 씀(빈칸·밑줄 위치만 정함)'],['M1','부분 수정','어휘·어구·문장 몇 곳만 바꾸거나 한두 문장을 넣고 뺌'],['M2','전면 재진술','같은 내용을 표현만 전부 바꿔 다시 씀·요약 재진술'],['M3','재작성·확장','원문을 바탕으로 내용을 늘리거나 초점을 옮겨 새로 씀'],['M4','논지 반전·전환','원문 논지를 뒤집거나, 원문 뒤에 반론을 붙여 결론을 바꿈'],['M5','서사·소재 교체','원문 논리는 두고 인물·소재·장르(편지·안내문 등)를 바꿈'],['M6','연계·신규 창작','두 지문을 엮거나 범위 밖에서 새로 만든 지문']];
-function eaTrendPromptV3(d, entries, docCount, part){
+// 문항별 변형 단계는 '확정 문항표'(levels 요청)에서 시험 전체를 한 번만 판정하고, 나머지 요청·표는 모두 그 값을 쓴다
+// — 요청마다 따로 판정하게 두면 한눈에 보기엔 M6 2문항, 분포표엔 0문항처럼 서로 어긋난다
+function eaTrendLvNorm(v){
+  const str=x=>String(x==null?'':x).trim();
+  return (Array.isArray(v&&v.exams)?v.exams:[]).filter(x=>x&&typeof x==='object'&&str(x.exam)).slice(0,6).map(x=>{
+    const seen=new Set(), items=[];
+    (Array.isArray(x.items)?x.items:[]).forEach(r=>{
+      if(!Array.isArray(r)) return;
+      const no=str(r[0]).replace(/\s+/g,'').replace(/번$/,''), m=str(r[4]).toUpperCase().match(/M\s*([0-6])/);
+      if(!no||!m||seen.has(no)) return; seen.add(no);
+      const pts=parseFloat(str(r[3]).replace(/[^0-9.]/g,''));
+      items.push({no, sel:!/서술|논술|서답/.test(str(r[1])), type:str(r[2]), pts:isFinite(pts)?pts:null, m:'M'+m[1], est:/추정/.test(str(r[4])+str(r[5]))});
+    });
+    return {exam:str(x.exam), items};
+  });
+}
+function eaTrendPt(p){ return Number.isInteger(p)?p.toFixed(1):String(p); } // 5 → 5.0, 3.75는 그대로
+function eaTrendLvName(code){ return (EA_TREND_MSTEPS.find(m=>m[0]===code)||[])[1]||''; }
+function eaTrendLvSel(x, code){ return x.items.filter(i=>i.sel&&(!code||i.m===code)); }
+// "M0 18문항 · M5 1문항(9번) · M6 2문항(2·6번)" — 선택형만, 없는 단계는 뺀다
+function eaTrendLvLine(x){
+  return EA_TREND_MSTEPS.map(m=>{ const q=eaTrendLvSel(x,m[0]); return q.length?m[0]+' '+q.length+'문항'+(m[0]==='M0'?'':'('+q.map(i=>i.no).join('·')+'번)'):''; }).filter(Boolean).join(' · ');
+}
+function eaTrendLvTypes(x){ const by=new Map(); eaTrendLvSel(x).forEach(i=>by.set(i.type,(by.get(i.type)||0)+1)); return by; }
+function eaTrendLvText(lv){
+  return `\n[확정 문항표 — 모든 문항의 번호·유형·배점·변형 단계를 이미 확정한 값]
+- 변형 단계(M0~M6)·유형·배점과 그 개수는 반드시 이 표 그대로 쓰고, 다시 판정하거나 다시 세지 마세요. 어느 항목에서든 이 표와 다른 단계·개수를 쓰면 안 됩니다. 문항 설명도 이 단계에 맞게 쓰세요.
+- 시험 이름(examNames)도 아래 이름을 이 순서로 글자 그대로 쓰세요.
+`+lv.map((x,k)=>'■ '+x.exam+(k===lv.length-1?' (이번 시험)':'')+(x.items.length?'\n'+x.items.map(i=>[i.no,i.sel?'선택형':'서술형',i.type,i.pts==null?'—':i.pts+'점',i.m+' '+eaTrendLvName(i.m)+(i.est?' (추정)':'')].join(' | ')).join('\n')
+    +'\n→ 선택형 변형 단계: '+eaTrendLvLine(x)+'\n→ 선택형 유형: '+[...eaTrendLvTypes(x)].map(([t,n])=>t+' '+n).join(' · '):'\n(문항을 알 수 없음)')).join('\n');
+}
+// 확정 문항표로 개수·단계가 들어가는 칸을 코드가 직접 채운다(AI 글에서는 해석·메모만 가져온다)
+function eaTrendApplyLevels(rep, lv){
+  if(!lv||!lv.length) return rep;
+  const cur=lv[lv.length-1], squash=v=>String(v||'').replace(/\s+/g,'');
+  rep.examNames=lv.map(x=>x.exam);
+  const val=(x,f)=>x.items.length?f(x):'—';
+  rep.msteps=EA_TREND_MSTEPS.map(m=>[m[0]+' '+m[1], ...lv.map(x=>val(x,()=>String(eaTrendLvSel(x,m[0]).length)))]);
+  [['M0','원문 유지 M0 (선택형)'],['M4','논지 반전 M4'],['M5','서사·소재 교체 M5'],['M6','연계·신규 창작 M6']].forEach(([code,label])=>{
+    const row=[label, ...lv.map(x=>val(x,()=>{ const q=eaTrendLvSel(x,code), more=[code!=='M0'&&q.length?q.map(i=>i.no).join('·')+'번':'', q.some(i=>i.est)?'추정':''].filter(Boolean).join(', '); return q.length+(more?' ('+more+')':''); }))];
+    const i=rep.composition.findIndex(r=>new RegExp(code+'(?!\\d)').test(r[0]));
+    if(i>=0) rep.composition[i]=row; else rep.composition.push(row);
+  });
+  // 유형 분포: 문항 수는 확정 문항표에서 세고, 변화 메모는 AI가 쓴 것을 같은 유형 이름으로 찾아 붙인다
+  const types=lv.map(eaTrendLvTypes), names=[...new Set([].concat(...types.map(t=>[...t.keys()])))];
+  const order=t=>{ const i=rep.typeDist.findIndex(r=>squash(r[0])===squash(t)); return i<0?999:i; };
+  const memo=t=>{ const r=rep.typeDist[order(t)]; return r&&r.length>lv.length+1?r[lv.length+1]:''; };
+  rep.typeDist=names.sort((a,b)=>order(a)-order(b)).map(t=>[t, ...lv.map((x,k)=>val(x,()=>String(types[k].get(t)||0))), memo(t)])
+    .concat([['합계', ...lv.map(x=>val(x,()=>String(eaTrendLvSel(x).length))), '']]);
+  const sel=eaTrendLvSel(cur), pts=[...new Set(sel.map(i=>i.pts).filter(p=>p!=null))].sort((a,b)=>b-a);
+  if(pts.length) rep.points=pts.map(p=>{ const q=sel.filter(i=>i.pts===p), ai=rep.points.find(r=>parseFloat(r[0])===p);
+    return [eaTrendPt(p), String(q.length), q.map(i=>i.no+' '+i.type+' ('+i.m+')').join(' · '), (ai&&ai[3])||'']; });
+  // 문항별 분석: 번호 표기가 조금 달라도(논1·논술1) 숫자와 서술형 여부로 찾는다
+  const key=no=>{ const v=squash(no).replace(/번$/,''); return (/^\d+$/.test(v)?'':'서')+(v.match(/\d+/)||[v])[0]; };
+  rep.questions.forEach(q=>{ const no=squash(q[0]).replace(/번$/,''), it=cur.items.find(i=>i.no===no)||cur.items.find(i=>key(i.no)===key(no)); if(!it) return;
+    if(it.type) q[1]=it.type; if(it.pts!=null) q[2]=eaTrendPt(it.pts); q[4]=it.m+' '+eaTrendLvName(it.m)+(it.est?' (추정)':''); });
+  const g=rep.glance.find(x=>/변형/.test(x.lead));
+  if(g) g.text='선택형 기준 '+lv.slice().reverse().filter(x=>x.items.length).map(x=>x.exam+': '+eaTrendLvLine(x)+(eaTrendLvSel(x).some(i=>i.est)?' (추정 포함)':'')).join('\n')+'.';
+  return rep;
+}
+function eaTrendPromptV3(d, entries, docCount, part, lv){
   const entText=entries.map(eaTrendEntryText).join('\n\n');
   const mScale=EA_TREND_MSTEPS.map(m=>m[0]+' '+m[1]+' = '+m[2]).join(' / ');
   const head=`당신은 한국 영어학원의 고등 내신 기출 분석 전문가입니다. 첨부 자료(시험지·분석 파일 ${docCount}개)와 학원이 입력해둔 내신 분석(${entries.length}건)을 처음부터 끝까지 꼼꼼히 읽고, 강사용 "지필 기출 분석" 문서를 만듭니다. 날짜가 가장 최근인 시험이 "이번 시험"이고, 나머지는 비교 대상입니다(비교 대상이 없으면 이번 시험 자체 분석 중심). 스캔본·사진이어도 문항 글자를 직접 읽으세요. 같은 시험이 내신 분석 입력·시험지·추가 자료에 중복으로 있을 수 있으니(학교·학년·시험명·날짜가 같으면 같은 시험) 하나로 합쳐 한 번만 세세요. 자료에서 확인되는 사실만 쓰고 수치를 지어내지 마세요(확실하지 않으면 값 뒤에 "(추정)", 알 수 없으면 "—"). 자료가 일부 부족해도 거부하거나 되묻지 말고 읽을 수 있는 범위에서 최대한 채워 JSON으로만 답하세요(설명·마크다운·코드펜스 금지).
@@ -18510,8 +18570,18 @@ function eaTrendPromptV3(d, entries, docCount, part){
 ${mScale}
 - 원문 일치율: 학원 입력의 [원문 대조 결과]가 있으면 그 문항의 일치율(%)을 그대로 쓰고, 없으면 시험 지문과 원문을 비교해 원문 문장이 그대로 남은 비율을 0.00~1.00으로 추정하세요(1.00 = 원문 그대로, 원문 없음 = "원문 없음").`;
   const _tbk=[...new Set((entries||[]).map(e=>String(e.textbook||'').trim()).filter(Boolean))].join(' / '); const _books=[d.books,_tbk?'교과서(내신 분석 등록): '+_tbk:''].filter(Boolean).join('\n');
-  const tail=`${_books?'\n[교과서·부교재 정보 — 출처 판단 기준]\n'+String(_books).slice(0,3000):''}${d.instr?'\n추가 요청: '+d.instr:''}\n${entText?'\n[학원이 입력한 내신 분석]\n'+entText.slice(0,40000):''}`;
+  const tail=`${_books?'\n[교과서·부교재 정보 — 출처 판단 기준]\n'+String(_books).slice(0,3000):''}${d.instr?'\n추가 요청: '+d.instr:''}\n${entText?'\n[학원이 입력한 내신 분석]\n'+entText.slice(0,40000):''}${lv?'\n'+eaTrendLvText(lv):''}`;
   const exN=`  "examNames": ["비교 시험 표기 이름, 시간순, 이번 시험이 마지막. 학교 용어 그대로 \\"1학기 중간\\", \\"1학기 기말\\", \\"2학기 중간\\", \\"2학기 기말\\"(또는 \\"1학기 1차 지필\\" 등). 학년이 서로 다르면 \\"고1 2학기 기말\\"처럼 학년을 앞에"]`;
+  if(part==='levels') return head+`
+이 요청에서는 "확정 문항표"만 만듭니다. 리포트의 모든 표와 글이 이 표의 값을 그대로 쓰므로, 비교하는 시험 전부(이번 시험과 비교 대상 시험 모두)의 모든 문항(선택형·서술형 전부)을 시험지 번호 순서대로 빠짐없이 한 번씩 넣으세요. 아래 JSON 객체 하나로만 답하세요.
+{
+  "exams": [{"exam": "시험 표기 이름. 학교 용어 그대로 \\"1학기 중간\\", \\"2학기 기말\\"(또는 \\"1학기 1차 지필\\" 등). 학년이 서로 다르면 학년을 앞에", "items": [["번호(1, 2, ... 서술형은 \\"논1\\"·\\"서1\\"처럼 시험지 표기)", "선택형 또는 서술형", "유형(짧게)", "배점(숫자만)", "변형 단계 코드(M0~M6 중 하나)", "원문과 대조해 확인했으면 확인, 아니면 추정"]]}]
+}
+규칙:
+- exams는 시간순, 이번 시험이 마지막. 시험지가 없어 문항을 알 수 없는 시험은 items를 빈 배열로 두세요.
+- 유형 이름은 빈칸, 어휘, 어법 (틀린 곳), 어법 선택, 어법 개수, 제목, 주제, 요지, 주장, 함축 의미, 목적, 심경, 내용 일치·불일치, <보기> 일치·개수, 답할 수 없는 질문, 무관한 문장, 글의 순서, 문장 삽입, 요약문, 이어질 내용·사례 중에서 고르고(없으면 짧게 새로), 같은 유형은 모든 시험에서 같은 이름으로 쓰세요.
+- 변형 단계는 모든 시험에 같은 기준으로 판정하세요. [원문 대조 결과]가 있는 문항은 그 결과를 따르세요(그대로 = M0, 일부 = M1, 많이 = M2~M5 중 하나).
+- 원문 자료가 없다는 이유만으로 M6으로 판정하지 마세요. M6은 두 지문을 엮었거나 출제자가 새로 쓴 지문이라는 근거가 있을 때만 쓰고, 원문이 없어 대조하지 못한 문항은 지문 형식·내용으로 가장 가까운 단계를 고른 뒤 "추정"으로 표시하세요.`+tail;
   if(part==='appendix') return head+`
 이 요청에서는 리포트 맨 끝 "정답과 해설"(시험지 원본 뒤에 붙는 답지)만 만듭니다. 비교하는 시험 전부(이번 시험과 비교 대상 시험 모두)에 대해, 시험마다 모든 문항(선택형·서술형 전부)을 시험지 번호 순서대로 빠짐없이 넣으세요. 아래 JSON 객체 하나로만 답하세요.
 {
@@ -18554,7 +18624,6 @@ ${exN},
   "metricsSub": "6번 항목 부제(예: 선택형 지문 기준)",
   "metrics": [["지표", "시험별 값(examNames 순서대로)"]],
   "metricsNote": "표 아래 각주: 측정 방식·제외 문항·값 해석(예: 일치율이 낮고 새 내용어 비율이 높을수록 원문에서 멀다)",
-  "msteps": [["M0", "시험별 선택형 문항 수(examNames 순서대로)"], ["M1", "..."], ["M2", "..."], ["M3", "..."], ["M4", "..."], ["M5", "..."], ["M6", "..."]],
   "mstepsNote": "변형 단계 분포 해석 1~2문장",
   "commonSub": "8번 항목 부제(예: 1학기 기말 · 2학기 중간 각각)",
   "common": [{"label": "구분(예: 2학기 중간과 공통점)", "items": ["한 줄씩 2~4개, 숫자 변화는 3 → 2처럼"]}],
@@ -18563,10 +18632,9 @@ ${exN},
 규칙:
 - glance는 정확히 6개(구성, 변형도, 범위 밖·신규 지문, 유형, 난도, 지문 순서 권장 — 자료에 맞게 키워드 조정).
 - composition 행(첫 칸 항목명은 이 이름 그대로, 해당 없으면 값 "—"): 문항 수(예: 24 (선택 21 + 논술 3)), 선택형 / 서술형 배점(예: 85 / 15), 선택형 배점 범위(예: 3.4 ~ 4.6 (평균 4.05)), 서술형 배점 · 형식, 최고 배점 유형, 교과서 선택형(개수와 유형), 원문 유지 M0 (선택형), 논지 반전 M4, 서사·소재 교체 M5, 연계·신규 창작 M6(이번 시험은 해당 문항 번호를 괄호로), 새로 나온 유형, 첫 문항(유형).
-- typeDist는 빈칸, 어휘, 어법 (틀린 곳), 어법 개수, 제목, 주제, 요지, 주장, 함축 의미, 목적, 심경, 내용 일치·불일치, <보기> 일치·개수, 답할 수 없는 질문, 무관한 문장, 글의 순서, 문장 삽입, 요약문, 이어질 내용·사례 등 실제로 나온 유형 전부(어느 시험에서도 0이면 뺌), 마지막 행은 ["합계", 시험별 선택형 문항 수 합계..., ""].
+- typeDist는 [확정 문항표]에 나온 유형 전부를 그 이름 그대로, 마지막 행은 ["합계", 시험별 선택형 문항 수 합계..., ""].
 - points는 이번 시험 선택형 배점 구간별, 높은 배점부터.
 - metrics 행: 지문 길이 중앙값 (단어), 읽기 난도 (미국 학년 수준 추정), 8자 이상 낱말 비율, 원문 일치율 (평균), 원문 내용어 유지 비율, 새 내용어 비율 — 시험지 글을 직접 세어 구하고 어려우면 "(추정)", 알 수 없으면 "—".
-- msteps는 정확히 7행(M0~M6), 각 행 첫 칸은 코드만.
 - common은 비교 시험마다 "공통점"·"차이점" 두 행씩(비교 시험이 없으면 이번 시험의 특징 한 행).
 - next는 5~8개.`+tail;
   // 한 번에 다 쓰면 뒤쪽 항목(시사점 등)이 빠지거나 잘리므로 앞(main)·뒤(main2) 두 번으로 나눠 요청한다
@@ -18575,26 +18643,25 @@ ${exN},
   const want=part==='main2'?(k=>k==='examNames'||!A.includes(k)):(k=>k==='examNames'||A.includes(k));
   return full.split('\n').filter(l=>{ const k=keyOf(l); return !k||want(k); }).join('\n').replace(/,\n\}/,'\n}');
 }
-function eaTrendCleanReportV3(o, q){
+function eaTrendCleanReportV3(o, q, lv){
   const str=v=>String(v==null?'':v).trim();
   const arr=v=>Array.isArray(v)?v:[];
   const rows=(v,maxC,maxR)=>arr(v).slice(0,maxR||60).map(r=>arr(r).slice(0,maxC||10).map(str)).filter(r=>r.length&&r.some(Boolean));
   const strs=(v,n)=>arr(v).slice(0,n||10).map(str).filter(Boolean);
   const exams=strs(o.examNames||q.examNames,6);
-  const msteps=EA_TREND_MSTEPS.map(m=>{ const hit=arr(o.msteps).find(r=>Array.isArray(r)&&str(r[0]).toUpperCase().startsWith(m[0])); return [m[0]+' '+m[1], ...(hit?hit.slice(1,1+Math.max(1,exams.length)).map(str):[])]; });
-  return {v:3, examNames:exams, reportTitle:str(o.title), title:str(o.title), subtitle:str(o.subtitle), basis:str(o.basis),
+  return eaTrendApplyLevels({v:3, examNames:exams, reportTitle:str(o.title), title:str(o.title), subtitle:str(o.subtitle), basis:str(o.basis),
     glanceSub:str(o.glanceSub), glance:arr(o.glance).slice(0,8).map(g=>({lead:str(g&&g.lead), text:str(g&&g.text)})).filter(g=>g.lead||g.text),
     composition:rows(o.composition,8,20), compositionNote:str(o.compositionNote),
     typeDist:rows(o.typeDist,8,30), typeDistNotes:strs(o.typeDistNotes,6),
     points:rows(o.points,4,12), pointsNotes:strs(o.pointsNotes,5),
     metricsSub:str(o.metricsSub), metrics:rows(o.metrics,8,12), metricsNote:str(o.metricsNote),
-    msteps:msteps.some(r=>r.length>1)?msteps:[], mstepsNote:str(o.mstepsNote),
+    msteps:[], mstepsNote:str(o.mstepsNote),
     questions:rows(q.questions,8,80), questionsNote:str(q.questionsNote),
     hard:rows(q.hard,2,10), hardNote:str(q.hardNote),
     methods:rows(q.methods,3,12), methodsSub:str(q.methodsSub),
     commonSub:str(o.commonSub), common:arr(o.common).slice(0,10).map(c=>({label:str(c&&c.label), items:strs(c&&c.items,6)})).filter(c=>c.label||c.items.length),
     next:arr(o.next).slice(0,10).map(g=>({lead:str(g&&g.lead), text:str(g&&g.text)})).filter(g=>g.lead||g.text),
-    appendix:eaTrendApNorm(q.appendix)};
+    appendix:eaTrendApNorm(q.appendix)}, lv);
 }
 // 부록(정답과 해설)을 [{exam, items:[...]}] 모양으로 맞춘다 — AI가 묶음 없이 문항만 나열해 보내기도 하고,
 // 그렇게 저장된 예전 리포트도 있어서 화면에 그릴 때도 이 함수로 한 번 더 정리한다(안 하면 items.length 오류로 탭이 안 열림)
@@ -18605,12 +18672,17 @@ function eaTrendApNorm(v){
   return ap.some(a=>Array.isArray(a.items)) ? ap.filter(a=>Array.isArray(a.items)).slice(0,6).map(g=>({exam:str(g.exam), items:its(g.items)})).filter(g=>g.items.length) : (its(ap).length?[{exam:'', items:its(ap)}]:[]);
 }
 async function eaTrendGenerateV3(d, entries, blocks, count){
-  const run=async part=>{ let last; for(let t=0;t<2;t++){ try{ const extra=t>0?[{type:'text', text:'※ 직전 응답이 JSON이 아니었습니다. 설명·사과·질문 없이 { 로 시작해 } 로 끝나는 JSON 객체 하나만 출력하세요. 자료가 부족해도 거부하지 말고, 확인되지 않는 값은 "(추정)"이나 "—"로 표시한 채 가능한 범위에서 모두 채우세요.'}]:[]; return await eaAiJson([...blocks, {type:'text', text:eaTrendPromptV3(d, entries, count, part)}, ...extra], 14000); }catch(e){ last=e; console.error('기출 분석 리포트 '+part+' 시도 '+(t+1)+' 실패', e); } } throw last; };
+  let lv=null;
+  const run=async part=>{ let last; for(let t=0;t<2;t++){ try{ const extra=t>0?[{type:'text', text:'※ 직전 응답이 JSON이 아니었습니다. 설명·사과·질문 없이 { 로 시작해 } 로 끝나는 JSON 객체 하나만 출력하세요. 자료가 부족해도 거부하지 말고, 확인되지 않는 값은 "(추정)"이나 "—"로 표시한 채 가능한 범위에서 모두 채우세요.'}]:[]; return await eaAiJson([...blocks, {type:'text', text:eaTrendPromptV3(d, entries, count, part, lv)}, ...extra], 14000); }catch(e){ last=e; console.error('기출 분석 리포트 '+part+' 시도 '+(t+1)+' 실패', e); } } throw last; };
+  // 먼저 문항별 유형·배점·변형 단계를 한 번에 확정하고, 그 표를 나머지 요청에 똑같이 넘긴다
+  const fixed=eaTrendLvNorm(await run('levels'));
+  if(!fixed.length||!fixed[fixed.length-1].items.length) throw new Error('이번 시험의 문항을 읽지 못했습니다. 시험지 파일이 올려져 있는지 확인하고 다시 시도해주세요.');
+  lv=fixed;
   // 문항별 분석(길다)과 나머지 항목을 동시에 따로 만든다 — 한 번에 만들면 잘리거나 간추려지기 때문
   const soft=part=>run(part).catch(e=>{ console.error(e); return null; });
   const [o1, o2, q, ap]=await Promise.all([run('main'), soft('main2'), soft('items'), soft('appendix')]);
   const o=Object.assign({}, o2||{}, o1||{}); // 시험 이름(examNames)은 앞부분 것을 쓴다
-  return {v3:true, o, q:Object.assign({}, q||{}, {appendix:(ap&&ap.appendix)||[]}), qFailed:!q, apFailed:!ap};
+  return {v3:true, lv, o, q:Object.assign({}, q||{}, {appendix:(ap&&ap.appendix)||[]}), qFailed:!q, apFailed:!ap};
 }
 // 부록 시험지: 리포트에서 고른 시험마다 내신 분석에 올려둔 시험지 파일. 사진은 그대로, PDF는 쪽마다 그림으로 바꿔 보여준다(한 번 바꾼 건 이 창에서 기억)
 const EA_PAPER_PAGES={}, EA_PAPER_LOADING={};
@@ -18779,7 +18851,7 @@ function eaTrendBuildRecord(d, r, entries){
   const school=(d.school||'').trim()||(entries[0]&&entries[0].school)||'';
   const grade=(d.grade||'').trim()||(entries[0]&&entries[0].grade)||'';
   const title=([school,grade].filter(Boolean).join(' ')+' '+(entries.length?entries.map(e=>e.examTitle||'').filter(Boolean).join(' → '):'')+' 동향 분석').replace(/\s+/g,' ').trim();
-  const rep2=(r&&r.v3)?Object.assign(eaTrendCleanReportV3(r.o, r.q),{qFailed:!!r.qFailed, apFailed:!!r.apFailed}):((r&&r.v2)?eaTrendCleanReportV2(r.o, r.q):null);
+  const rep2=(r&&r.v3)?Object.assign(eaTrendCleanReportV3(r.o, r.q, r.lv),{qFailed:!!r.qFailed, apFailed:!!r.apFailed}):((r&&r.v2)?eaTrendCleanReportV2(r.o, r.q):null);
   const typed='';
   let finalTitle=(rep2&&rep2.reportTitle)||title;
   { const base=finalTitle, taken=new Set(eaTrendActive().map(t=>t.title)); let n=2; while(taken.has(finalTitle)){ finalTitle=base+' ('+n+')'; n++; } }
@@ -19198,7 +19270,7 @@ function bindEaTrendForm(){
   if(aiBtn) aiBtn.onclick=async()=>{
     if(!(d.entryIds||[]).length && !(d.files||[]).length){ alert('비교할 시험을 하나 이상 고르거나, 추가 자료 파일을 올려주세요.'); return; }
     if(!eaAiAskKey(false)) return;
-    const orig=aiBtn.textContent; aiBtn.disabled=true; aiBtn.textContent='⏳ AI가 상세 리포트를 만드는 중... (1~3분)';
+    const orig=aiBtn.textContent; aiBtn.disabled=true; aiBtn.textContent='⏳ AI가 상세 리포트를 만드는 중... (2~4분)';
     try{
       const {r,entries}=await eaTrendGenerate(d);
       const rec=eaTrendBuildRecord(d, r, entries);
