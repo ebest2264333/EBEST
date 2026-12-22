@@ -742,7 +742,8 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .wrt tr>:last-child{border-right:0}.wrt tbody tr:last-child>*,.wrt tbody .wrT{border-bottom:0}
 .wrt .wrT,.wrt .wrN,.wrt .wrB{position:sticky;z-index:2;background:#fff;border-right:2px solid #1f2433;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25}
 .wrt .wrT{left:0;font-weight:800}.wrt .wrN{left:92px}.wrt .wrB{left:220px;font-size:.76rem;font-weight:600;color:#3c4356}
-.wrt tbody .wrT{font-size:.98rem}.wrT small{display:block;font-size:.74rem;font-weight:600;margin-top:3px}
+.wrt tbody .wrT{font-size:.98rem}.wrT small{display:block;font-size:.74rem;font-weight:600;margin-top:2px}
+.wrTs{position:absolute;inset:0;display:flex;flex-direction:column}.wrTs>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 3px}.wrTs>div+div{border-top:1px solid #1f2433}
 .wrt td.wrN{font-weight:700;color:#12151f}
 .wrt th.wrN b{font-size:1.2rem;font-weight:800;color:#12151f}
 .wrEdit{display:block;margin:2px auto 4px;border:1px solid #6366f1;background:#eef0ff;color:#4338ca;border-radius:5px;padding:2px 8px;font-size:.7rem;font-weight:700;cursor:pointer}
@@ -758,7 +759,7 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .wrV em{flex:0 0 100%;font-style:normal;font-size:.68rem;font-weight:700;border-radius:3px;margin-top:2px}
 .wrV em.chg{background:#ffe7c2;color:#8a4300}.wrV em.rd{color:#7c3aed;white-space:normal;word-break:keep-all;line-height:1.2}
 .wrt td.wrMg{position:static;text-align:left;font-size:.76rem;font-weight:800;color:var(--pri);background:var(--pri-bg);padding:4px 10px}
-@media (max-width:760px){.wrt .wrT,.wrt .wrB{position:static}.wrt .wrN{left:0}}
+@media (max-width:760px){.wrt .wrT,.wrt .wrB{position:relative;left:auto;z-index:1}.wrt .wrN{left:0}}
 /* 월별 출결: 부서별 제목 + 같은 폭 2열(날짜가 많은 반은 한 줄 전체) */
 body[data-tab="attend"] .attgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(680px,1fr));gap:14px;align-items:start;margin-bottom:6px}
 body[data-tab="attend"] .attgrid>.ysec.attwide{grid-column:1/-1;justify-self:start;max-width:100%}
@@ -9498,11 +9499,12 @@ function wrxCells(s, d, flow){
 function wrBookShow(b){ return String(b||'').replace(/\s*\((?:19|20)\d{2}\)/g,''); } // 칸이 좁아 "(2022)" 같은 연도는 빼고 보여 준다(마우스를 올리면 전체 이름)
 function wrViewTable(c, guest, guestStu, dates, canEdit, slots){
   const W={t:92,n:128,b:92}, today=todayISO(), pad=Math.max(0,slots-dates.length), cols=dates.length+pad;
-  // 담당 T: 요일마다 다르면 모두 적고, 색은 첫 선생님의 시간표 색
+  // 담당 T: 요일마다 선생님이 다르면 칸을 나눠 각자 시간표 색으로 칠하고, 날짜 머리에도 그 선생님 색 줄을 넣는다
   const duty=[]; dates.forEach(d=>{ const t=teacherByDutyVal(c.academy, wordDutyForDay(c, wdOf(d))); if(!t) return; let o=duty.find(x=>x.t===t); if(!o) duty.push(o={t,wds:[]}); if(!o.wds.includes(wdOf(d))) o.wds.push(wdOf(d)); });
-  const bg=duty.length?ttgTeacherColorHex(c.academy, duty[0].t.name):null, fg=bg&&ttgIsDarkColor(bg)?'#fff':'#12151f';
-  const own=c.students||[], rows=own.length+guestStu.length+(guestStu.length?1:0);
-  const tCell=`<td class="wrT" rowspan="${rows}" style="${bg?`background:${bg};`:''}color:${fg}">${duty.length?duty.map(o=>esc(o.t.name)+(duty.length>1?`<small>${o.wds.join('·')}</small>`:'')).join(''):'<small>미지정</small>'}${duty.length>1?'':`<small>${esc(cdays(c))}</small>`}<small>${own.length+guestStu.length}명</small></td>`;
+  const own=c.students||[], rows=own.length+guestStu.length+(guestStu.length?1:0), cnt=`<small>${own.length+guestStu.length}명</small>`, multi=duty.length>1;
+  const band=(o,i)=>{ const bg=ttgTeacherColorHex(c.academy, o.t.name); return `<div style="${bg?`background:${bg};`:''}color:${bg&&ttgIsDarkColor(bg)?'#fff':'#12151f'}">${esc(o.t.name)}<small>${esc(multi?o.wds.join('·'):cdays(c))}</small>${i===duty.length-1?cnt:''}</div>`; };
+  const tCell=`<td class="wrT" rowspan="${rows}" style="height:${Math.max(1,duty.length)*42+16}px"><div class="wrTs">${duty.length?duty.map(band).join(''):`<div><small>미지정</small><small>${esc(cdays(c))}</small>${cnt}</div>`}</div></td>`;
+  const dBar=d=>{ if(!multi) return ''; const o=duty.find(x=>x.wds.includes(wdOf(d))), bg=o&&ttgTeacherColorHex(c.academy, o.t.name); return bg?` style="box-shadow:inset 0 5px ${bg}" title="담당 ${esc(o.t.name)}"`:''; };
   let first=true;
   const row=(s,cn)=>{
     const st=matchStudentByRosterName(c.academy, s, cn);
@@ -9525,7 +9527,7 @@ function wrViewTable(c, guest, guestStu, dates, canEdit, slots){
     return r+'<td class="wrR wrPad"></td><td class="wrPad"></td>'.repeat(pad)+'</tr>';
   };
   return `<div class="wrbox"><table class="wrt" style="width:calc(${W.t+W.n+W.b}px + ${cols} * var(--wd))"><colgroup><col style="width:${W.t}px"><col style="width:${W.n}px"><col style="width:${W.b}px">${'<col style="width:calc(var(--wd) * .52)"><col style="width:calc(var(--wd) * .48)">'.repeat(cols)}</colgroup>
-    <thead><tr><th class="wrT" rowspan="2">담당 T</th><th class="wrN" rowspan="2"><b>${hl(c.name)}</b> ${bdg(c.academy)}${canEdit?`<button type="button" class="wrEdit" data-wreditclass="${esc(ckey(c))}">✎ 반 전체 수정</button>`:''}</th><th class="wrB" rowspan="2">단어장</th>${dates.map(d=>`<th colspan="2" class="wrD${d===today?' wrNow':''}"><b>${Number(d.slice(8))}</b> ${wdOf(d)}</th>`).join('')}${'<th colspan="2" class="wrD wrPad"></th>'.repeat(pad)}</tr>
+    <thead><tr><th class="wrT" rowspan="2">담당 T</th><th class="wrN" rowspan="2"><b>${hl(c.name)}</b> ${bdg(c.academy)}${canEdit?`<button type="button" class="wrEdit" data-wreditclass="${esc(ckey(c))}">✎ 반 전체 수정</button>`:''}</th><th class="wrB" rowspan="2">단어장</th>${dates.map(d=>`<th colspan="2" class="wrD${d===today?' wrNow':''}"${dBar(d)}><b>${Number(d.slice(8))}</b> ${wdOf(d)}</th>`).join('')}${'<th colspan="2" class="wrD wrPad"></th>'.repeat(pad)}</tr>
     <tr>${dates.map(d=>`<th class="wrS wrR${d===today?' wrNow':''}">범위</th><th class="wrS${d===today?' wrNow':''}">점수</th>`).join('')}${'<th class="wrS wrR wrPad"></th><th class="wrS wrPad"></th>'.repeat(pad)}</tr></thead>
     <tbody>${own.map(s=>row(s,c.name)).join('')}${guestStu.length?`<tr>${first?tCell:''}<td class="wrMg" colspan="${cols*2+2}">🔗 합반 — ${esc(guest.name)} 학생 (${guestStu.length}명)</td></tr>`+(first=false,guestStu.map(s=>row(s,guest.name)).join('')):''}</tbody></table></div>`;
 }
