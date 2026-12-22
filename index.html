@@ -749,8 +749,8 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .wrEdit{display:block;margin:2px auto 4px;border:1px solid #6366f1;background:#eef0ff;color:#4338ca;border-radius:5px;padding:2px 8px;font-size:.7rem;font-weight:700;cursor:pointer}
 .wrFoldBtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;max-width:100%;color:#12151f}
 .wrFoldBtn::before{content:"";flex:none;width:0;height:0;border:5px solid transparent;border-top-color:#5f677b;border-bottom:0}
-.wrBar .wrFoldBtn::before{border:5px solid transparent;border-left-color:#5f677b;border-right:0}
-.wrFoldBtn:hover b{text-decoration:underline}.wrFoldBtn:focus-visible{outline:2px solid #1a73e8;outline-offset:2px;border-radius:3px}
+.wrBar .wrFoldBtn::before,.attdept .wrFoldBtn[aria-expanded="false"]::before{border:5px solid transparent;border-left-color:#5f677b;border-right:0}
+.attdept .wrFoldBtn{padding:4px 8px 4px 0}.attdept .wrFoldBtn:hover,.wrFoldBtn:hover b{text-decoration:underline}.wrFoldBtn:focus-visible{outline:2px solid #1a73e8;outline-offset:2px;border-radius:3px}
 .wrt thead{cursor:pointer}.wrt thead:hover .wrT,.wrt thead:hover .wrN,.wrt thead:hover .wrB{background:#f3f5fb}
 .wrBar{border:2px solid #1f2433;background:#fff}
 .wrBar .wrFoldBtn{display:flex;flex-wrap:wrap;gap:4px 10px;width:100%;min-height:44px;padding:6px 14px;font-size:.8rem;color:#3c4356}
@@ -9523,7 +9523,7 @@ function wrxCells(s, d, flow){
     : `<input class="wrx wrxNum${fail?' wrxFail':''}" data-f="score" type="text" data-wtfield="${cellKey}|score" value="${esc((rec&&rec.score)||'')}" autocomplete="off">`;
   return `<td class="wrxTd" data-wrcell="${cellKey}" title="${esc(wrBookOf(base)||'단어장 없음')}">${tri}${rng}</td><td class="wrxTd" data-wrcell="${cellKey}"><div class="wrxSc">${sc}</div></td>`;
 }
-// 보기용 표(예전 엑셀 모양). 단어장은 이름 옆 칸에만 적고, 중간에 바뀌면 그 아래에 "7일~ 컴플리트 영어"처럼 바뀐 날짜와 새 단어장을 적는다. 수정 중인 반은 아래 renderWordRange0의 입력 표를 쓴다
+// 보기용 표(예전 엑셀 모양). 단어장은 이름 옆 칸에만 적고, 중간에 바뀌면 지금 단어장을 위에 두고 그 아래에 "컴플리트 믹스 ~4일"처럼 이전 단어장과 그걸로 마지막에 시험 본 날을 갈색으로 적는다. 수정 중인 반은 아래 renderWordRange0의 입력 표를 쓴다
 function wrBookShow(b){ return String(b||'').replace(/\s*\((?:19|20)\d{2}\)/g,''); } // 칸이 좁아 "(2022)" 같은 연도는 빼고 보여 준다(마우스를 올리면 전체 이름)
 // 접어 둔 반 목록은 이 브라우저에만 기억한다(다른 선생님 화면에는 영향 없음)
 function wrFoldGet(){ if(!state.wrFold){ let a=[]; try{ a=JSON.parse(localStorage.getItem('wr_fold')||'[]'); }catch(e){} state.wrFold=new Set(Array.isArray(a)?a:[]); } return state.wrFold; }
@@ -9542,11 +9542,13 @@ function wrViewTable(c, guest, guestStu, dates, canEdit, slots, folded){
   const row=(s,cn)=>{
     const st=matchStudentByRosterName(c.academy, s, cn);
     const recs={}; if(st) store.wordTests.forEach(x=>{ if(x.studentId===st.id && !recs[x.date]) recs[x.date]=x; });
-    // 이달 첫 단어장(없으면 지난달에 쓰던 것) — 그 뒤로 달라지면 단어장 칸에 날짜와 함께 덧붙인다
+    // 이달 첫 단어장(없으면 지난달에 쓰던 것)부터 바뀐 순서대로 모은다. last = 그 단어장으로 마지막에 시험 본 날
     const f0=st&&dates.map(d=>recs[d]).find(r=>r&&!r.absent&&r.wordbook), p0=f0||(st&&prevWordTestFor(st.id, dates[0]));
-    const book=p0&&p0.wordbook?wrBookOf(p0):''; let cur=book; const segs=book?[{b:book,t:wrBookShow(book)}]:[];
-    dates.forEach(d=>{ const x=recs[d]; if(!x||x.absent||x.round||!x.wordbook) return; const b=wrBookOf(x); if(!b||b===cur) return; segs.push({b,d:Number(d.slice(8)),t:wrBookShow(b)===wrBookShow(cur)?b:wrBookShow(b)}); cur=b; });
-    let r=`<tr>${first?tCell:''}<td class="wrN">${hl(studentDisplayName(c.academy,s,cn))}</td><td class="wrB" title="${esc(segs.map(g=>(g.d?g.d+'일~ ':'')+g.b).join(' → '))}">${segs.map(g=>g.d?`<div class="chg"><b>${g.d}일~</b> ${esc(g.t)}</div>`:`<div>${esc(g.t)}</div>`).join('')}</td>`; first=false;
+    const book=p0&&p0.wordbook?wrBookOf(p0):''; const segs=book?[{b:book,last:p0.date}]:[];
+    dates.forEach(d=>{ const x=recs[d]; if(!x||x.absent||x.round||!x.wordbook) return; const b=wrBookOf(x); if(!b) return; const g=segs[segs.length-1]; if(g&&g.b===b) g.last=d; else segs.push({b,last:d}); });
+    // 연도만 다른 단어장끼리 바뀌었으면 구별되게 연도까지 적는다
+    const bookT=g=>segs.some(o=>o.b!==g.b&&wrBookShow(o.b)===wrBookShow(g.b))?g.b:wrBookShow(g.b), till=g=>`~${Number(g.last.slice(8))}일`, now=segs[segs.length-1], old=segs.slice(0,-1).reverse();
+    let r=`<tr>${first?tCell:''}<td class="wrN">${hl(studentDisplayName(c.academy,s,cn))}</td><td class="wrB" title="${esc(segs.map(g=>g.b+(g===now?'':' '+till(g))).join(' → '))}">${now?`<div>${esc(bookT(now))}</div>`:''}${old.map(g=>`<div class="chg">${esc(bookT(g))} <b>${till(g)}</b></div>`).join('')}</td>`; first=false;
     dates.forEach(d=>{
       const rec=recs[d], now=d===today?' wrNow':'';
       if(!rec){ r+=`<td class="wrR${now}"></td><td class="${now.trim()}"></td>`; return; }
@@ -9590,7 +9592,7 @@ function renderWordRange0(list){
     const canEditSomeDate = admin || (lt && dates.some(d=>wordDutyForDay(c, wdOf(d))===lt.t.id));
     const classEditOpen = state.wrEditClass===k;
     const dept=classDeptGuess(c)||'';
-    if(dept!==lastDept){ lastDept=dept; if(dept) h+=`<div class="attdept">${esc(dept)}</div>`; }
+    if(dept!==lastDept){ lastDept=dept; if(dept) h+=`<div class="attdept"><button type="button" class="wrFoldBtn" data-wrfolddept="1">${esc(dept)}</button></div>`; }
     if(!classEditOpen){ h+=wrViewTable(c, guest, guestStu, dates, canEditSomeDate, slots, !q0 && wrFoldGet().has(k)); return; }
     h+=`<details class="ysec" open><summary style="cursor:pointer;padding:10px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:1.02rem">${hl(c.name)}</b> ${bdg(c.academy)}
       <span style="font-size:.75rem;font-weight:400;color:var(--sub)">${esc(cdays(c))} · ${(c.students||[]).length+guestStu.length}명${guest?' (🔗 '+esc(guest.name)+' 합반 '+guestStu.length+'명 포함)':''}${wdName?' · 📖 단어시험 담당: '+esc(wdName):''}</span>
@@ -9681,6 +9683,17 @@ function bindWordRange(){
     const f=wrFoldGet(), k=b.dataset.wrfold; if(b.getAttribute('aria-expanded')==='true') f.add(k); else f.delete(k);
     wrFoldSave(); render(true);
     const n=[...document.querySelectorAll('#view [data-wrfold]')].find(x=>x.dataset.wrfold===k); if(n) n.focus({preventScroll:true});
+  });
+  // 부서 제목(초등·중등·고등): 하나라도 펼쳐져 있으면 그 부서 반을 모두 접고, 다 접혀 있으면 모두 펼친다
+  v.querySelectorAll('[data-wrfolddept]').forEach((b,i)=>{
+    const own=[]; for(let n=b.parentElement.nextElementSibling; n && !n.classList.contains('attdept'); n=n.nextElementSibling) own.push(...n.querySelectorAll('[data-wrfold]'));
+    const anyOpen=own.some(x=>x.getAttribute('aria-expanded')==='true');
+    b.setAttribute('aria-expanded', String(anyOpen)); b.title=anyOpen?'이 부서 반 모두 접기':'이 부서 반 모두 펼치기';
+    b.onclick=()=>{
+      const f=wrFoldGet(); own.forEach(x=>anyOpen?f.add(x.dataset.wrfold):f.delete(x.dataset.wrfold));
+      wrFoldSave(); render(true);
+      const n=document.querySelectorAll('#view [data-wrfolddept]')[i]; if(n) n.focus({preventScroll:true});
+    };
   });
   // 표 맨 윗줄(담당 T·반 이름·단어장·날짜) 어디를 눌러도 접힌다 — [반 전체 수정] 버튼만 예외
   v.querySelectorAll('.wrt thead').forEach(h=>h.onclick=e=>{ if(e.target.closest('button')) return; const b=h.querySelector('[data-wrfold]'); if(b) b.click(); });
