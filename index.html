@@ -730,17 +730,31 @@ body[data-tab="today"] .ohw .b i{background:var(--pri)}
 .attgrid{align-items:stretch}
 body[data-tab="attend"] .attgrid{align-items:stretch}
 .attgrid>details.ysec{align-self:stretch}
-/* 📅 단어 범위: 반 박스 폭·날짜 칸 폭을 모두 같게 (기록이 있는 날만 넓어지지 않게 단어장 이름은 칸 안에서 줄바꿈) */
-.wrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,780px),1fr))}
-.wrgrid>.ysec.attwide{grid-column:1/-1}
-.wrgrid>details.ysec:not([open]){align-self:start}
-.wrgrid .atable.wrEven{table-layout:fixed;width:100%}
-.wrEven th:first-child{width:112px}
-.wrEven td{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:6px 2px;line-height:1.3}
-.atable.wrEven td.nm{min-width:0;padding:6px}
-.wrEven .wrSc{white-space:nowrap}
-.wrgrid .attwrap{container-type:inline-size}
-@container (max-width:900px){.wrEven .wrIc{display:none}} /* 칸이 좁을 땐 점수 앞 그림을 빼서 점수가 한 줄에 들어가게 */
+/* 📅 단어 범위 표(예전 엑셀 모양): 담당 T 색 칸 · 큰 반 이름 · 학생 한 줄. 칸 너비는 모든 반이 같고, 화면보다 길면 표 아래 가로 스크롤 */
+.wrlist{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.wrlist>*{max-width:100%;min-width:0;margin:0}
+.wrlist>.attdept{margin:8px 0 -6px}
+.wrbox{border:2px solid #1f2433;background:#fff;overflow-x:auto}
+.wrt{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:.82rem;font-variant-numeric:tabular-nums}
+.wrt th,.wrt td{padding:0 3px;height:30px;text-align:center;vertical-align:middle;border:0;border-right:1.5px solid #9aa2b4;border-bottom:1px solid #d9dde7;white-space:nowrap;letter-spacing:0;text-transform:none}
+.wrt thead th{height:42px;padding:5px 3px;border-bottom:2px solid #1f2433;background:#fff;font-size:.76rem;font-weight:600;color:#3c4356}
+.wrt tr>:last-child{border-right:0}.wrt tbody tr:last-child>*,.wrt tbody .wrT{border-bottom:0}
+.wrt .wrT,.wrt .wrN,.wrt .wrB{position:sticky;z-index:2;background:#fff;border-right:2px solid #1f2433;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25}
+.wrt .wrT{left:0;font-weight:800}.wrt .wrN{left:92px}.wrt .wrB{left:220px;font-size:.76rem;font-weight:600;color:#3c4356}
+.wrt tbody .wrT{font-size:.98rem}.wrT small{display:block;font-size:.74rem;font-weight:600;margin-top:3px}
+.wrt td.wrN{font-weight:700;color:#12151f}
+.wrt th.wrN b{font-size:1.2rem;font-weight:800;color:#12151f}
+.wrEdit{display:block;margin:2px auto 4px;border:1px solid #6366f1;background:#eef0ff;color:#4338ca;border-radius:5px;padding:2px 8px;font-size:.7rem;font-weight:700;cursor:pointer}
+.wrD b{font-size:1rem;color:#12151f}
+.wrt .wrNow{background:#eef4ff}
+.wrt td.wrAbs{background:#e6e8ee;color:#4b5263;font-weight:700}
+.wrV{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 5px;line-height:1.35}
+.wrV b{color:#12151f;white-space:normal;overflow-wrap:anywhere}
+.wrV i{font-style:normal;font-size:.76rem;font-weight:600;color:#5b32c4}.wrV i.bad{color:#c21f1f;font-weight:800}
+.wrV em{flex:0 0 100%;font-style:normal;font-size:.68rem;font-weight:700;border-radius:3px;margin-top:2px}
+.wrV em.chg{background:#ffe7c2;color:#8a4300}.wrV em.rd{color:#7c3aed;white-space:normal;word-break:keep-all;line-height:1.2}
+.wrt td.wrMg{position:static;text-align:left;font-size:.76rem;font-weight:800;color:var(--pri);background:var(--pri-bg);padding:4px 10px}
+@media (max-width:760px){.wrt .wrT,.wrt .wrB{position:static}.wrt .wrN{left:0}}
 /* 월별 출결: 부서별 제목 + 같은 폭 2열(날짜가 많은 반은 한 줄 전체) */
 body[data-tab="attend"] .attgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(680px,1fr));gap:14px;align-items:start;margin-bottom:6px}
 body[data-tab="attend"] .attgrid>.ysec.attwide{grid-column:1/-1;justify-self:start;max-width:100%}
@@ -9476,11 +9490,44 @@ function wrxCells(s, d, flow){
     : `<input class="wrx wrxNum${fail?' wrxFail':''}" data-f="score" type="text" data-wtfield="${cellKey}|score" value="${esc((rec&&rec.score)||'')}" autocomplete="off">`;
   return `<td class="wrxTd" data-wrcell="${cellKey}" title="${esc(wrBookOf(base)||'단어장 없음')}">${tri}${rng}</td><td class="wrxTd" data-wrcell="${cellKey}"><div class="wrxSc">${sc}</div></td>`;
 }
+// 보기용 표(예전 엑셀 모양). 단어장은 이름 옆에 한 번만 적고, 바뀐 날에만 그 칸에 주황색으로 적는다. 수정 중인 반은 아래 renderWordRange0의 입력 표를 쓴다
+function wrBookShow(b){ return String(b||'').replace(/\s*\((?:19|20)\d{2}\)/g,''); } // 칸이 좁아 "(2022)" 같은 연도는 빼고 보여 준다(마우스를 올리면 전체 이름)
+function wrViewTable(c, guest, guestStu, dates, canEdit){
+  const W={t:92,n:128,b:92,d:94}, today=todayISO();
+  // 담당 T: 요일마다 다르면 모두 적고, 색은 첫 선생님의 시간표 색
+  const duty=[]; dates.forEach(d=>{ const t=teacherByDutyVal(c.academy, wordDutyForDay(c, wdOf(d))); if(!t) return; let o=duty.find(x=>x.t===t); if(!o) duty.push(o={t,wds:[]}); if(!o.wds.includes(wdOf(d))) o.wds.push(wdOf(d)); });
+  const bg=duty.length?ttgTeacherColorHex(c.academy, duty[0].t.name):null, fg=bg&&ttgIsDarkColor(bg)?'#fff':'#12151f';
+  const own=c.students||[], rows=own.length+guestStu.length+(guestStu.length?1:0);
+  const tCell=`<td class="wrT" rowspan="${rows}" style="${bg?`background:${bg};`:''}color:${fg}">${duty.length?duty.map(o=>esc(o.t.name)+(duty.length>1?`<small>${o.wds.join('·')}</small>`:'')).join(''):'<small>미지정</small>'}${duty.length>1?'':`<small>${esc(cdays(c))}</small>`}<small>${own.length+guestStu.length}명</small></td>`;
+  let first=true;
+  const row=(s,cn)=>{
+    const st=matchStudentByRosterName(c.academy, s, cn);
+    const recs={}; if(st) store.wordTests.forEach(x=>{ if(x.studentId===st.id && !recs[x.date]) recs[x.date]=x; });
+    // 이달 첫 단어장(없으면 지난달에 쓰던 것) — 그 뒤로 달라진 날만 칸에 표시
+    const f0=st&&dates.map(d=>recs[d]).find(r=>r&&!r.absent&&r.wordbook), p0=f0||(st&&prevWordTestFor(st.id, dates[0]));
+    const book=p0&&p0.wordbook?wrBookOf(p0):''; let cur=book;
+    let r=`<tr>${first?tCell:''}<td class="wrN">${hl(studentDisplayName(c.academy,s,cn))}</td><td class="wrB" title="${esc(book)}">${esc(wrBookShow(book))}</td>`; first=false;
+    dates.forEach(d=>{
+      const rec=recs[d], now=d===today?' wrNow':'';
+      if(!rec){ r+=`<td class="${now.trim()}"></td>`; return; }
+      if(rec.absent){ r+='<td class="wrAbs">미응시</td>'; return; }
+      const b=rec.wordbook?wrBookOf(rec):'', mock=rec.round&&rec.round!=='내신단어', sc=rec.round?(rec.mockScore||rec.score):rec.score;
+      let tag='';
+      if(rec.round) tag=`<em class="rd">${esc(rec.round)}${mock?'회':''}${!mock&&rec.wordbook?' · '+esc(wrBookShow(wbShort(rec.wordbook))):''}</em>`;
+      else if(b&&b!==cur){ tag=`<em class="chg" title="단어장 바뀜: ${esc(b)}">${esc(wrBookShow(b)===wrBookShow(cur)?b:wrBookShow(b))}</em>`; cur=b; }
+      r+=`<td class="${now.trim()}"${b?` title="${esc(b)}"`:''}><div class="wrV">${tag}${rec.range&&!mock?`<b>${esc(rec.range)}</b>`:''}${sc?`<i class="${rec.retestNeeded?'bad':''}">${esc(sc)}</i>`:''}</div></td>`;
+    });
+    return r+'</tr>';
+  };
+  return `<div class="wrbox"><table class="wrt" style="width:${W.t+W.n+W.b+dates.length*W.d}px"><colgroup><col style="width:${W.t}px"><col style="width:${W.n}px"><col style="width:${W.b}px">${dates.map(()=>`<col style="width:${W.d}px">`).join('')}</colgroup>
+    <thead><tr><th class="wrT">담당 T</th><th class="wrN"><b>${hl(c.name)}</b> ${bdg(c.academy)}${canEdit?`<button type="button" class="wrEdit" data-wreditclass="${esc(ckey(c))}">✎ 반 전체 수정</button>`:''}</th><th class="wrB">단어장</th>${dates.map(d=>`<th class="wrD${d===today?' wrNow':''}"><b>${Number(d.slice(8))}</b> ${wdOf(d)}</th>`).join('')}</tr></thead>
+    <tbody>${own.map(s=>row(s,c.name)).join('')}${guestStu.length?`<tr>${first?tCell:''}<td class="wrMg" colspan="${dates.length+2}">🔗 합반 — ${esc(guest.name)} 학생 (${guestStu.length}명)</td></tr>`+(first=false,guestStu.map(s=>row(s,guest.name)).join('')):''}</tbody></table></div>`;
+}
 function renderWordRange0(list){
   let h=`<div class="todaybar"><span class="wd">${mLabel(state.month)} 단어 범위</span>
     <span style="font-size:.76rem;color:var(--sub)">반별로 그날 시험 본 단어장·유형·범위를 한눈에 확인합니다. 결석 처리된 날은 자동으로 "미응시"로 표시됩니다.</span></div>`;
   let any=false;
-  h+='<div class="attgrid wrgrid">'; // 반 카드 폭은 모두 같게, 수업일이 많은 반과 수정 중인 반만 한 줄 전체를 쓴다
+  h+='<div class="wrlist">'; let lastDept=null;
   const shownNames=new Set(list.map(x=>x.name));
   list.forEach(c=>{
     // 🔗 합반 짝 반(자기 과목·요일이 없는 반)은 주 반 표 안에 같이 나온다 (출결부와 같은 방식)
@@ -9498,7 +9545,10 @@ function renderWordRange0(list){
     // (담당 요일이 날짜별로 다를 수 있어서, 버튼을 누른 뒤에도 실제 편집 가능 여부는 각 칸에서 요일별로 다시 확인한다)
     const canEditSomeDate = admin || (lt && dates.some(d=>wordDutyForDay(c, wdOf(d))===lt.t.id));
     const classEditOpen = state.wrEditClass===k;
-    h+=`<details class="ysec${dates.length>14||classEditOpen?' attwide':''}" open><summary style="cursor:pointer;padding:10px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:1.02rem">${hl(c.name)}</b> ${bdg(c.academy)}
+    const dept=classDeptGuess(c)||'';
+    if(dept!==lastDept){ lastDept=dept; if(dept) h+=`<div class="attdept">${esc(dept)}</div>`; }
+    if(!classEditOpen){ h+=wrViewTable(c, guest, guestStu, dates, canEditSomeDate); return; }
+    h+=`<details class="ysec" open><summary style="cursor:pointer;padding:10px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:1.02rem">${hl(c.name)}</b> ${bdg(c.academy)}
       <span style="font-size:.75rem;font-weight:400;color:var(--sub)">${esc(cdays(c))} · ${(c.students||[]).length+guestStu.length}명${guest?' (🔗 '+esc(guest.name)+' 합반 '+guestStu.length+'명 포함)':''}${wdName?' · 📖 단어시험 담당: '+esc(wdName):''}</span>
       ${canEditSomeDate?(classEditOpen?`<button type="button" data-wrcloseclass="1" style="flex:none;border:1px solid var(--line);background:#fff;color:#5a6478;border-radius:6px;padding:3px 9px;font-size:.74rem;font-weight:700;cursor:pointer">✕ 수정 종료</button>`:`<button type="button" data-wreditclass="${esc(k)}" style="flex:none;border:1px solid #6366f1;background:#eef0ff;color:#4338ca;border-radius:6px;padding:3px 9px;font-size:.74rem;font-weight:700;cursor:pointer">✎ 반 전체 수정</button>`):''}
       </summary>
@@ -9509,7 +9559,7 @@ function renderWordRange0(list){
     const xlClass = classEditOpen && rowsFor.some(({s,cn,sep})=>{ if(sep) return false; const r=matchStudentByRosterName(c.academy, s, cn); return r && wrIsExcelCell(r); });
     h+= xlClass
       ? `<div class="attwrap"><table class="atable wrxTable"><thead><tr><th rowspan="2">학생</th>${dates.map(d=>`<th colspan="2">${Number(d.slice(8))}일 ${wdOf(d)}</th>`).join('')}</tr><tr>${dates.map(()=>`<th class="wrxSub">범위</th><th class="wrxSub">맞은 개수</th>`).join('')}</tr></thead><tbody>`
-      : `<div class="attwrap"><table class="atable${classEditOpen?'':' wrEven'}"${classEditOpen?'':` style="min-width:${112+dates.length*48}px"`}><thead><tr><th>학생</th>${dates.map(d=>`<th>${Number(d.slice(8))}일<br>${wdOf(d)}</th>`).join('')}</tr></thead><tbody>`;
+      : `<div class="attwrap"><table class="atable"><thead><tr><th>학생</th>${dates.map(d=>`<th>${Number(d.slice(8))}일<br>${wdOf(d)}</th>`).join('')}</tr></thead><tbody>`;
     rowsFor.forEach(({s,cn,sep})=>{
       if(sep){ h+=`<tr><td colspan="${dates.length*(xlClass?2:1)+1}" class="attmerge">🔗 합반 — ${esc(guest.name)} 학생 (${guestStu.length}명)</td></tr>`; return; }
       const stRec=matchStudentByRosterName(c.academy, s, cn);
@@ -9528,10 +9578,10 @@ function renderWordRange0(list){
             // 남긴 옛날 단어장 기록은 그 자체는 그대로 단어장 기록이므로 건드리지 않고 원래 형식대로 보여준다
             const mockScoreShown=rec.mockScore||rec.score;
             const nsWb=rec.round==='내신단어'?wbShort(rec.wordbook):'';
-            cell=`<span style="font-size:.7rem;color:#7c3aed;font-weight:800">🎓 ${esc(rec.round)}${rec.round==='내신단어'?'':'회'}${nsWb?' · '+esc(nsWb):''}</span>${rec.round==='내신단어'&&rec.range?`<br><b style="font-size:.74rem">${esc(rec.range)}</b>`:''}${mockScoreShown?`<br><span class="wrSc" style="font-size:.72rem;color:#7c3aed;font-weight:800"><span class="wrIc">📊 </span>${esc(mockScoreShown)}</span>`:''}`;
+            cell=`<span style="font-size:.7rem;color:#7c3aed;font-weight:800">🎓 ${esc(rec.round)}${rec.round==='내신단어'?'':'회'}${nsWb?' · '+esc(nsWb):''}</span>${rec.round==='내신단어'&&rec.range?`<br><b style="font-size:.74rem">${esc(rec.range)}</b>`:''}${mockScoreShown?`<br><span style="font-size:.72rem;color:#7c3aed;font-weight:800">📊 ${esc(mockScoreShown)}</span>`:''}`;
           } else {
             const wbTxt=[wbShort(rec.wordbook),String(rec.wordbook||'').includes('내신')?'':rec.lang].filter(Boolean).join(' ');
-            cell=`<span style="font-size:.7rem;color:var(--sub)">${esc(wbTxt)}</span>${rec.range?`<br><b style="font-size:.74rem">${esc(rec.range)}</b>`:''}${rec.score?`<br><span class="wrSc" style="font-size:.72rem;color:#7c3aed;font-weight:800"><span class="wrIc">📊 </span>${esc(rec.score)}</span>`:''}`;
+            cell=`<span style="font-size:.7rem;color:var(--sub)">${esc(wbTxt)}</span>${rec.range?`<br><b style="font-size:.74rem">${esc(rec.range)}</b>`:''}${rec.score?`<br><span style="font-size:.72rem;color:#7c3aed;font-weight:800">📊 ${esc(rec.score)}</span>`:''}`;
           }
         }
         // 관리자거나, 그 날짜(요일 기준) 이 반의 단어시험 담당으로 지정된 선생님이면서 "반 전체 수정"이 켜져 있으면 그 칸을 편집칸으로 보여준다.
@@ -9546,7 +9596,7 @@ function renderWordRange0(list){
           row+=`<td colspan="2" style="min-width:${isOpen?170:56}px${rowXl&&!isOpen?';background:#fafbfc':''}">${inner}</td>`; return;
         }
         const cellHtml = isOpen ? `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:flex-start">${wtFieldsFor(stRec, d)}</div>` : cell;
-        row+=`<td${classEditOpen?` style="min-width:${isOpen?170:56}px"`:''}>${cellHtml}</td>`;
+        row+=`<td style="min-width:${isOpen?170:56}px">${cellHtml}</td>`;
       });
       row+='</tr>';
       h+=row;
