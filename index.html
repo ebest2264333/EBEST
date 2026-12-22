@@ -732,7 +732,7 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .attgrid>details.ysec{align-self:stretch}
 /* 📅 단어 범위 표(예전 엑셀 모양): 담당 T 색 칸 · 큰 반 이름 · 학생 한 줄. 박스 길이와 날짜 칸 너비는 모든 반이 같고(수업일이 적은 반은 빈 칸으로 채움), 화면보다 길면 표 아래 가로 스크롤 */
 .wrwrap{container-type:inline-size}
-.wrlist{display:flex;flex-direction:column;gap:16px;--wd:max(110px,calc((100cqw - 344px) / var(--slots,14)))} /* 날짜 칸 너비 = (전체 폭 - 테두리·담당·이름·단어장) ÷ 칸 수, 최소 110px. 한 날짜는 범위|점수 두 칸 */
+.wrlist{display:flex;flex-direction:column;gap:16px;--wd:max(164px,calc((100cqw - 358px) / var(--slots,14)))} /* 날짜 칸 너비 = (전체 폭 - 테두리·담당·이름·단어장) ÷ 칸 수, 최소 164px. 한 날짜는 범위|점수 두 칸 */
 .wrlist>*{max-width:100%;min-width:0;margin:0}
 .wrlist>.attdept{margin:8px 0 -6px}
 .wrbox{border:2px solid #1f2433;background:#fff;overflow-x:auto}
@@ -751,6 +751,7 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .wrFoldBtn::before{content:"";flex:none;width:0;height:0;border:5px solid transparent;border-top-color:#5f677b;border-bottom:0}
 .wrBar .wrFoldBtn::before{border:5px solid transparent;border-left-color:#5f677b;border-right:0}
 .wrFoldBtn:hover b{text-decoration:underline}.wrFoldBtn:focus-visible{outline:2px solid #1a73e8;outline-offset:2px;border-radius:3px}
+.wrt thead{cursor:pointer}.wrt thead:hover .wrT,.wrt thead:hover .wrN,.wrt thead:hover .wrB{background:#f3f5fb}
 .wrBar{border:2px solid #1f2433;background:#fff}
 .wrBar .wrFoldBtn{display:flex;flex-wrap:wrap;gap:4px 10px;width:100%;min-height:44px;padding:6px 14px;font-size:.8rem;color:#3c4356}
 .wrBar .wrFoldBtn b{font-size:1.1rem;font-weight:800;color:#12151f}
@@ -9528,7 +9529,7 @@ function wrBookShow(b){ return String(b||'').replace(/\s*\((?:19|20)\d{2}\)/g,''
 function wrFoldGet(){ if(!state.wrFold){ let a=[]; try{ a=JSON.parse(localStorage.getItem('wr_fold')||'[]'); }catch(e){} state.wrFold=new Set(Array.isArray(a)?a:[]); } return state.wrFold; }
 function wrFoldSave(){ try{ localStorage.setItem('wr_fold', JSON.stringify([...wrFoldGet()])); }catch(e){} }
 function wrViewTable(c, guest, guestStu, dates, canEdit, slots, folded){
-  const W={t:92,n:128,b:120}, today=todayISO(), pad=Math.max(0,slots-dates.length), cols=dates.length+pad;
+  const W={t:92,n:128,b:134}, today=todayISO(), pad=Math.max(0,slots-dates.length), cols=dates.length+pad;
   // 담당 T: 요일마다 선생님이 다르면 칸을 나눠 각자 시간표 색으로 칠하고, 날짜 머리에도 그 선생님 색 줄을 넣는다
   const duty=[]; dates.forEach(d=>{ const t=teacherByDutyVal(c.academy, wordDutyForDay(c, wdOf(d))); if(!t) return; let o=duty.find(x=>x.t===t); if(!o) duty.push(o={t,wds:[]}); if(!o.wds.includes(wdOf(d))) o.wds.push(wdOf(d)); });
   const own=c.students||[], rows=own.length+guestStu.length+(guestStu.length?1:0), cnt=`<small>${own.length+guestStu.length}명</small>`, multi=duty.length>1;
@@ -9681,6 +9682,8 @@ function bindWordRange(){
     wrFoldSave(); render(true);
     const n=[...document.querySelectorAll('#view [data-wrfold]')].find(x=>x.dataset.wrfold===k); if(n) n.focus({preventScroll:true});
   });
+  // 표 맨 윗줄(담당 T·반 이름·단어장·날짜) 어디를 눌러도 접힌다 — [반 전체 수정] 버튼만 예외
+  v.querySelectorAll('.wrt thead').forEach(h=>h.onclick=e=>{ if(e.target.closest('button')) return; const b=h.querySelector('[data-wrfold]'); if(b) b.click(); });
   v.querySelectorAll('[data-wrfoldall]').forEach(b=>b.onclick=()=>{
     const f=wrFoldGet(), on=b.dataset.wrfoldall==='1'; v.querySelectorAll('[data-wrfold]').forEach(x=>on?f.add(x.dataset.wrfold):f.delete(x.dataset.wrfold));
     wrFoldSave(); render(true);
