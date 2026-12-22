@@ -732,7 +732,7 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .attgrid>details.ysec{align-self:stretch}
 /* 📅 단어 범위 표(예전 엑셀 모양): 담당 T 색 칸 · 큰 반 이름 · 학생 한 줄. 박스 길이와 날짜 칸 너비는 모든 반이 같고(수업일이 적은 반은 빈 칸으로 채움), 화면보다 길면 표 아래 가로 스크롤 */
 .wrwrap{container-type:inline-size}
-.wrlist{display:flex;flex-direction:column;gap:16px;--wd:max(110px,calc((100cqw - 316px) / var(--slots,14)))} /* 날짜 칸 너비 = (전체 폭 - 테두리·담당·이름·단어장) ÷ 칸 수, 최소 110px. 한 날짜는 범위|점수 두 칸 */
+.wrlist{display:flex;flex-direction:column;gap:16px;--wd:max(110px,calc((100cqw - 344px) / var(--slots,14)))} /* 날짜 칸 너비 = (전체 폭 - 테두리·담당·이름·단어장) ÷ 칸 수, 최소 110px. 한 날짜는 범위|점수 두 칸 */
 .wrlist>*{max-width:100%;min-width:0;margin:0}
 .wrlist>.attdept{margin:8px 0 -6px}
 .wrbox{border:2px solid #1f2433;background:#fff;overflow-x:auto}
@@ -741,12 +741,21 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .wrt thead th{height:42px;padding:5px 3px;border-bottom:2px solid #1f2433;background:#fff;font-size:.76rem;font-weight:600;color:#3c4356}
 .wrt tr>:last-child{border-right:0}.wrt tbody tr:last-child>*,.wrt tbody .wrT{border-bottom:0}
 .wrt .wrT,.wrt .wrN,.wrt .wrB{position:sticky;z-index:2;background:#fff;border-right:2px solid #1f2433;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25}
-.wrt .wrT{left:0;font-weight:800}.wrt .wrN{left:92px}.wrt .wrB{left:220px;font-size:.76rem;font-weight:600;color:#3c4356}
+.wrt .wrT{left:0;font-weight:800}.wrt .wrN{left:92px}.wrt .wrB{left:220px;padding:3px;font-size:.76rem;font-weight:600;color:#3c4356}
 .wrt tbody .wrT{font-size:.98rem}.wrT small{display:block;font-size:.74rem;font-weight:600;margin-top:2px}
 .wrTs{position:absolute;inset:0;display:flex;flex-direction:column}.wrTs>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 3px}.wrTs>div+div{border-top:1px solid #1f2433}
 .wrt td.wrN{font-weight:700;color:#12151f}
 .wrt th.wrN b{font-size:1.2rem;font-weight:800;color:#12151f}
 .wrEdit{display:block;margin:2px auto 4px;border:1px solid #6366f1;background:#eef0ff;color:#4338ca;border-radius:5px;padding:2px 8px;font-size:.7rem;font-weight:700;cursor:pointer}
+.wrFoldBtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;max-width:100%;color:#12151f}
+.wrFoldBtn::before{content:"";flex:none;width:0;height:0;border:5px solid transparent;border-top-color:#5f677b;border-bottom:0}
+.wrBar .wrFoldBtn::before{border:5px solid transparent;border-left-color:#5f677b;border-right:0}
+.wrFoldBtn:hover b{text-decoration:underline}.wrFoldBtn:focus-visible{outline:2px solid #1a73e8;outline-offset:2px;border-radius:3px}
+.wrBar{border:2px solid #1f2433;background:#fff}
+.wrBar .wrFoldBtn{display:flex;flex-wrap:wrap;gap:4px 10px;width:100%;min-height:44px;padding:6px 14px;font-size:.8rem;color:#3c4356}
+.wrBar .wrFoldBtn b{font-size:1.1rem;font-weight:800;color:#12151f}
+.wrChip{border-radius:4px;padding:2px 9px;font-weight:800;border:1px solid rgba(0,0,0,.12)}
+.wrAll{margin-left:auto;display:flex;gap:6px}
 .wrD b{font-size:1rem;color:#12151f}
 .wrt .wrR{border-right:1px solid #dfe3ec}
 .wrt thead .wrD{height:32px;border-bottom:1px solid #dfe3ec}.wrt thead .wrS{height:20px;padding:0;font-size:.68rem;font-weight:500;color:#5f677b}
@@ -757,7 +766,7 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .wrV b{color:#12151f;white-space:normal;overflow-wrap:anywhere}
 .wrV i{font-style:normal;font-size:.76rem;font-weight:600;color:#5b32c4}.wrV i.bad{color:#c21f1f;font-weight:800}
 .wrV em{flex:0 0 100%;font-style:normal;font-size:.68rem;font-weight:700;border-radius:3px;margin-top:2px}
-.wrV em.chg{background:#ffe7c2;color:#8a4300}.wrV em.rd{color:#7c3aed;white-space:normal;word-break:keep-all;line-height:1.2}
+.wrB .chg{margin-top:2px;padding:1px 2px;border-radius:3px;background:#ffe7c2;color:#8a4300;font-size:.7rem}.wrV em.rd{color:#7c3aed;white-space:normal;word-break:keep-all;line-height:1.2}
 .wrt td.wrMg{position:static;text-align:left;font-size:.76rem;font-weight:800;color:var(--pri);background:var(--pri-bg);padding:4px 10px}
 @media (max-width:760px){.wrt .wrT,.wrt .wrB{position:relative;left:auto;z-index:1}.wrt .wrN{left:0}}
 /* 월별 출결: 부서별 제목 + 같은 폭 2열(날짜가 많은 반은 한 줄 전체) */
@@ -9513,24 +9522,30 @@ function wrxCells(s, d, flow){
     : `<input class="wrx wrxNum${fail?' wrxFail':''}" data-f="score" type="text" data-wtfield="${cellKey}|score" value="${esc((rec&&rec.score)||'')}" autocomplete="off">`;
   return `<td class="wrxTd" data-wrcell="${cellKey}" title="${esc(wrBookOf(base)||'단어장 없음')}">${tri}${rng}</td><td class="wrxTd" data-wrcell="${cellKey}"><div class="wrxSc">${sc}</div></td>`;
 }
-// 보기용 표(예전 엑셀 모양). 단어장은 이름 옆에 한 번만 적고, 바뀐 날에만 그 칸에 주황색으로 적는다. 수정 중인 반은 아래 renderWordRange0의 입력 표를 쓴다
+// 보기용 표(예전 엑셀 모양). 단어장은 이름 옆 칸에만 적고, 중간에 바뀌면 그 아래에 "7일~ 컴플리트 영어"처럼 바뀐 날짜와 새 단어장을 적는다. 수정 중인 반은 아래 renderWordRange0의 입력 표를 쓴다
 function wrBookShow(b){ return String(b||'').replace(/\s*\((?:19|20)\d{2}\)/g,''); } // 칸이 좁아 "(2022)" 같은 연도는 빼고 보여 준다(마우스를 올리면 전체 이름)
-function wrViewTable(c, guest, guestStu, dates, canEdit, slots){
-  const W={t:92,n:128,b:92}, today=todayISO(), pad=Math.max(0,slots-dates.length), cols=dates.length+pad;
+// 접어 둔 반 목록은 이 브라우저에만 기억한다(다른 선생님 화면에는 영향 없음)
+function wrFoldGet(){ if(!state.wrFold){ let a=[]; try{ a=JSON.parse(localStorage.getItem('wr_fold')||'[]'); }catch(e){} state.wrFold=new Set(Array.isArray(a)?a:[]); } return state.wrFold; }
+function wrFoldSave(){ try{ localStorage.setItem('wr_fold', JSON.stringify([...wrFoldGet()])); }catch(e){} }
+function wrViewTable(c, guest, guestStu, dates, canEdit, slots, folded){
+  const W={t:92,n:128,b:120}, today=todayISO(), pad=Math.max(0,slots-dates.length), cols=dates.length+pad;
   // 담당 T: 요일마다 선생님이 다르면 칸을 나눠 각자 시간표 색으로 칠하고, 날짜 머리에도 그 선생님 색 줄을 넣는다
   const duty=[]; dates.forEach(d=>{ const t=teacherByDutyVal(c.academy, wordDutyForDay(c, wdOf(d))); if(!t) return; let o=duty.find(x=>x.t===t); if(!o) duty.push(o={t,wds:[]}); if(!o.wds.includes(wdOf(d))) o.wds.push(wdOf(d)); });
   const own=c.students||[], rows=own.length+guestStu.length+(guestStu.length?1:0), cnt=`<small>${own.length+guestStu.length}명</small>`, multi=duty.length>1;
   const band=(o,i)=>{ const bg=ttgTeacherColorHex(c.academy, o.t.name); return `<div style="${bg?`background:${bg};`:''}color:${bg&&ttgIsDarkColor(bg)?'#fff':'#12151f'}">${esc(o.t.name)}<small>${esc(multi?o.wds.join('·'):cdays(c))}</small>${i===duty.length-1?cnt:''}</div>`; };
   const tCell=`<td class="wrT" rowspan="${rows}" style="height:${Math.max(1,duty.length)*42+16}px"><div class="wrTs">${duty.length?duty.map(band).join(''):`<div><small>미지정</small><small>${esc(cdays(c))}</small>${cnt}</div>`}</div></td>`;
   const dBar=d=>{ if(!multi) return ''; const o=duty.find(x=>x.wds.includes(wdOf(d))), bg=o&&ttgTeacherColorHex(c.academy, o.t.name); return bg?` style="box-shadow:inset 0 5px ${bg}" title="담당 ${esc(o.t.name)}"`:''; };
+  // 접은 반은 한 줄(반 이름·담당·요일·인원)만 보여 준다
+  if(folded) return `<div class="wrBar"><button type="button" class="wrFoldBtn" data-wrfold="${esc(ckey(c))}" aria-expanded="false" title="펼치기"><b>${hl(c.name)}</b> ${bdg(c.academy)}${duty.map(o=>{ const bg=ttgTeacherColorHex(c.academy, o.t.name); return `<span class="wrChip" style="${bg?`background:${bg};`:''}color:${bg&&ttgIsDarkColor(bg)?'#fff':'#12151f'}">${esc(o.t.name)}${multi?' '+esc(o.wds.join('·')):''}</span>`; }).join('')}<span>${esc(cdays(c))} · ${own.length+guestStu.length}명${guestStu.length?' (🔗 '+esc(guest.name)+' 합반 포함)':''}</span></button></div>`;
   let first=true;
   const row=(s,cn)=>{
     const st=matchStudentByRosterName(c.academy, s, cn);
     const recs={}; if(st) store.wordTests.forEach(x=>{ if(x.studentId===st.id && !recs[x.date]) recs[x.date]=x; });
-    // 이달 첫 단어장(없으면 지난달에 쓰던 것) — 그 뒤로 달라진 날만 칸에 표시
+    // 이달 첫 단어장(없으면 지난달에 쓰던 것) — 그 뒤로 달라지면 단어장 칸에 날짜와 함께 덧붙인다
     const f0=st&&dates.map(d=>recs[d]).find(r=>r&&!r.absent&&r.wordbook), p0=f0||(st&&prevWordTestFor(st.id, dates[0]));
-    const book=p0&&p0.wordbook?wrBookOf(p0):''; let cur=book;
-    let r=`<tr>${first?tCell:''}<td class="wrN">${hl(studentDisplayName(c.academy,s,cn))}</td><td class="wrB" title="${esc(book)}">${esc(wrBookShow(book))}</td>`; first=false;
+    const book=p0&&p0.wordbook?wrBookOf(p0):''; let cur=book; const segs=book?[{b:book,t:wrBookShow(book)}]:[];
+    dates.forEach(d=>{ const x=recs[d]; if(!x||x.absent||x.round||!x.wordbook) return; const b=wrBookOf(x); if(!b||b===cur) return; segs.push({b,d:Number(d.slice(8)),t:wrBookShow(b)===wrBookShow(cur)?b:wrBookShow(b)}); cur=b; });
+    let r=`<tr>${first?tCell:''}<td class="wrN">${hl(studentDisplayName(c.academy,s,cn))}</td><td class="wrB" title="${esc(segs.map(g=>(g.d?g.d+'일~ ':'')+g.b).join(' → '))}">${segs.map(g=>g.d?`<div class="chg"><b>${g.d}일~</b> ${esc(g.t)}</div>`:`<div>${esc(g.t)}</div>`).join('')}</td>`; first=false;
     dates.forEach(d=>{
       const rec=recs[d], now=d===today?' wrNow':'';
       if(!rec){ r+=`<td class="wrR${now}"></td><td class="${now.trim()}"></td>`; return; }
@@ -9538,21 +9553,21 @@ function wrViewTable(c, guest, guestStu, dates, canEdit, slots){
       const b=rec.wordbook?wrBookOf(rec):'', mock=rec.round&&rec.round!=='내신단어', sc=rec.round?(rec.mockScore||rec.score):rec.score;
       let tag='';
       if(rec.round) tag=`<em class="rd">${esc(rec.round)}${mock?'회':''}${!mock&&rec.wordbook?' · '+esc(wrBookShow(wbShort(rec.wordbook))):''}</em>`;
-      else if(b&&b!==cur){ tag=`<em class="chg" title="단어장 바뀜: ${esc(b)}">${esc(wrBookShow(b)===wrBookShow(cur)?b:wrBookShow(b))}</em>`; cur=b; }
       const tip=b?` title="${esc(b)}"`:'';
       r+=`<td class="wrR${now}"${tip}><div class="wrV">${tag}${rec.range&&!mock?`<b>${esc(rec.range)}</b>`:''}</div></td><td class="${now.trim()}"${tip}><div class="wrV">${sc?`<i class="${rec.retestNeeded?'bad':''}">${esc(sc)}</i>`:''}</div></td>`;
     });
     return r+'<td class="wrR wrPad"></td><td class="wrPad"></td>'.repeat(pad)+'</tr>';
   };
   return `<div class="wrbox"><table class="wrt" style="width:calc(${W.t+W.n+W.b}px + ${cols} * var(--wd))"><colgroup><col style="width:${W.t}px"><col style="width:${W.n}px"><col style="width:${W.b}px">${'<col style="width:calc(var(--wd) * .52)"><col style="width:calc(var(--wd) * .48)">'.repeat(cols)}</colgroup>
-    <thead><tr><th class="wrT" rowspan="2">담당 T</th><th class="wrN" rowspan="2"><b>${hl(c.name)}</b> ${bdg(c.academy)}${canEdit?`<button type="button" class="wrEdit" data-wreditclass="${esc(ckey(c))}">✎ 반 전체 수정</button>`:''}</th><th class="wrB" rowspan="2">단어장</th>${dates.map(d=>`<th colspan="2" class="wrD${d===today?' wrNow':''}"${dBar(d)}><b>${Number(d.slice(8))}</b> ${wdOf(d)}</th>`).join('')}${'<th colspan="2" class="wrD wrPad"></th>'.repeat(pad)}</tr>
+    <thead><tr><th class="wrT" rowspan="2">담당 T</th><th class="wrN" rowspan="2"><button type="button" class="wrFoldBtn" data-wrfold="${esc(ckey(c))}" aria-expanded="true" title="접기"><b>${hl(c.name)}</b></button> ${bdg(c.academy)}${canEdit?`<button type="button" class="wrEdit" data-wreditclass="${esc(ckey(c))}">✎ 반 전체 수정</button>`:''}</th><th class="wrB" rowspan="2">단어장</th>${dates.map(d=>`<th colspan="2" class="wrD${d===today?' wrNow':''}"${dBar(d)}><b>${Number(d.slice(8))}</b> ${wdOf(d)}</th>`).join('')}${'<th colspan="2" class="wrD wrPad"></th>'.repeat(pad)}</tr>
     <tr>${dates.map(d=>`<th class="wrS wrR${d===today?' wrNow':''}">범위</th><th class="wrS${d===today?' wrNow':''}">점수</th>`).join('')}${'<th class="wrS wrR wrPad"></th><th class="wrS wrPad"></th>'.repeat(pad)}</tr></thead>
     <tbody>${own.map(s=>row(s,c.name)).join('')}${guestStu.length?`<tr>${first?tCell:''}<td class="wrMg" colspan="${cols*2+2}">🔗 합반 — ${esc(guest.name)} 학생 (${guestStu.length}명)</td></tr>`+(first=false,guestStu.map(s=>row(s,guest.name)).join('')):''}</tbody></table></div>`;
 }
 function renderWordRange0(list){
   let h=`<div class="todaybar"><span class="wd">${mLabel(state.month)} 단어 범위</span>
-    <span style="font-size:.76rem;color:var(--sub)">반별로 그날 시험 본 단어장·유형·범위를 한눈에 확인합니다. 결석 처리된 날은 자동으로 "미응시"로 표시됩니다.</span></div>`;
+    <span style="font-size:.76rem;color:var(--sub)">반별로 그날 시험 본 단어장·유형·범위를 한눈에 확인합니다. 결석 처리된 날은 자동으로 "미응시"로 표시됩니다.</span><span class="wrAll"><button type="button" class="btn small" data-wrfoldall="1">모두 접기</button><button type="button" class="btn small" data-wrfoldall="0">모두 펼치기</button></span></div>`;
   let any=false;
+  const q0=String(state.q||'').trim(); // 검색 중에는 접어 둔 반도 펼쳐서 찾은 학생이 보이게
   // 한 화면에 넣을 날짜 칸 수: 수업일이 14일 이하인 반 중 가장 많은 날짜 수. 그보다 적은 반은 빈 칸으로 채워 박스 길이를 똑같이 맞춘다
   const slots=Math.max(0,...list.map(c=>(c.students||[]).length||mergeGuestOf(c)?monthDates(c).length:0).filter(n=>n<=14))||14;
   h+=`<div class="wrwrap"><div class="wrlist" style="--slots:${slots}">`; let lastDept=null;
@@ -9575,7 +9590,7 @@ function renderWordRange0(list){
     const classEditOpen = state.wrEditClass===k;
     const dept=classDeptGuess(c)||'';
     if(dept!==lastDept){ lastDept=dept; if(dept) h+=`<div class="attdept">${esc(dept)}</div>`; }
-    if(!classEditOpen){ h+=wrViewTable(c, guest, guestStu, dates, canEditSomeDate, slots); return; }
+    if(!classEditOpen){ h+=wrViewTable(c, guest, guestStu, dates, canEditSomeDate, slots, !q0 && wrFoldGet().has(k)); return; }
     h+=`<details class="ysec" open><summary style="cursor:pointer;padding:10px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:1.02rem">${hl(c.name)}</b> ${bdg(c.academy)}
       <span style="font-size:.75rem;font-weight:400;color:var(--sub)">${esc(cdays(c))} · ${(c.students||[]).length+guestStu.length}명${guest?' (🔗 '+esc(guest.name)+' 합반 '+guestStu.length+'명 포함)':''}${wdName?' · 📖 단어시험 담당: '+esc(wdName):''}</span>
       ${canEditSomeDate?(classEditOpen?`<button type="button" data-wrcloseclass="1" style="flex:none;border:1px solid var(--line);background:#fff;color:#5a6478;border-radius:6px;padding:3px 9px;font-size:.74rem;font-weight:700;cursor:pointer">✕ 수정 종료</button>`:`<button type="button" data-wreditclass="${esc(k)}" style="flex:none;border:1px solid #6366f1;background:#eef0ff;color:#4338ca;border-radius:6px;padding:3px 9px;font-size:.74rem;font-weight:700;cursor:pointer">✎ 반 전체 수정</button>`):''}
@@ -9661,6 +9676,15 @@ function bindWordRange(){
   v.querySelectorAll('.wrModeBtn').forEach(b=>b.onclick=()=>{ state.wrMode=b.dataset.m; render(true); });
   if(state.wrMode==='make'||state.wrMode==='manage'){ wmBind(); return; }
   // 두 버튼 다 <summary> 안에 있어서, 그냥 두면 클릭했을 때 반 카드가 접히기도 한다 — 그건 막고 수정 모드만 켜고/끈다.
+  v.querySelectorAll('[data-wrfold]').forEach(b=>b.onclick=()=>{
+    const f=wrFoldGet(), k=b.dataset.wrfold; if(b.getAttribute('aria-expanded')==='true') f.add(k); else f.delete(k);
+    wrFoldSave(); render(true);
+    const n=[...document.querySelectorAll('#view [data-wrfold]')].find(x=>x.dataset.wrfold===k); if(n) n.focus({preventScroll:true});
+  });
+  v.querySelectorAll('[data-wrfoldall]').forEach(b=>b.onclick=()=>{
+    const f=wrFoldGet(), on=b.dataset.wrfoldall==='1'; v.querySelectorAll('[data-wrfold]').forEach(x=>on?f.add(x.dataset.wrfold):f.delete(x.dataset.wrfold));
+    wrFoldSave(); render(true);
+  });
   v.querySelectorAll('[data-wreditclass]').forEach(b=>b.onclick=(e)=>{
     e.preventDefault(); e.stopPropagation();
     state.wrEditClass=b.dataset.wreditclass;
