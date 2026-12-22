@@ -18772,7 +18772,7 @@ function eaTrendReportBodyV3(t, ac, r){
   const exW=first=>[first+'%', ...exams.map(()=>((100-first)/Math.max(1,exams.length)).toFixed(2)+'%')]; // 첫 열 + 시험 열 균등
   const runTitle=r.title||t.title||'';
   let h=`<div style="background:#fff;color:#1d1f23;padding:6px 4px 10px">
-  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;border-bottom:1.5px solid #2b2d31;padding-bottom:4px;margin-bottom:14px;font-size:.72rem;font-weight:700;color:#2b2d31"><span>${esc(runTitle)}</span><span style="white-space:nowrap;color:#6b7078">${esc(ac.label||'')} · 🤖 AI 작성</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;border-bottom:1.5px solid #2b2d31;padding-bottom:4px;margin-bottom:14px;font-size:.72rem;font-weight:700;color:#2b2d31"><span>${esc(runTitle)}</span><span style="white-space:nowrap;color:#6b7078">${esc(ac.label||'')}</span></div>
   <div style="border:1.5px solid #2b2d31;padding:16px 18px 14px;text-align:center;page-break-inside:avoid;break-inside:avoid">
     <div style="font-size:1.32rem;font-weight:800;line-height:1.4;letter-spacing:-.02em;word-break:keep-all">${esc((t.titleCustom?t.title:r.title)||t.title||'')}</div>
     ${r.subtitle?`<div style="font-size:.78rem;color:#3b3f45;margin-top:6px;line-height:1.6">${esc(r.subtitle)}</div>`:''}
@@ -19037,7 +19037,7 @@ function eaTrendReportBodyV2(t, ac, r){
   const th='padding:7px 8px;font-size:.74rem;color:var(--sub);background:#f7f9fc;border-bottom:1.5px solid var(--line);text-align:left;vertical-align:top';
   const td='padding:7px 8px;font-size:.8rem;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.55';
   let h=`<div style="background:${ac.color};color:#fff;border-radius:14px 14px 0 0;padding:20px 22px">
-    <div style="font-size:.78rem;opacity:.85;font-weight:700;letter-spacing:.02em">${esc(ac.label||'')} 동향 분석 리포트 <span style="background:rgba(255,255,255,.22);border-radius:999px;padding:1px 9px;margin-left:4px">🤖 AI 작성</span></div>
+    <div style="font-size:.78rem;opacity:.85;font-weight:700;letter-spacing:.02em">${esc(ac.label||'')} 동향 분석 리포트</div>
     <div style="font-size:1.35rem;font-weight:800;margin-top:4px;line-height:1.35">${esc((t.titleCustom?t.title:r.reportTitle)||t.title||'')}</div>
   </div>
   <div style="border:1.5px solid var(--line);border-top:none;border-radius:0 0 14px 14px;padding:18px 22px;background:#fff">`;
@@ -19093,7 +19093,7 @@ function eaTrendReportBody(t){
   if(r && r.v===2) return eaTrendReportBodyV2(t, ac, r);
   const sec=(title,color)=>`<div style="background:${color||'#2b3648'};color:#fff;padding:8px 14px;font-weight:800;font-size:.84rem;page-break-after:avoid;break-after:avoid">${title}</div>`;
   let h=`<div style="background:${ac.color};color:#fff;border-radius:14px 14px 0 0;padding:20px 22px">
-    <div style="font-size:.78rem;opacity:.85;font-weight:700;letter-spacing:.02em">${esc(ac.label||'')} 동향 분석 리포트 <span style="background:rgba(255,255,255,.22);border-radius:999px;padding:1px 9px;margin-left:4px">${t.source==='ai'?'🤖 AI 작성':'📎 업로드'}</span></div>
+    <div style="font-size:.78rem;opacity:.85;font-weight:700;letter-spacing:.02em">${esc(ac.label||'')} 동향 분석 리포트${t.source==='ai'?'':` <span style="background:rgba(255,255,255,.22);border-radius:999px;padding:1px 9px;margin-left:4px">📎 업로드</span>`}</div>
     <div style="font-size:1.3rem;font-weight:800;margin-top:4px">${esc(t.title||'')}</div>
     <div style="font-size:.9rem;font-weight:600;margin-top:2px;opacity:.95">${esc([t.school,t.grade].filter(Boolean).join(' '))}</div>
   </div>
