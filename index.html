@@ -751,6 +751,7 @@ body[data-tab="attend"] .attgrid{align-items:stretch}
 .wrFoldBtn::before{content:"";flex:none;width:0;height:0;border:5px solid transparent;border-top-color:#5f677b;border-bottom:0}
 .wrBar .wrFoldBtn::before{border:5px solid transparent;border-left-color:#5f677b;border-right:0}
 .wrFoldBtn:hover b{text-decoration:underline}.wrFoldBtn:focus-visible{outline:2px solid #1a73e8;outline-offset:2px;border-radius:3px}
+.wrt thead{cursor:pointer}.wrt thead:hover .wrT,.wrt thead:hover .wrN,.wrt thead:hover .wrB{background:#f3f5fb}
 .wrBar{border:2px solid #1f2433;background:#fff}
 .wrBar .wrFoldBtn{display:flex;flex-wrap:wrap;gap:4px 10px;width:100%;min-height:44px;padding:6px 14px;font-size:.8rem;color:#3c4356}
 .wrBar .wrFoldBtn b{font-size:1.1rem;font-weight:800;color:#12151f}
@@ -9681,6 +9682,8 @@ function bindWordRange(){
     wrFoldSave(); render(true);
     const n=[...document.querySelectorAll('#view [data-wrfold]')].find(x=>x.dataset.wrfold===k); if(n) n.focus({preventScroll:true});
   });
+  // 표 맨 윗줄(담당 T·반 이름·단어장·날짜) 어디를 눌러도 접힌다 — [반 전체 수정] 버튼만 예외
+  v.querySelectorAll('.wrt thead').forEach(h=>h.onclick=e=>{ if(e.target.closest('button')) return; const b=h.querySelector('[data-wrfold]'); if(b) b.click(); });
   v.querySelectorAll('[data-wrfoldall]').forEach(b=>b.onclick=()=>{
     const f=wrFoldGet(), on=b.dataset.wrfoldall==='1'; v.querySelectorAll('[data-wrfold]').forEach(x=>on?f.add(x.dataset.wrfold):f.delete(x.dataset.wrfold));
     wrFoldSave(); render(true);
