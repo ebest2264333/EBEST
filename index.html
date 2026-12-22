@@ -1847,7 +1847,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122201;
+const APP_BUILD=2026122202;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -7491,7 +7491,9 @@ function bkDefMin(cat){ return (cat==='단어장'||cat==='시험책')?5:0; } // 
 function bkItems(){ return (store.bookStock||[]).filter(x=>!x._deleted && (state.ac==='all'||x.academy===state.ac)); }
 function bkAutoOuts(it){ // 교재배부에서 체크한 기록 중 이 품목과 교재명이 같은 것(품목 등록일 이후)
   const ns=bkItemNames(it); if(!ns.length) return []; // 품목명 + 같은 교재로 연결한 다른 이름
-  return (store.bookGiveLog||[]).filter(x=>!x._deleted && x.academy===it.academy && ns.includes(bkNorm(x.book)) && String(x.date||'')>=String(it.base||''));
+  const ys=ns.map(bkNoYr); // 년도 없이 "고등 베이직"으로 적힌 배부도 "고등 베이직 (2023)" 품목에서 빠지게(그렇게 맞는 품목이 하나뿐일 때만)
+  return (store.bookGiveLog||[]).filter(x=>{ if(x._deleted || x.academy!==it.academy || String(x.date||'')<String(it.base||'')) return false;
+    const n=bkNorm(x.book); return ns.includes(n) || (!!n && ys.includes(bkNoYr(n)) && bkFindItem(it.academy,x.book)===it); });
 }
 function bkNeedMap(){ // 다음달 시간표 기준 교재별 필요 권수(학생 수 + 교사용 체크)
   const month=state.bkMonth||shiftMonth(state.month,1); const need=(store.bookNeed||{})[month]||{}; const m={};
@@ -7658,9 +7660,12 @@ function bcNewItem(code){
 // 재고 품목의 이름 + "같은 교재로 볼 다른 이름"(aliases)
 function bkItemNames(it){ return [...new Set([it.name].concat(it.aliases||[]).map(bkNorm).filter(Boolean))]; }
 // 이름(·별칭)이 같은 품목을 찾고, 없으면 품목 이름 끝의 년도 "(2023)"를 뺀 이름으로 한 번 더 찾는다(그렇게 맞는 품목이 하나뿐일 때만)
+function bkNoYr(v){ return v.replace(/\(\d{4}\)$/,''); }
 function bkFindItem(a,name){ const n=bkNorm(name); if(!n) return null; const L=(store.bookStock||[]).filter(x=>!x._deleted && x.academy===a);
   const hit=L.find(x=>bkItemNames(x).includes(n)); if(hit) return hit;
-  const noYr=v=>v.replace(/\(\d{4}\)$/,''); const n2=noYr(n); const c=L.filter(x=>bkItemNames(x).some(v=>noYr(v)===n2)); return c.length===1?c[0]:null; }
+  const n2=bkNoYr(n); const c=L.filter(x=>bkItemNames(x).some(v=>bkNoYr(v)===n2)); return c.length===1?c[0]:null; }
+// 같은 재고 품목을 가리키는 이름들("고등 베이직"·"고등 베이직 (2023)")은 모두 재고 품목 이름 하나로 보여준다. 재고에 없으면 적힌 이름 그대로
+function bkCanon(a,name){ const it=bkFindItem(a,name); return it?it.name:String(name||'').trim(); }
 function bkSim(a,b){ a=bkNorm(a); b=bkNorm(b); if(!a||!b) return 0; if(a===b) return 1; if(a.includes(b)||b.includes(a)) return .85;
   const bg=s=>{ const m=new Map(); for(let i=0;i<s.length-1;i++){ const g=s.slice(i,i+2); m.set(g,(m.get(g)||0)+1); } return m; };
   const A=bg(a), B=bg(b); let inter=0; A.forEach((n,g)=>{ inter+=Math.min(n,B.get(g)||0); }); const tot=Math.max(1,a.length-1+b.length-1); return 2*inter/tot; }
@@ -7716,14 +7721,21 @@ function bgColsFor(c){
     if(String(s.book||'').trim()) out.push({key:subj,label:subj,jl:subj,book:String(s.book).trim()});
     (c.subBooks||[]).filter(e=>e.subj===subj && String(e.name||'').trim()).forEach(e=>out.push({key:'sb:'+e.id,label:subj+' · 추가',jl:subj,book:String(e.name).trim()})); });
   const g=(store.giveSel||{})[k]||{};
-  [g.wordbook].concat(g.wbMore||[]).filter(Boolean).forEach(n=>out.push({key:'wb:'+n,label:'📖 단어장',jl:'단어장',book:n}));
-  [g.testpaper].concat(g.tpMore||[]).filter(Boolean).forEach(n=>out.push({key:'tp:'+n,label:'📝 시험지',jl:'단어 시험지',book:n}));
+  const uniq=(type,names,label,jl)=>{ const seen=new Set(); names.filter(Boolean).forEach(n=>{ const book=bkCanon(c.academy,n), id=bkNorm(book); if(seen.has(id)) return; seen.add(id); out.push({key:type+':'+n,label,jl,book}); }); }; // 한 반에 같은 책이 두 이름으로 정해져 있으면 한 칸으로
+  uniq('wb',[g.wordbook].concat(g.wbMore||[]),'📖 단어장','단어장');
+  uniq('tp',[g.testpaper].concat(g.tpMore||[]),'📝 시험지','단어 시험지');
   return out;
 }
-function bgGivenMap(k,key){ const r=((store.bookGiven||{})[k]||{})[subjKey(key)]; return (r&&r.students)||{}; } // 읽기 전용(빈 기록을 새로 만들지 않음)
+// 단어장·시험지 배부 체크는 칸 이름이 "wb:교재명"이라, 같은 책이 다른 이름으로 적혔던 체크도 함께 찾는다(맨 앞은 항상 지금 칸)
+function bgSameKeys(k,key){ const t=/^(wb|tp):/.exec(key); if(!t) return [key]; const a=k.split('|')[0], id=bkNorm(bkCanon(a,key.slice(3)));
+  return [key].concat(Object.keys((store.bookGiven||{})[k]||{}).map(subjKeyDecode).filter(x=>x!==key && x.startsWith(t[0]) && bkNorm(bkCanon(a,x.slice(3)))===id)); }
+function bgGivenMap(k,key){ const all=(store.bookGiven||{})[k]||{}; const L=bgSameKeys(k,key).map(x=>(all[subjKey(x)]||{}).students||{}); return L.length===1?L[0]:Object.assign({},...L.reverse()); } // 읽기 전용(빈 기록을 새로 만들지 않음)
+// 체크 해제 — 같은 책의 다른 이름 칸에 남은 체크까지 지운다. log=false 면 배부 기록은 남긴다(🔁 새 배부)
+function bgClearGiven(k,key,stu,log){ let hit=false; bgSameKeys(k,key).forEach(x=>{ const g=((store.bookGiven||{})[k]||{})[subjKey(x)]; if(!g||!g.students) return;
+  (stu==null?Object.keys(g.students):[stu]).forEach(s=>{ if(!g.students[s]) return; delete g.students[s]; g.updatedAt=Date.now(); hit=true; if(log!==false) bgLogRemove(k,x,s); }); }); return hit; }
 // "이미 가지고 있는 교재" 기준 — [📋 현황]의 "지금 교재는 받은 걸로 보기"를 누른 순간의 교재명·학생을 그 칸 기록(bookGiven[반][칸].base)에 남긴다.
 // 칸의 교재명이 그때와 같으면 그때 있던 학생은 배부할 필요 없음(기존 교재)으로 본다. 교재가 바뀌면(새 교재) 기준은 무시돼 모두 배부 대상, 나중에 들어온 학생도 배부 대상.
-function bgBaseMap(k,key,book){ const r=((store.bookGiven||{})[k]||{})[subjKey(key)]; const b=r&&r.base; return (b&&b.book&&b.book===bkNorm(book)&&b.stus)||{}; }
+function bgBaseMap(k,key,book){ const r=((store.bookGiven||{})[k]||{})[subjKey(key)]; const b=r&&r.base; const a=k.split('|')[0]; return (b&&b.book&&(b.book===bkNorm(book)||bkNorm(bkCanon(a,b.book))===bkNorm(bkCanon(a,book)))&&b.stus)||{}; }
 function bgModel(list, myOnly){
   const lt=loginTeacher(); let cls=(list||[]).filter(c=>!c._deleted && effStudentsForGive(c).length);
   if(myOnly && lt) cls=cls.filter(c=>bgTeaches(c,lt));
@@ -7739,7 +7751,7 @@ function bgModel(list, myOnly){
 // 지금 반마다 적힌 교재를 "학생들이 이미 가지고 있는 교재"로 표시(배부 필요 없음). 이후 교재명이 바뀐 칸·새로 온 학생만 미배부로 잡힌다
 function bgMarkBase(list){
   let n=0; (list||[]).filter(c=>!c._deleted).forEach(c=>{ const k=ckey(c), stus=effStudentsForGive(c); if(!stus.length) return;
-    bgColsFor(c).forEach(col=>{ const g=bookGivenFor(k,col.key); const st={}; stus.forEach(s=>{ if(!g.students[s]){ st[s]=1; n++; } });
+    bgColsFor(c).forEach(col=>{ const g=bookGivenFor(k,col.key), gm=bgGivenMap(k,col.key); const st={}; stus.forEach(s=>{ if(!gm[s]){ st[s]=1; n++; } });
       g.base={book:bkNorm(col.book), stus:Object.assign({}, (g.base&&g.base.book===bkNorm(col.book)&&g.base.stus)||{}, st), at:Date.now()}; g.updatedAt=Date.now(); }); });
   return n;
 }
@@ -7774,7 +7786,7 @@ function renderBookStatus(list){
   const nm=bkNeedMap();
   if(view==='book'){
     const g=new Map();
-    rows.forEach(r=>{ const key=r.c.academy+'|'+bkNorm(r.col.book); const e=g.get(key)||{academy:r.c.academy,name:r.col.book,rows:[],tgt:0,done:0,miss:0,opt:true}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; e.miss+=r.need.length; if(!r.opt) e.opt=false; g.set(key,e); });
+    rows.forEach(r=>{ const nm0=bkCanon(r.c.academy,r.col.book), key=r.c.academy+'|'+bkNorm(nm0); const e=g.get(key)||{academy:r.c.academy,name:nm0,rows:[],tgt:0,done:0,miss:0,opt:true}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; e.miss+=r.need.length; if(!r.opt) e.opt=false; g.set(key,e); });
     const L=[...g.values()].sort((a,b)=>(a.opt-b.opt)||b.miss-a.miss||a.name.localeCompare(b.name,'ko'));
     h+=`<div class="ysec" style="padding:0"><div class="bgwrap"><table class="bgt" style="width:100%"><thead><tr><th class="nm" style="min-width:180px">교재</th><th>반</th><th>배부</th><th>미배부</th><th>현재고</th><th>주문 중</th><th>다음달 필요</th></tr></thead><tbody>`;
     L.forEach((e,i)=>{ const it=bkFindItem(e.academy,e.name); const c=it?bkCalc(it,nm):null; const miss=e.miss;
@@ -7873,13 +7885,13 @@ function bgViewChipsHTML(){ const v=bgViewNow();
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[['book','📚 교재별 배부'],['class','🏫 반별 보기 · 교재 정하기']].map(([k,l])=>`<button class="chip ${v===k?'on':''}" data-bgview="${k}" style="font-size:.88rem;padding:6px 14px">${l}</button>`).join('')}</div>`; }
 // 배부 칸 하나에 체크/해제 — 반별 표의 체크와 같은 저장
 function bgSetGiven(k,col,stu,on,dt){ const g=bookGivenFor(k,col.key);
-  if(on){ if(g.students[stu]) return false; g.students[stu]=dt; bgLogAdd(k,col.key,stu,dt,col.jl,col.book); }
-  else { if(!g.students[stu]) return false; delete g.students[stu]; bgLogRemove(k,col.key,stu); }
+  if(on){ if(bgGivenMap(k,col.key)[stu]) return false; g.students[stu]=dt; bgLogAdd(k,col.key,stu,dt,col.jl,col.book); }
+  else return bgClearGiven(k,col.key,stu);
   g.updatedAt=Date.now(); return true; }
-function bgJournal(k,col,dt){ try{ const g=bookGivenFor(k,col.key); const cnt=Object.keys(g.students||{}).filter(x=>g.students[x]).length; logBookGiveToJournal(k,col.jl,col.book,cnt,dt); }catch(e){ console.warn('업무일지 자동기록 실패', e); } }
+function bgJournal(k,col,dt){ try{ const gm=bgGivenMap(k,col.key); const cnt=Object.keys(gm).filter(x=>gm[x]).length; logBookGiveToJournal(k,col.jl,col.book,cnt,dt); }catch(e){ console.warn('업무일지 자동기록 실패', e); } }
 function bgBookGroups(list){
   const lt=loginTeacher(); const rows=bgModel(list, !!(lt && state.myOnly)); const m=new Map();
-  rows.forEach(r=>{ const key=r.c.academy+'|'+bkNorm(r.col.book); const e=m.get(key)||{key,academy:r.c.academy,name:r.col.book,rows:[],tgt:0,done:0}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; m.set(key,e); });
+  rows.forEach(r=>{ const nm0=bkCanon(r.c.academy,r.col.book), key=r.c.academy+'|'+bkNorm(nm0); const e=m.get(key)||{key,academy:r.c.academy,name:nm0,rows:[],tgt:0,done:0}; e.rows.push(r); e.tgt+=r.stus.length; e.done+=r.done.length; m.set(key,e); });
   return [...m.values()].map(g=>Object.assign(g,{cat:bgGroupCat(g), subs:[...new Set(g.rows.filter(r=>!/^(wb|tp):/.test(r.col.key)).map(r=>String(r.col.jl||'').trim()).filter(Boolean))]})).sort((a,b)=>(!(a.tgt-a.done))-(!(b.tgt-b.done)) || (b.tgt-b.done)-(a.tgt-a.done) || a.name.localeCompare(b.name,'ko'));
 }
 // 교재 종류: 단어장(wb) · 시험책(tp) · 일반 교재(book) · 제본 교재(bind) — 재고 품목 분류를 우선, 없으면 이름으로 짐작
@@ -7911,8 +7923,8 @@ function bgClsPickHTML(sel,list){
 function bgAddBookToClass(k, cat, name){
   const g0=(store.giveSel=store.giveSel||{})[k]=(store.giveSel[k]||{});
   const main=cat==='wb'?'wordbook':'testpaper', more=cat==='wb'?'wbMore':'tpMore';
-  const cur=[g0[main]].concat(g0[more]||[]).filter(Boolean).map(x=>bkNorm(x));
-  if(cur.includes(bkNorm(name))) return false;
+  const a=k.split('|')[0], id=x=>bkNorm(bkCanon(a,x)); const cur=[g0[main]].concat(g0[more]||[]).filter(Boolean).map(id);
+  if(cur.includes(id(name))) return false;
   if(!g0[main]) g0[main]=name; else g0[more]=[...(g0[more]||[]).filter(Boolean), name];
   return true;
 }
@@ -8940,9 +8952,9 @@ function bgTableHTML(c, cEff, k, subs, wbOpts, tpOpts){
     input:`<select class="givesel bgname" data-k="${esc(k)}" data-type="${type}" data-idx="${idx}" title="${esc(cur||'')}"><option value="">선택 안 함</option>${opts.map(o=>`<option value="${esc(o)}" ${cur===o?'selected':''}>${esc(o)}</option>`).join('')}${cur&&!opts.includes(cur)?`<option value="${esc(cur)}" selected>${esc(cur)}</option>`:''}</select>`,
     extra:canSub?(idx===0?`<button class="bgmini" data-gsadd="${esc(k)}|${type}" title="한 달에 단어장(시험지)이 여러 종류 나갈 때 — 하나 더 추가">＋</button>`:`<button class="bgmini" data-gsdel="${esc(k)}|${type}|${idx}" title="이 칸 삭제">✕</button>`):''});
   { const gsx=store.giveSel[k];
-    [['wb','📖 단어장',[gsx.wordbook||''].concat(gsx.wbMore||[]),wbOpts],['tp','📝 시험지',[gsx.testpaper||''].concat(gsx.tpMore||[]),tpOpts]].forEach(([type,label,list,opts])=>{ list.forEach((cur,i)=>cols.push(selCol(type,label,cur,opts,i))); }); }
+    [['wb','📖 단어장',[gsx.wordbook||''].concat(gsx.wbMore||[]),wbOpts],['tp','📝 시험지',[gsx.testpaper||''].concat(gsx.tpMore||[]),tpOpts]].forEach(([type,label,list,opts])=>{ const seen=new Set(); list.forEach((cur,i)=>{ if(cur){ const id=bkNorm(bkCanon(c.academy,cur)); if(seen.has(id)) return; seen.add(id); } cols.push(selCol(type,label,cur,opts,i)); }); }); }
   const stus=cEff.students||[];
-  const gs=cols.map(col=>col.active?bookGivenFor(k,col.key):null);
+  const gs=cols.map(col=>col.active?{students:bgGivenMap(k,col.key)}:null);
   const md=v=>{ const m=String(v||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(+m[1])+'/'+(+m[2]):''; };
   let t=`<div class="bgwrap"><table class="bgt"><thead><tr><th class="nm">학생</th>${cols.map(col=>`<th class="colh"><div class="bgct"><b>${esc(col.title)}</b>${col.extra}</div>${col.input}</th>`).join('')}</tr></thead><tbody>`;
   stus.forEach(stu=>{
@@ -8960,8 +8972,8 @@ function bgTableHTML(c, cEff, k, subs, wbOpts, tpOpts){
   return t;
 }
 function resolveBookGiveLabel(v, k, subj){
-  if(subj.startsWith('wb:')) return {label:'단어장', book:subj.slice(3)};
-  if(subj.startsWith('tp:')) return {label:'단어 시험지', book:subj.slice(3)};
+  if(subj.startsWith('wb:')) return {label:'단어장', book:bkCanon(k.split('|')[0],subj.slice(3))};
+  if(subj.startsWith('tp:')) return {label:'단어 시험지', book:bkCanon(k.split('|')[0],subj.slice(3))};
   if(subj.startsWith('sb:')){ const i2=v.querySelector('.bgsub[data-k="'+CSS.escape(k)+'"][data-id="'+CSS.escape(subj.slice(3))+'"]'); return {label:(i2&&i2.dataset.subj?i2.dataset.subj:'교재 배부'), book:i2?i2.value.trim():''}; }
   const inp=v.querySelector('.bgbook[data-k="'+CSS.escape(k)+'"][data-subj="'+CSS.escape(subj)+'"]');
   return {label:subj, book: inp?inp.value.trim():''};
@@ -9006,20 +9018,20 @@ function bindBookGive(){
   const bgDateVal=()=>{ const d=v.querySelector('#bgDate'); return (d&&d.value)||state.bgDate||todayISO(); };
   const bd=v.querySelector('#bgDate'); if(bd) bd.onchange=()=>{ state.bgDate=bd.value||''; };
   // 학생을 체크/해제하면 업무일지(오늘 한 일)에 '교재 배부'가 자동으로 기록·갱신된다(로그인한 선생님 기준)
-  const bgAutoJournal=(k,subj)=>{ try{ const g=bookGivenFor(k,subj); const cnt=Object.keys(g.students||{}).filter(x=>g.students[x]).length; const info=resolveBookGiveLabel(v,k,subj); logBookGiveToJournal(k, info.label, info.book, cnt, bgDateVal()); }catch(e){ console.warn('업무일지 자동기록 실패', e); } };
+  const bgAutoJournal=(k,subj)=>{ try{ const gm=bgGivenMap(k,subj); const cnt=Object.keys(gm).filter(x=>gm[x]).length; const info=resolveBookGiveLabel(v,k,subj); logBookGiveToJournal(k, info.label, info.book, cnt, bgDateVal()); }catch(e){ console.warn('업무일지 자동기록 실패', e); } };
   v.querySelectorAll('.bgchk').forEach(cb=>cb.onchange=()=>{
     const k=cb.dataset.k, subj=cb.dataset.subj, stu=cb.dataset.stu;
     const g=bookGivenFor(k, subj);
     if(cb.checked){ const dt=bgDateVal(); g.students[stu]=dt; const info=resolveBookGiveLabel(v,k,subj); bgLogAdd(k,subj,stu,dt,info.label,info.book); }
-    else { delete g.students[stu]; bgLogRemove(k,subj,stu); }
+    else bgClearGiven(k,subj,stu);
     g.updatedAt=Date.now(); bgAutoJournal(k,subj); save(); render(true);
   });
-  v.querySelectorAll('[data-bgall]').forEach(b=>b.onclick=()=>{ const {k,subj}=splitKS(b.dataset.bgall); const g=bookGivenFor(k,subj); const dt=bgDateVal(); const info=resolveBookGiveLabel(v,k,subj); clsOf(k).forEach(st=>{ if(!g.students[st]){ g.students[st]=dt; bgLogAdd(k,subj,st,dt,info.label,info.book); } }); g.updatedAt=Date.now(); bgAutoJournal(k,subj); save(); render(true); });
-  v.querySelectorAll('[data-bgnone]').forEach(b=>b.onclick=()=>{ const {k,subj}=splitKS(b.dataset.bgnone); const g=bookGivenFor(k,subj); Object.keys(g.students||{}).forEach(st=>{ if(g.students[st]) bgLogRemove(k,subj,st); }); g.students={}; g.updatedAt=Date.now(); bgAutoJournal(k,subj); save(); render(true); });
-  v.querySelectorAll('[data-bgnew]').forEach(b=>b.onclick=()=>{ const {k,subj}=splitKS(b.dataset.bgnew); const g=bookGivenFor(k,subj); g.students={}; g.updatedAt=Date.now(); save(); render(true); toast('새 배부를 시작해요 (이전 기록은 남아요)'); });
+  v.querySelectorAll('[data-bgall]').forEach(b=>b.onclick=()=>{ const {k,subj}=splitKS(b.dataset.bgall); const g=bookGivenFor(k,subj); const dt=bgDateVal(); const info=resolveBookGiveLabel(v,k,subj), gm=bgGivenMap(k,subj); clsOf(k).forEach(st=>{ if(!gm[st]){ g.students[st]=dt; bgLogAdd(k,subj,st,dt,info.label,info.book); } }); g.updatedAt=Date.now(); bgAutoJournal(k,subj); save(); render(true); });
+  v.querySelectorAll('[data-bgnone]').forEach(b=>b.onclick=()=>{ const {k,subj}=splitKS(b.dataset.bgnone); const g=bookGivenFor(k,subj); bgClearGiven(k,subj); g.students={}; g.updatedAt=Date.now(); bgAutoJournal(k,subj); save(); render(true); });
+  v.querySelectorAll('[data-bgnew]').forEach(b=>b.onclick=()=>{ const {k,subj}=splitKS(b.dataset.bgnew); const g=bookGivenFor(k,subj); bgClearGiven(k,subj,null,false); g.students={}; g.updatedAt=Date.now(); save(); render(true); toast('새 배부를 시작해요 (이전 기록은 남아요)'); });
   v.querySelectorAll('[data-bgapply]').forEach(b=>b.onclick=()=>{
-    const {k,subj}=splitKS(b.dataset.bgapply); const g=bookGivenFor(k,subj);
-    const cnt=Object.keys(g.students||{}).filter(x=>g.students[x]).length;
+    const {k,subj}=splitKS(b.dataset.bgapply); const gm=bgGivenMap(k,subj);
+    const cnt=Object.keys(gm).filter(x=>gm[x]).length;
     if(!cnt){ toast('체크된 학생이 없어요'); return; }
     const info=resolveBookGiveLabel(v,k,subj);
     logBookGiveToJournal(k, info.label, info.book, cnt); save(); toast('업무일지에 기록했어요');
