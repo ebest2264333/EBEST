@@ -1817,7 +1817,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122101;
+const APP_BUILD=2026122201;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -4824,18 +4824,24 @@ function studentDisplayName(academy, name, className){
   if(!ko) return name;
   return en ? `${ko}(${en})` : ko;
 }
+// 합반 상대 id로 반을 찾는다. 상대가 지워진 반이면(같은 이름 반이 둘이라 하나를 지운 경우) 같은 이름의 살아 있는 반으로 이어 주고, 없으면 합반이 아닌 것으로 본다
+function mergeTargetOf(arr, id){
+  const t=arr.find(x=>x._id===id);
+  if(!t || !t._deleted) return t||null;
+  return arr.find(x=>!x._deleted && !x.examOnly && x.name===t.name)||null;
+}
 function mergedPartnerClass(c){
   // 합반(같이 수업하는 다른 반) 상대를 찾는다 — 같은 학원/월 자료에서 _id로 연결
   if(!c.mergedWith) return null;
   const arr=editArr(c.academy, c._src||state.month);
-  return arr.find(x=>x._id===c.mergedWith)||null;
+  return mergeTargetOf(arr, c.mergedWith);
 }
 function mergedMainClass(c){
   // c가 다른 반의 합반 상대(파트너)로 지정되어 있다면, 합반을 설정한 쪽(메인) 반을 반대 방향으로 찾아준다
   const arr=editArr(c.academy, c._src||state.month);
   return arr.find(x=>{
-    if(!x.mergedWith || x.name===c.name) return false;
-    const p=arr.find(y=>y._id===x.mergedWith);
+    if(x._deleted || !x.mergedWith || x.name===c.name) return false;
+    const p=mergeTargetOf(arr, x.mergedWith);
     return p && p.name===c.name;
   })||null;
 }
@@ -4943,7 +4949,7 @@ function classCard(c, admin, dayFilter, dupCount){
       </select>
       <select data-cfield="mergedWith" ${attrs} title="같이 수업하는 합반 상대" style="padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;background:#eef0ff">
         <option value="">🔗 합반 없음</option>
-        ${editArr(c.academy, c._src||state.month).filter(x=>x._id!==c._id).map(x=>`<option value="${esc(x._id)}" ${c.mergedWith===x._id?'selected':''}>🔗 ${esc(x.name)}</option>`).join('')}
+        ${(()=>{ const mt=mergedPartnerClass(c); return editArr(c.academy, c._src||state.month).filter(x=>!x._deleted && x._id!==c._id).map(x=>`<option value="${esc(x._id)}" ${mt&&mt._id===x._id?'selected':''}>🔗 ${esc(x.name)}</option>`).join(''); })()}
       </select>
       <input type="text" value="${esc(c.kakaoOpenChatUrl||'')}" data-cfield="kakaoOpenChatUrl" ${attrs} placeholder="💬 이 반 카톡 오픈채팅방 링크(https://open.kakao.com/...)" title="여기에 링크를 등록해두면, 결석생 숙제 카톡 전송 화면에서 버튼 한 번으로 이 반의 오픈채팅방을 바로 열 수 있습니다." style="flex:2;min-width:220px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.82rem;background:#fff7e6">
       <button class="btn small" data-toggleedit ${attrs}>편집 종료</button>
@@ -7716,9 +7722,9 @@ function bgHasBase(list){ return (list||[]).some(c=>Object.values((store.bookGiv
 // 교재 배부·출결부·숙제 체크표의 "내 수업" — 내가 가르치는 반이거나, 내가 가르치는 반과 합반된 반(과목·담당이 한쪽 반에만 적혀 있어도 둘 다 나오게)
 // 합반된 반에 자기 학생이 없으면(학생이 모두 상대 반에 있으면) 같은 학생이 두 번 나오지 않게 상대 반 쪽에만 보여준다
 function bgTeaches(c,lt){ if(teacherTeaches(c,lt)) return true; if(!(c.students||[]).length || (lt&&c.academy!==lt.a)) return false;
-  try{ const all=editMergeArr(c), by=id=>all.find(x=>x._id===id), seen=new Set(), q=[c];
+  try{ const all=editMergeArr(c), raw=editArr(c.academy, c._src||state.month), by=id=>{ const t=mergeTargetOf(raw,id); return t&&all.find(x=>x._id===t._id); }, seen=new Set(), q=[c];
     while(q.length){ const x=q.shift(); if(seen.has(x.name)) continue; seen.add(x.name); if(x!==c && (x.students||[]).length && teacherTeaches(x,lt)) return true;
-      const p=x.mergedWith&&by(x.mergedWith); if(p) q.push(p); all.forEach(y=>{ if(y.mergedWith && y.mergedWith===x._id) q.push(y); }); } }catch(e){ console.warn('합반 확인 실패', e); }
+      const p=x.mergedWith&&by(x.mergedWith); if(p) q.push(p); all.forEach(y=>{ if(y.mergedWith && (by(y.mergedWith)||{})._id===x._id) q.push(y); }); } }catch(e){ console.warn('합반 확인 실패', e); }
   return false; }
 function editMergeArr(c){ return editArr(c.academy, c._src||state.month).filter(x=>!x._deleted).map(x=>Object.assign({_src:c._src||state.month},x)); }
 function bgMissingCount(list){ try{ return bgModel(list,false).reduce((n,r)=>n+r.need.length,0); }catch(e){ return 0; } }
