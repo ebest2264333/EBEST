@@ -800,6 +800,54 @@ body[data-tab="attend"] .atable thead th{padding:5px 2px}
 
 /* ===== 교재 배부 표 ===== */
 .bgwrap{overflow-x:auto}
+/* 교재 배부 화면 — 단어 범위 표처럼 각진 선·흑백 위주(강조색은 고른 것·받은 것에만) */
+.bgx *{border-radius:0!important;box-shadow:none!important}
+.bgx .ysec{border-color:#9aa2b4}
+.bgx .btn,.bgx .btn.small,.bgx .btn.primary{border-radius:0!important}
+.bgxT td{vertical-align:middle}
+.bgxTabs{display:flex;flex-wrap:wrap;border-bottom:2px solid #1f2433;margin-bottom:12px}
+.bgxTabs button{border:0;background:none;padding:9px 16px;font-size:.9rem;font-weight:600;color:#565e73;cursor:pointer}
+.bgxTabs button.on{background:#1f2433;color:#fff;font-weight:700}
+.bgxBar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px;font-size:.84rem}
+.bgx input[type=text],.bgx input[type=date],.bgx input:not([type]),.bgxBar .btn{border:1px solid #9aa2b4;padding:7px 10px;font-size:.86rem;background:#fff}
+.bgxBar .bgxR{margin-left:auto;display:flex;align-items:center;gap:8px}
+.bgxNote{font-size:.8rem;color:#565e73;margin-bottom:12px}
+.bgxGrid{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media(max-width:900px){.bgxGrid{grid-template-columns:minmax(0,1fr)}.bgxList{max-height:300px}}
+.bgxList{border:1px solid #1f2433;background:#fff;overflow:auto}
+@media(min-width:901px){.bgxList{max-height:72vh}}
+.bgxT{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
+.bgxT th,.bgxT td{padding:8px 10px;text-align:right;white-space:nowrap;border:0;border-bottom:1px solid #d9dde7;letter-spacing:0;text-transform:none}
+.bgxT th{position:sticky;top:0;background:#f3f4f8;border-bottom:1px solid #1f2433;font-size:.76rem;font-weight:600;color:#3c4356}
+.bgxT th:first-child,.bgxT td:first-child{text-align:left;white-space:normal;word-break:keep-all}
+.bgxT tr:last-child td{border-bottom:0}
+.bgxT tbody tr[data-bgbk]{cursor:pointer}
+.bgxT tbody tr[data-bgbk]:hover td{background:#f3f5fb}
+.bgxT tbody tr.on td,.bgxT tbody tr.on:hover td{background:#1f2433;color:#fff}
+.bgxT tr.end td{color:#767e92}
+.bgxT button.bgxName{all:unset;cursor:pointer;font-weight:700}
+.bgxT button.bgxName:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
+.bgxPane{border:1px solid #1f2433;background:#fff}
+.bgxHd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:12px 16px;border-bottom:1px solid #1f2433}
+.bgxHd b{font-size:1.1rem;font-weight:800}.bgxHd span{font-size:.84rem;color:#565e73;margin-left:auto}
+.bgxIn{padding:14px 16px}.bgxIn+.bgxIn{border-top:1px solid #d9dde7}
+.bgxCells{display:flex;flex-wrap:wrap;padding:0 0 1px 1px}
+.bgxCells button{border:1px solid #9aa2b4;margin:0 0 -1px -1px;background:#fff;color:var(--ink);padding:9px 14px;font-size:.88rem;font-weight:600;cursor:pointer}
+.bgxCells button:hover{background:#f3f5fb}
+.bgxCells button.sel{background:#1f2433;color:#fff}
+.bgxCells button small{font-weight:400;font-size:.76rem;margin-left:4px}
+.bgxNames{overflow:hidden}
+.bgxNames>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));row-gap:4px;margin-left:-1px}
+.bgxNames button{border:0;border-left:1px solid #9aa2b4;background:none;text-align:left;padding:8px 12px;min-height:38px;font-size:.88rem;font-weight:500;color:var(--ink);cursor:pointer}
+.bgxNames button:hover{text-decoration:underline}
+.bgxNames button.on{color:#1d4ed8;font-weight:800}
+.bgxNames button small{white-space:nowrap;font-weight:400;font-size:.76rem}
+.bgxNames span{padding:8px 1px;font-size:.84rem;color:#565e73;grid-column:1/-1}
+.bgxEmpty{padding:34px 16px;text-align:center;color:#565e73;font-size:.88rem}
+.bgx .bgt{border-collapse:collapse;border:1px solid #9aa2b4}
+.bgx .bgt th,.bgx .bgt td{border:1px solid #d9dde7}
+.bgx .bgt thead th{border-bottom:1px solid #1f2433;background:#f3f4f8}
+.bgx .bgt td.bgc.on label{background:none;color:#1d4ed8}
 .bgt{border-collapse:separate;border-spacing:0;width:auto;font-size:.82rem}
 .bgt th,.bgt td{border-bottom:1px solid #eef0f4;padding:4px 5px;text-align:center;vertical-align:middle;text-transform:none;letter-spacing:0}
 .bgt thead th{vertical-align:top;border-bottom:1.5px solid var(--line);padding-bottom:6px}
@@ -1857,7 +1905,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122203;
+const APP_BUILD=2026122204;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -7732,8 +7780,8 @@ function bgColsFor(c){
     (c.subBooks||[]).filter(e=>e.subj===subj && String(e.name||'').trim()).forEach(e=>out.push({key:'sb:'+e.id,label:subj+' · 추가',jl:subj,book:String(e.name).trim()})); });
   const g=(store.giveSel||{})[k]||{};
   const uniq=(type,names,label,jl)=>{ const seen=new Set(); names.filter(Boolean).forEach(n=>{ const book=bkCanon(c.academy,n), id=bkNorm(book); if(seen.has(id)) return; seen.add(id); out.push({key:type+':'+n,label,jl,book}); }); }; // 한 반에 같은 책이 두 이름으로 정해져 있으면 한 칸으로
-  uniq('wb',[g.wordbook].concat(g.wbMore||[]),'📖 단어장','단어장');
-  uniq('tp',[g.testpaper].concat(g.tpMore||[]),'📝 시험지','단어 시험지');
+  uniq('wb',[g.wordbook].concat(g.wbMore||[]),'단어장','단어장');
+  uniq('tp',[g.testpaper].concat(g.tpMore||[]),'시험지','단어 시험지');
   return out;
 }
 // 단어장·시험지 배부 체크는 칸 이름이 "wb:교재명"이라, 같은 책이 다른 이름으로 적혔던 체크도 함께 찾는다(맨 앞은 항상 지금 칸)
@@ -7892,7 +7940,7 @@ function bkStocktakeOpen(){
    · 교재명 적기(교재 정하기)는 [반별 보기]에서 한다 */
 function bgViewNow(){ if(!state.bgView){ try{ state.bgView=localStorage.getItem('bg_view')||'book'; }catch(e){ state.bgView='book'; } } return state.bgView==='class'?'class':'book'; }
 function bgViewChipsHTML(){ const v=bgViewNow();
-  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${[['book','📚 교재별 배부'],['class','🏫 반별 보기 · 교재 정하기']].map(([k,l])=>`<button class="chip ${v===k?'on':''}" data-bgview="${k}" style="font-size:.88rem;padding:6px 14px">${l}</button>`).join('')}</div>`; }
+  return `<div class="bgxTabs">${[['book','교재별 배부'],['class','반별 보기 · 교재 정하기']].map(([k,l])=>`<button class="${v===k?'on':''}" data-bgview="${k}">${l}</button>`).join('')}</div>`; }
 // 배부 칸 하나에 체크/해제 — 반별 표의 체크와 같은 저장
 function bgSetGiven(k,col,stu,on,dt){ const g=bookGivenFor(k,col.key);
   if(on){ if(bgGivenMap(k,col.key)[stu]) return false; g.students[stu]=dt; bgLogAdd(k,col.key,stu,dt,col.jl,col.book); }
@@ -7905,7 +7953,7 @@ function bgBookGroups(list){
   return [...m.values()].map(g=>Object.assign(g,{cat:bgGroupCat(g), subs:[...new Set(g.rows.filter(r=>!/^(wb|tp):/.test(r.col.key)).map(r=>String(r.col.jl||'').trim()).filter(Boolean))]})).sort((a,b)=>(!(a.tgt-a.done))-(!(b.tgt-b.done)) || (b.tgt-b.done)-(a.tgt-a.done) || a.name.localeCompare(b.name,'ko'));
 }
 // 교재 종류: 단어장(wb) · 시험책(tp) · 일반 교재(book) · 제본 교재(bind) — 재고 품목 분류를 우선, 없으면 이름으로 짐작
-const BG_CATS=[['wb','📖 단어장'],['tp','📝 시험책'],['book','📘 일반 교재'],['bind','🖨 제본 교재']];
+const BG_CATS=[['wb','단어장'],['tp','시험책'],['book','일반 교재'],['bind','제본 교재']];
 function bgOptG(g){ return g.rows.every(r=>r.opt); } // 단어장·시험지 — 필요한 학생만 받으므로 "남음"으로 세지 않는다
 function bgGroupCat(g){ const k=g.rows[0].col.key; if(k.startsWith('wb:')) return 'wb'; if(k.startsWith('tp:')) return 'tp';
   const it=bkFindItem(g.academy,g.name); if(it) return it.cat==='단어장'?'wb':it.cat==='시험책'?'tp':(it.sub==='제본'?'bind':'book');
@@ -7918,18 +7966,9 @@ function bgAddClassCands(sel,list){
 }
 // 교재를 고른 뒤 반은 드롭다운 하나로 고른다 — 남은 반 먼저, (단어장·시험책은) 다른 반에도 주기, 다 준 반은 맨 아래(취소할 때만)
 function bgCurCls(sel){ const R=sel.rows; if(state.bgbCls && R.some(r=>r.k===state.bgbCls)) return state.bgbCls; const p=R.find(r=>r.miss.length); return p?p.k:null; }
-function bgClsPickHTML(sel,list){
-  if(bgOptG(sel)) return bgOptPickHTML(sel,list);
-  const cur=bgCurCls(sel), lt=loginTeacher(); const R=sel.rows.map((r,ri)=>({r,ri}));
-  const pend=R.filter(x=>x.r.miss.length), done=R.filter(x=>!x.r.miss.length);
-  const wbtp=sel.cat==='wb'||sel.cat==='tp'; const add=wbtp?bgAddClassCands(sel,list):[];
-  const opt=x=>`<option value="ri:${x.ri}" ${x.r.k===cur?'selected':''}>${esc(x.r.c.name)} · ${x.r.miss.length?x.r.miss.length+'명 남음':'✓ 다 줌'} (${x.r.done.length}/${x.r.stus.length})</option>`;
-  let o=cur?'':'<option value="" selected>반 고르기 ▾</option>';
-  if(pend.length) o+=`<optgroup label="남은 반 (${pend.length})">${pend.map(opt).join('')}</optgroup>`;
-  if(add.length) o+=`<optgroup label="➕ 다른 반에도 주기">${add.map(c=>`<option value="add:${esc(ckey(c))}">${esc(c.name)} (${effStudentsForGive(c).length}명)</option>`).join('')}</optgroup>`;
-  if(done.length) o+=`<optgroup label="✓ 다 준 반 (취소할 때만)">${done.map(opt).join('')}</optgroup>`;
-  const hint=(wbtp&&lt&&state.myOnly)?' <span style="font-size:.74rem;color:var(--sub)">(다른 선생님 반은 \'내 수업만 보기\'를 끄면 나와요)</span>':'';
-  return `<div style="border-top:1px solid var(--line);padding-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:.88rem">🏫 반</b><select id="bgbCls" style="padding:7px 10px;border:2px solid var(--pri);border-radius:8px;font-weight:800;font-family:inherit;min-width:200px">${o}</select>${cur?'':'<span style="font-size:.84rem;color:var(--ok);font-weight:800">🎉 이 교재는 다 나눠줬어요</span>'}${hint}</div>`;
+function bgClsPickHTML(sel){ // 반을 옆으로 늘어놓고 누른다(숫자 = 받은 학생/반 학생)
+  const cur=bgCurCls(sel);
+  return `<div class="bgxCells">${sel.rows.map(r=>`<button class="${r.k===cur?'sel':''}" data-bgbcls="${esc(r.k)}">${esc(r.c.name)} <small>${r.done.length}/${r.stus.length}</small></button>`).join('')}</div>`;
 }
 // 이 교재를 받은 학생 모두 — 지금은 그 반 단어장 칸이 다른 책으로 바뀌었어도 예전에 받은 기록까지 센다
 function bgGotList(g,list){
@@ -7948,15 +7987,15 @@ function bgHitsHTML(sel,list){
   const L=bgFindStu(sel,list,q); if(!L.length) return `<span style="font-size:.84rem;color:var(--sub)">그 이름의 학생이 없어요${loginTeacher()&&state.myOnly?" — 다른 선생님 반 학생은 '내 수업만 보기'를 끄면 나와요":''}</span>`;
   const got=new Map(bgGotList(sel,list).map(x=>[ckey(x.c)+'|'+x.s,x.d]));
   return L.slice(0,30).map(x=>{ const k=ckey(x.c), has=got.has(k+'|'+x.s), d=bgMd(got.get(k+'|'+x.s));
-    return `<button data-bgopt="${esc(k)}" data-stu="${esc(x.s)}" ${has?'disabled':''} style="font-family:inherit;font-size:.92rem;font-weight:700;padding:9px 13px;border-radius:10px;cursor:${has?'default':'pointer'};border:2px solid ${has?'#34d399':'var(--line)'};background:${has?'#ecfdf5':'#fff'};color:${has?'#047857':'var(--ink)'}">${has?'✓ ':''}${esc(studentDisplayName(x.c.academy,x.s,x.c.name))} <small style="font-weight:400;opacity:.8">${esc(x.c.name)}${has?' · '+(d?d+' ':'')+'받음':''}</small></button>`; }).join('')+(L.length>30?`<span style="font-size:.8rem;color:var(--sub)">외 ${L.length-30}명 — 이름을 더 쳐주세요</span>`:'');
+    return `<button data-bgopt="${esc(k)}" data-stu="${esc(x.s)}" ${has?'disabled':''} class="${has?'on':''}">${esc(studentDisplayName(x.c.academy,x.s,x.c.name))} <small>${esc(x.c.name)}${has?' · '+(d?d+' ':'')+'받음':''}</small></button>`; }).join('')+(L.length>30?`<span style="font-size:.8rem;color:var(--sub)">외 ${L.length-30}명 — 이름을 더 쳐주세요</span>`:'');
 }
 function bgOptPickHTML(sel,list){
   const t=x=>x.d===true?'':String(x.d); const got=bgGotList(sel,list).sort((a,b)=>t(b).localeCompare(t(a)));
-  return `<div style="border-top:1px solid var(--line);padding:12px 0"><label for="bgbStu" style="font-weight:800;font-size:.88rem">학생 이름</label>
-      <input id="bgbStu" autocomplete="off" value="${esc(state.bgbStu||'')}" placeholder="이름 한 글자만 쳐도 나와요 — 이름을 누르면 바로 기록돼요" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border:2px solid var(--pri);border-radius:9px;font-family:inherit;font-size:.95rem">
-      <div id="bgbHits" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:42px;margin-top:8px">${bgHitsHTML(sel,list)}</div></div>
-    <div style="border-top:1px solid var(--line);padding-top:10px"><b style="font-size:.88rem">받은 학생 ${got.length}명</b>
-      ${got.length?got.map(x=>`<div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:6px 0;margin-top:6px;font-size:.9rem"><b style="min-width:120px">${esc(studentDisplayName(x.c.academy,x.s,x.c.name))}</b><span style="min-width:60px;color:var(--sub)">${esc(x.c.name)}</span><span style="flex:1;color:var(--sub)">${bgMd(x.d)}</span><button class="btn small" data-bgoptx="${esc(ckey(x.c))}" data-stu="${esc(x.s)}" style="color:#b42318">취소</button></div>`).join(''):'<div style="font-size:.84rem;color:var(--sub);margin-top:6px">아직 받은 학생이 없어요</div>'}</div>`;
+  return `<div class="bgxIn"><label for="bgbStu" style="font-weight:700;font-size:.86rem">학생 이름</label>
+      <input id="bgbStu" type="text" autocomplete="off" value="${esc(state.bgbStu||'')}" placeholder="이름을 치고, 나온 학생을 누르세요" style="display:block;width:100%;margin:6px 0 10px">
+      <div class="bgxNames"><div id="bgbHits" style="min-height:40px">${bgHitsHTML(sel,list)}</div></div></div>
+    <div class="bgxIn" style="padding:0"><table class="bgxT"><thead><tr><th>받은 학생 ${got.length}명</th><th style="text-align:left">반</th><th>받은 날</th><th></th></tr></thead><tbody>
+      ${got.length?got.map(x=>`<tr><td><b>${esc(studentDisplayName(x.c.academy,x.s,x.c.name))}</b></td><td style="text-align:left">${esc(x.c.name)}</td><td>${bgMd(x.d)||'-'}</td><td><button data-bgoptx="${esc(ckey(x.c))}" data-stu="${esc(x.s)}" style="border:0;background:none;color:#b42318;cursor:pointer;padding:4px 6px;text-decoration:underline">취소</button></td></tr>`).join(''):'<tr><td colspan="4" style="color:#565e73">아직 받은 학생이 없어요</td></tr>'}</tbody></table></div>`;
 }
 // 단어장·시험책 한 권을 주거나 취소 — 그 반에 아직 이 책이 정해져 있지 않으면 반별 표에도 칸을 같이 만든다
 function bgOptSet(sel,k,stu,on,dt){
@@ -7983,54 +8022,38 @@ function bgStockOnlyGroups(G){
 }
 function renderBookGiveByBook(list){
   const lt=loginTeacher(); const G=bgBookGroups(list).concat(bgStockOnlyGroups(bgBookGroups(list))); window.__bgb=G;
-  const q=bkNorm(state.bgbQ||''); const sel=G.find(g=>g.key===state.bgBook)||null;
-  const md=d=>{ const m=String(d||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(+m[1])+'/'+(+m[2]):''; };
-  let h=`<div class="todaybar"><span class="wd">📦 교재별 배부</span>${lt?`<label class="hwlab"><input type="checkbox" id="bgMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
-    <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto"><b style="font-size:.82rem">📆 배부일</b><input type="date" id="bgDate" value="${esc(state.bgDate||todayISO())}" style="padding:4px 7px;border:1.5px solid var(--line);border-radius:7px"></span></div>`;
-  const nb=bgNoBookCount(list); if(nb) h+=`<div style="font-size:.78rem;color:#b45309;margin:-4px 0 10px">⚠ 교재명이 아직 안 적힌 과목 ${nb}개 — <a href="#" data-bgview="class" style="color:inherit;font-weight:800">🏫 반별 보기</a>에서 반마다 교재명을 적으면 여기에 나와요.</div>`;
-  if(!G.length) return h+'<div class="empty">배부할 교재가 없어요. [🏫 반별 보기 · 교재 정하기]에서 반마다 교재명을 먼저 적어주세요.</div>';
-  // ① 교재 고르기
-  const card=(g,i)=>{ const got=bgOptG(g)?bgGotList(g,list).length:0, left=bgOptG(g)?1:g.tgt-g.done, on=sel&&sel.key===g.key, it=bkFindItem(g.academy,g.name);
-    return `<button data-bgbk="${i}" style="text-align:left;border:2px solid ${on?'var(--pri)':left?'var(--line)':'#d1fae5'};background:${on?'#eef2ff':left?'#fff':'#f0fdf4'};border-radius:12px;padding:9px 11px;cursor:pointer;font-family:inherit;min-width:0">
-      <div style="font-weight:800;font-size:.9rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${esc(g.name)}</div>
-      <div style="font-size:.74rem;margin-top:3px;color:var(--sub)">${bgOptG(g)?(got?`<b style="color:var(--pri)">${got}명 받음</b>`:'<span>아직 받은 학생 없음</span>'):left?`<b style="color:#dc2626">${left}명 남음</b>`:'<b style="color:var(--ok)">✓ 다 줌</b>'} ${g.stockOnly||bgOptG(g)?'':'· '+g.rows.length+'개 반'}${it?` · 재고 ${bkCalc(it).stock}`:' · <span style="color:#b45309">재고 이름 다름</span>'}</div></button>`; };
-  // ① 종류(드롭다운) → ② 과목 → 교재 카드. 검색어가 있으면 종류와 상관없이 전체에서 찾는다
-  const cat=state.bgCat||'', subj=state.bgSubj||'';
+  const q=bkNorm(state.bgbQ||''); const sel=G.find(g=>g.key===state.bgBook)||null; const cat=state.bgCat||'', subj=state.bgSubj||'';
+  const nb=bgNoBookCount(list);
+  if(!G.length) return '<div class="bgxEmpty">배부할 교재가 없어요. [반별 보기 · 교재 정하기]에서 반마다 교재명을 먼저 적어주세요.</div>';
+  // ① 종류 → 과목 → 교재. 검색어가 있으면 종류와 상관없이 전체에서 찾는다
   const inCat=g=>cat==='all'||g.cat===cat;
-  const catOpt=([k,l])=>{ const gs=G.filter(g=>k==='all'||g.cat===k); const left=gs.reduce((n,g)=>n+(bgOptG(g)?0:g.tgt-g.done),0); return `<option value="${k}" ${cat===k?'selected':''}>${l}${gs.length?` (${gs.length}종${left?' · '+left+'명 남음':''})`:' (없음)'}</option>`; };
-  const catSel=`<select id="bgbCat" style="padding:7px 10px;border:2px solid ${cat?'var(--line)':'var(--pri)'};border-radius:8px;font-weight:800;font-family:inherit">${cat?'':'<option value="" selected>교재 종류 고르기 ▾</option>'}${BG_CATS.map(catOpt).join('')}${catOpt(['all','전체 보기'])}</select>`;
-  const subjList=(cat==='book'||cat==='bind'||cat==='all')?(()=>{ const cnt=new Map(); G.filter(inCat).forEach(g=>g.subs.forEach(s=>cnt.set(s,(cnt.get(s)||0)+1))); return [...cnt.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).map(x=>x[0]); })():[];
-  const subjChips=subjList.length>1?`<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:8px"><b style="font-size:.76rem;color:var(--sub)">과목</b>${[''].concat(subjList).map(s=>`<button class="chip ${subj===s?'on':''}" data-bgbsubj="${esc(s)}" style="font-size:.78rem;padding:3px 11px">${s?esc(s):'전체'}</button>`).join('')}</div>`:'';
+  let h=`<div class="bgxBar"><div class="bgxCells">${BG_CATS.concat([['all','전체']]).map(([k,l])=>`<button class="${cat===k?'sel':''}" data-bgbcat="${k}">${l} <small>${G.filter(g=>k==='all'||g.cat===k).length}</small></button>`).join('')}</div>
+    ${lt?`<label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="bgMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
+    <label class="bgxR">배부일 <input type="date" id="bgDate" value="${esc(state.bgDate||todayISO())}"></label></div>
+  <div class="bgxBar"><input type="text" id="bgbQ" value="${esc(state.bgbQ||'')}" placeholder="교재 이름 검색" aria-label="교재 이름 검색" style="flex:1;min-width:160px"><input type="text" id="bgbBC" autocomplete="off" placeholder="바코드 (USB 스캐너)" aria-label="바코드" style="width:170px"><button class="btn" id="bgbCam">바코드 카메라</button></div>
+  <div id="bgbCamBox" style="display:none;position:relative;background:#000;overflow:hidden;aspect-ratio:16/9;max-width:420px;margin-bottom:12px"><video id="bgbVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ef4444"></div></div>`;
+  if(nb) h+=`<div class="bgxNote">교재명이 안 적힌 과목이 ${nb}개 있어요. <a href="#" data-bgview="class" style="font-weight:700">반별 보기에서 적기</a></div>`;
+  const subjList=(cat==='book'||cat==='bind'||cat==='all')?(()=>{ const cnt=new Map(); G.filter(inCat).forEach(g=>g.subs.forEach(x=>cnt.set(x,(cnt.get(x)||0)+1))); return [...cnt.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).map(x=>x[0]); })():[];
+  if(!q&&subjList.length>1) h+=`<div class="bgxBar"><b>과목</b><div class="bgxCells">${[''].concat(subjList).map(x=>`<button class="${subj===x?'sel':''}" data-bgbsubj="${esc(x)}" style="padding:5px 11px;font-size:.8rem">${x?esc(x):'전체'}</button>`).join('')}</div></div>`;
   const shown=G.map((g,i)=>[g,i]).filter(([g])=>q?bkNorm(g.name).includes(q):(cat&&inCat(g)&&(!subj||g.subs.includes(subj))));
-  const todo=shown.filter(([g])=>g.tgt>g.done||bgOptG(g)), done=shown.filter(([g])=>g.tgt<=g.done&&!bgOptG(g));
-  const grid=arr=>'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">'+arr.map(([g,i])=>card(g,i)).join('')+'</div>';
-  const cardsHTML=(todo.length?grid(todo):'<div style="font-size:.84rem;color:var(--ok);padding:6px">🎉 남은 배부가 없어요</div>')
-    +(done.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:.8rem;color:var(--sub);font-weight:700">✓ 다 나눠준 교재 ${done.length}개</summary><div style="margin-top:8px">${grid(done)}</div></details>`:'');
-  // 교재를 고른 뒤에는 카드 목록을 접어서 학생 이름이 바로 보이게 한다(검색 중이면 펼침)
-  const cardsBlock=(!cat&&!q)?`<div style="margin-top:12px;padding:18px;text-align:center;color:var(--sub);font-size:.88rem;background:#f8f9fc;border-radius:10px">👆 먼저 <b style="color:var(--ink)">교재 종류</b>를 고르면 그 교재 목록이 나와요</div>`:(sel&&!q)?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:.84rem;font-weight:700;color:var(--pri)">다른 교재 고르기 (${cat==='wb'||cat==='tp'?'':'남은 교재 '}${todo.length}개)</summary><div style="margin-top:8px">${cardsHTML}</div></details>`:`<div style="margin-top:10px">${cardsHTML}</div>`;
-  h+=`<div class="ysec" style="padding:12px 14px;margin-bottom:12px">
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${catSel}
-      <input id="bgbQ" value="${esc(state.bgbQ||'')}" placeholder="🔍 교재 이름 검색" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px">
-      <input id="bgbBC" autocomplete="off" placeholder="바코드 (USB 스캐너)" style="width:150px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px"><button class="btn" id="bgbCam">📷 바코드</button></div>
-    ${q?'':subjChips}
-    <div id="bgbCamBox" style="display:none;position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;max-width:420px;margin-top:10px"><video id="bgbVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ef4444"></div></div>
-    ${cardsBlock}
-  </div>`;
-  if(!sel) return h+`<div class="empty" style="padding:26px">👆 위에서 교재를 고르거나 바코드를 찍으면, 그 교재를 받을 학생이 나와요.</div>`;
-  // ② 학생 누르기
-  const it=bkFindItem(sel.academy,sel.name); const st=it?bkCalc(it).stock:null; const left=bgOptG(sel)?0:sel.tgt-sel.done; const pct=sel.tgt?Math.round(sel.done/sel.tgt*100):0;
-  const nx=g=>!bgOptG(sel) && !bgOptG(g) && g.key!==sel.key && g.tgt>g.done; const sameF=g=>(!cat||cat==='all'||g.cat===cat)&&(!subj||g.subs.includes(subj));
-  let nextI=G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
-  h+=`<div class="ysec" style="padding:14px;border:2px solid var(--pri)">
-    <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:200px"><div style="font-size:.76rem;color:var(--sub)">${bgOptG(sel)?'② 줄 학생 이름을 치세요':'② 받은 학생 이름을 누르세요 (다시 누르면 취소)'}</div><div style="font-weight:900;font-size:1.15rem;margin-top:2px">${esc(sel.name)}</div>${it?bkBindChip(it):''}</div>
-      <div style="text-align:right"><div style="font-size:.8rem">${bgOptG(sel)?'':`${sel.done}/${sel.tgt}명 · <b style="color:${left?'#dc2626':'var(--ok)'}">${left?left+'명 남음':'완료 ✓'}</b>`}</div>${st!=null?`<div style="font-size:.78rem;margin-top:2px;color:${st<left?'#dc2626':'var(--sub)'}">재고 ${st}권${st<left?' ⚠ 남은 학생보다 적음':''}</div>`:'<div style="font-size:.72rem;color:var(--sub);margin-top:2px">재고 품목 없음</div>'}</div></div>${it?'':bkLinkHTML(sel.academy,sel.name)}
-    ${bgOptG(sel)?'<div style="height:10px"></div>':`<div style="height:6px;background:#eef1f6;border-radius:4px;margin:10px 0 4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--pri)"></div></div>`}
-    ${bgClsPickHTML(sel,list)}${bgOptG(sel)?'':sel.rows.map((r,ri)=>[r,ri]).filter(([r])=>r.k===bgCurCls(sel)).map(([r,ri])=>`<div style="border-top:1px solid var(--line);padding:10px 0 4px">
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px"><b>${esc(r.c.name)}</b> ${bdg(r.c.academy)}<span style="font-size:.74rem;color:var(--sub)">${esc(r.col.label)} · ${r.done.length}/${r.stus.length}</span>${r.miss.length?`<button class="btn small" data-bgball="${ri}" style="margin-left:auto">반 전체 받음</button>`:'<span style="margin-left:auto;color:var(--ok);font-size:.8rem;font-weight:800">✓ 반 완료</span>'}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px">${r.stus.map(s=>{ const d=bgGivenMap(r.k,r.col.key)[s]; return `<button data-bgbst="${ri}" data-stu="${esc(s)}" style="font-family:inherit;font-size:.92rem;font-weight:700;padding:9px 13px;border-radius:10px;cursor:pointer;min-width:84px;border:2px solid ${d?'#34d399':'var(--line)'};background:${d?'#ecfdf5':'#fff'};color:${d?'#047857':'var(--ink)'}">${d?'✓ ':''}${esc(studentDisplayName(r.c.academy,s,r.c.name))}${d&&md(d)?`<small style="font-weight:400;margin-left:4px;opacity:.75">${md(d)}</small>`:''}</button>`; }).join('')}</div></div>`).join('')}
-    ${nextI>=0?`<div style="text-align:right;margin-top:10px"><button class="btn primary" data-bgbk="${nextI}">다음 교재 → ${esc(G[nextI].name)}</button></div>`:''}
-  </div>`;
-  return h;
+  const isEnd=g=>!bgOptG(g)&&g.tgt<=g.done; shown.sort((a,b)=>isEnd(a[0])-isEnd(b[0])); // 다 준 교재는 맨 아래
+  const row=([g,i])=>{ const it=bkFindItem(g.academy,g.name), st=it?bkCalc(it).stock:null, opt=bgOptG(g), end=isEnd(g);
+    return `<tr data-bgbk="${i}" class="${sel&&sel.key===g.key?'on':end?'end':''}"><td><button class="bgxName">${esc(g.name)}</button></td><td>${opt?bgGotList(g,list).length+'명 받음':end?'다 줌':`<b>${g.tgt-g.done}명 남음</b>`}</td><td>${st==null?'<span title="재고 품목 이름과 달라요">-</span>':st}</td></tr>`; };
+  const listH=(!cat&&!q)?'<div class="bgxEmpty">위에서 교재 종류를 고르세요</div>':shown.length?`<table class="bgxT"><thead><tr><th>교재</th><th>배부</th><th>재고</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>`:'<div class="bgxEmpty">해당하는 교재가 없어요</div>';
+  // ② 고른 교재를 받을 학생
+  let pane='<div class="bgxEmpty">교재를 고르거나 바코드를 찍으면 여기에서 나눠줄 수 있어요</div>';
+  if(sel){
+    const it=bkFindItem(sel.academy,sel.name), st=it?bkCalc(it).stock:null, opt=bgOptG(sel), left=opt?0:sel.tgt-sel.done;
+    const nx=g=>!opt && !bgOptG(g) && g.key!==sel.key && g.tgt>g.done; const sameF=g=>(!cat||cat==='all'||g.cat===cat)&&(!subj||g.subs.includes(subj));
+    let nextI=G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
+    const cur=bgCurCls(sel);
+    pane=`<div class="bgxHd"><b>${esc(sel.name)}</b><span>${opt?'':`${sel.done}/${sel.tgt}명 받음 · `}${st==null?'재고 품목 없음':'재고 '+st+'권'}${st!=null&&st<left?' (남은 학생보다 적음)':''}</span></div>${it?(bkBindChip(it)?`<div class="bgxIn" style="padding:8px 16px">${bkBindChip(it)}</div>`:''):`<div class="bgxIn" style="padding:8px 16px">${bkLinkHTML(sel.academy,sel.name)}</div>`}`
+      +(opt?bgOptPickHTML(sel,list):`<div class="bgxIn">${bgClsPickHTML(sel)}${cur?'':'<div style="margin-top:10px;font-size:.86rem">모두 나눠줬어요. 고치려면 반을 누르세요.</div>'}</div>`
+      +sel.rows.map((r,ri)=>[r,ri]).filter(([r])=>r.k===cur).map(([r,ri])=>`<div class="bgxIn"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:.84rem"><b>${esc(r.c.name)} ${esc(r.col.label)}</b><span style="color:#565e73">받은 학생을 누르세요. 다시 누르면 취소돼요.</span>${r.miss.length?`<button class="btn small" data-bgball="${ri}" style="margin-left:auto;border:1px solid #1f2433">반 전체 받음</button>`:''}</div>
+        <div class="bgxNames"><div>${r.stus.map(x=>{ const d=bgGivenMap(r.k,r.col.key)[x]; return `<button data-bgbst="${ri}" data-stu="${esc(x)}" class="${d?'on':''}">${esc(studentDisplayName(r.c.academy,x,r.c.name))}${d?` <small>${bgMd(d)||'받음'}</small>`:''}</button>`; }).join('')}</div></div></div>`).join('')
+      +(nextI>=0?`<div class="bgxIn" style="text-align:right"><button class="btn small" data-bgbk="${nextI}" style="border:1px solid #1f2433">다음 교재: ${esc(G[nextI].name)}</button></div>`:''));
+  }
+  return h+`<div class="bgxGrid"><div class="bgxList">${listH}</div><div class="bgxPane">${pane}</div></div>`;
 }
 function bindBookGiveByBook(v,list){
   bindBkLink(v);
@@ -8038,8 +8061,8 @@ function bindBookGiveByBook(v,list){
   const dt=()=>{ const d=v.querySelector('#bgDate'); return (d&&d.value)||state.bgDate||todayISO(); };
   const mo=v.querySelector('#bgMyOnly'); if(mo) mo.onchange=()=>{ state.myOnly=mo.checked; render(true); };
   const bd=v.querySelector('#bgDate'); if(bd) bd.onchange=()=>{ state.bgDate=bd.value||''; };
-  v.querySelectorAll('[data-bgbk]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.bgbk]; if(!g) return; state.bgBook=g.key; state.bgbCls=null; state.bgbStu=''; render(true); setTimeout(()=>{ const p=v.querySelector('[data-bgbst],#bgbStu'); if(p) p.closest('.ysec').scrollIntoView({behavior:'smooth',block:'start'}); if(p&&p.id&&matchMedia('(pointer:fine)').matches) p.focus({preventScroll:true}); },30); });
-  const cs=v.querySelector('#bgbCat'); if(cs) cs.onchange=()=>{ state.bgCat=cs.value; state.bgSubj=''; state.bgbQ=''; render(true); };
+  v.querySelectorAll('[data-bgbk]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.bgbk]; if(!g) return; state.bgBook=g.key; state.bgbCls=null; state.bgbStu=''; render(true); setTimeout(()=>{ const p=v.querySelector('[data-bgbst],#bgbStu'); if(p&&innerWidth<=900) p.closest('.bgxPane').scrollIntoView({behavior:'smooth',block:'start'}); if(p&&p.id&&matchMedia('(pointer:fine)').matches) p.focus({preventScroll:true}); },30); });
+  v.querySelectorAll('[data-bgbcat]').forEach(b=>b.onclick=()=>{ state.bgCat=b.dataset.bgbcat; state.bgSubj=''; state.bgbQ=''; render(true); });
   v.querySelectorAll('[data-bgbsubj]').forEach(b=>b.onclick=()=>{ state.bgSubj=b.dataset.bgbsubj; render(true); });
   const qi=v.querySelector('#bgbQ'); if(qi){ qi.oninput=()=>{ state.bgbQ=qi.value; clearTimeout(window.__bgbT); window.__bgbT=setTimeout(()=>{ render(true); const n=document.getElementById('bgbQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }; }
   if(sel){
@@ -8052,9 +8075,7 @@ function bindBookGiveByBook(v,list){
       si.onkeydown=e=>{ if(e.key!=='Enter'||e.isComposing) return; e.preventDefault(); const b=hb.querySelectorAll('[data-bgopt]:not([disabled])'); if(b.length===1) b[0].click(); };
       v.querySelectorAll('[data-bgoptx]').forEach(b=>b.onclick=()=>{ if(bgOptSet(sel,b.dataset.bgoptx,b.dataset.stu,false,dt())){ save(); toast('배부 취소했어요'); render(true); } });
     }
-    const cc=v.querySelector('#bgbCls'); if(cc) cc.onchange=()=>{ const val=cc.value;
-      if(val.startsWith('ri:')){ const r=sel.rows[+val.slice(3)]; if(r){ state.bgbCls=r.k; render(true); } return; }
-      if(val.startsWith('add:')){ const k=val.slice(4); if(bgAddBookToClass(k, sel.cat, sel.name)){ save(); toast(k.split('|').slice(1).join('|')+' 반에 "'+sel.name+'" 추가했어요 — 받은 학생을 눌러주세요'); } state.bgbCls=k; render(true); } };
+    v.querySelectorAll('[data-bgbcls]').forEach(b=>b.onclick=()=>{ state.bgbCls=b.dataset.bgbcls; render(true); });
     v.querySelectorAll('[data-bgball]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgball]; if(!r) return; const d=dt(); let n=0; r.stus.forEach(s=>{ if(bgSetGiven(r.k,r.col,s,true,d)) n++; }); if(n){ bgJournal(r.k,r.col,d); save(); toast(r.c.name+' '+n+'명 배부 기록'); } render(true); });
   }
   // 바코드: 그 교재(재고 품목에 연결된 이름)를 바로 고른다
@@ -8064,11 +8085,11 @@ function bindBookGiveByBook(v,list){
     bcBeep(true); bgbStopCam(); state.bgBook=G[i].key; state.bgbCls=null; state.bgbStu=''; state.bgCat=G[i].cat; state.bgSubj=''; state.bgbQ=''; render(true); };
   const bi=v.querySelector('#bgbBC'); if(bi) bi.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const x=bi.value.trim(); bi.value=''; if(x) pick(x); } };
   const cb=v.querySelector('#bgbCam'); if(cb) cb.onclick=async()=>{ if(window.__bgbCam){ bgbStopCam(); return; }
-    try{ if(!window.isSecureContext) throw new Error('카메라는 https 주소에서만 쓸 수 있어요'); await bcLoadZxing(); v.querySelector('#bgbCamBox').style.display='block'; cb.textContent='■ 카메라 끄기';
+    try{ if(!window.isSecureContext) throw new Error('카메라는 https 주소에서만 쓸 수 있어요'); await bcLoadZxing(); v.querySelector('#bgbCamBox').style.display='block'; cb.textContent='카메라 끄기';
       let last='', at=0; window.__bgbCam=await new ZXingBrowser.BrowserMultiFormatReader().decodeFromConstraints({video:{facingMode:{ideal:'environment'}}}, v.querySelector('#bgbVid'), r=>{ if(!r) return; const c=bcNorm(r.getText()), n=Date.now(); if(c===last&&n-at<2000) return; last=c; at=n; pick(c); });
     }catch(e){ bgbStopCam(); toast(String(e&&e.name)==='NotAllowedError'?'카메라 권한이 거부됐어요':(e&&e.message)||String(e)); } };
 }
-function bgbStopCam(){ try{ window.__bgbCam&&window.__bgbCam.stop(); }catch(e){} window.__bgbCam=null; const b=document.getElementById('bgbCamBox'); if(b) b.style.display='none'; const c=document.getElementById('bgbCam'); if(c) c.textContent='📷 바코드'; }
+function bgbStopCam(){ try{ window.__bgbCam&&window.__bgbCam.stop(); }catch(e){} window.__bgbCam=null; const b=document.getElementById('bgbCamBox'); if(b) b.style.display='none'; const c=document.getElementById('bgbCam'); if(c) c.textContent='바코드 카메라'; }
 const BK_SUBS=['주문','제본']; // 교재 세부 분류: 주문 교재 / 제본 교재
 function bkCatLabel(it){ return (it.cat||'')+(it.cat==='교재'&&it.sub?' · '+it.sub+' 교재':''); }
 function bkBindFilterOk(it,CF){ if(CF!=='제본') return true; const b=it.bind||{};
@@ -8797,7 +8818,7 @@ function bxApply(){
 }
 function bxHTML(){
   if(!isAdminRole()) return ''; const m=bxMonth(), B=state.bxImp;
-  let h=`<details class="ysec" id="bxDet" ${B||state.bxOpen?'open':''} style="margin-bottom:14px"><summary style="cursor:pointer;padding:10px 16px;font-weight:800">📗 교재 엑셀로 한 번에 등록 <span style="font-weight:400;font-size:.78rem;color:var(--sub)">(모든 반·모든 과목을 엑셀 하나로)</span></summary><div style="padding:0 16px 14px">
+  let h=`<details class="ysec" id="bxDet" ${B||state.bxOpen?'open':''} style="margin-bottom:14px"><summary style="cursor:pointer;padding:10px 16px;font-weight:800">교재 엑셀로 한 번에 등록 <span style="font-weight:400;font-size:.78rem;color:var(--sub)">(모든 반·모든 과목을 엑셀 하나로)</span></summary><div style="padding:0 16px 14px">
     <div style="font-size:.8rem;color:var(--sub);margin-bottom:8px">① 양식을 받으면 반·과목·지금 교재가 채워져 있어요 → ② <b>"새 교재" 칸만</b> 적고 저장 → ③ 올리면 바뀌는 내용을 먼저 보여줘요. 비워 둔 칸은 그대로예요.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="bxMonth" style="padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-weight:700">${monthOptions().map(x=>`<option value="${x}" ${x===m?'selected':''}>${mLabel(x)} 교재</option>`).join('')}</select>
       <button class="btn" id="bxDown">⬇ 교재 엑셀 양식 받기</button><button class="btn primary" id="bxUp">⬆ 교재 엑셀 올리기</button><input type="file" id="bxFile" accept=".xlsx,.xls" style="display:none"></div>`;
@@ -8889,14 +8910,14 @@ function bgLogRemove(k,subj,stu){ // 그 학생의 가장 최근 배부 기록 �
 function bgMonthSummaryHTML(){
   const m=state.month;
   const ev=(store.bookGiveLog||[]).filter(x=>!x._deleted && String(x.date||'').slice(0,7)===m && (state.ac==='all'||x.academy===state.ac));
-  let h=`<details class="ysec" open style="margin-bottom:14px"><summary style="cursor:pointer;padding:10px 16px;font-weight:800">📅 ${mLabel(m)} 교재 배부 내역 <span style="font-weight:400;font-size:.78rem;color:var(--sub)">(${ev.length}건)</span></summary><div style="padding:0 16px 14px">`;
+  let h=`<details class="ysec" open style="margin-bottom:14px"><summary style="cursor:pointer;padding:10px 16px;font-weight:800">${mLabel(m)} 교재 배부 내역 <span style="font-weight:400;font-size:.78rem;color:var(--sub)">(${ev.length}건)</span></summary><div style="padding:0 16px 14px">`;
   if(!ev.length) return h+'<div style="font-size:.82rem;color:#8b93a7">이번 달 배부 기록이 없어요. 아래에서 학생을 체크하면 날짜와 함께 여기에 쌓여요.</div></div></details>';
   const byDate={}; ev.forEach(x=>{ (byDate[x.date]=byDate[x.date]||[]).push(x); });
   Object.keys(byDate).sort().reverse().forEach(d=>{
     const g={}; byDate[d].forEach(x=>{ const key=x.className+'|'+x.label+'|'+x.book; (g[key]=g[key]||{x,stus:[]}).stus.push(x.stu); });
-    h+=`<div style="margin-top:10px"><div style="font-size:.8rem;font-weight:800;color:#4338ca">${esc(d)} (${wdOf(d)})</div>`;
+    h+=`<div style="margin-top:10px"><div style="font-size:.8rem;font-weight:800;color:var(--ink)">${esc(d)} (${wdOf(d)})</div>`;
     Object.values(g).forEach(({x,stus})=>{
-      h+=`<div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:5px 0;border-bottom:1px dashed var(--line);font-size:.82rem"><b style="min-width:90px">${esc(x.className)}</b><span style="color:var(--sub)">${esc(x.label)}</span><span style="font-weight:700">${esc(x.book||'(교재명 없음)')}</span><span style="color:#0e9f6e;font-weight:800">${stus.length}명</span><span style="color:var(--sub);font-size:.76rem;flex:1;min-width:160px">${esc(stus.join(', '))}</span></div>`;
+      h+=`<div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:5px 0;border-bottom:1px dashed var(--line);font-size:.82rem"><b style="min-width:90px">${esc(x.className)}</b><span style="color:var(--sub)">${esc(x.label)}</span><span style="font-weight:700">${esc(x.book||'(교재명 없음)')}</span><span style="font-weight:800">${stus.length}명</span><span style="color:var(--sub);font-size:.76rem;flex:1;min-width:160px">${esc(stus.join(', '))}</span></div>`;
     });
     h+='</div>';
   });
@@ -8950,12 +8971,12 @@ function renderBookGive(list){
   const lt=loginTeacher();
   let cls=list.filter(c=>effStudentsForGive(c).length); // 단어장·시험지 배부는 과목 교재 등록 여부와 상관없이 학생이 있는 반이면 대상 (합반 파트너는 상대 반 학생 기준)
   if(lt && state.myOnly) cls=cls.filter(c=>bgTeaches(c,lt));
-  let h=`<div class="todaybar"><span class="wd">📦 교재 배부</span>
+  let h=`<div class="todaybar"><span class="wd">반별 배부</span>
     ${lt?`<span class="mytag" style="background:${lt.t.color}">👤 ${esc(lt.t.name)}</span><label class="hwlab"><input type="checkbox" id="bgMyOnly" ${state.myOnly?'checked':''}> 내 수업만 보기</label>`:''}
-    <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto"><b style="font-size:.82rem">📆 배부일</b><input type="date" id="bgDate" value="${esc(state.bgDate||todayISO())}" title="체크하는 학생에게 이 날짜가 기록돼요 (기본: 오늘)" style="padding:4px 7px;border:1.5px solid var(--line);border-radius:6px;font-family:inherit"></span></div>
+    <span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto"><b style="font-size:.82rem">배부일</b><input type="date" id="bgDate" value="${esc(state.bgDate||todayISO())}" title="체크하는 학생에게 이 날짜가 기록돼요 (기본: 오늘)" style="padding:4px 7px;border:1.5px solid var(--line);border-radius:6px;font-family:inherit"></span></div>
     <div style="font-size:.74rem;color:var(--sub);margin:-4px 0 10px">맨 위 칸에 교재명을 적고, 받은 학생 칸을 누르면 ✓와 배부일이 기록돼요. 교재명은 반교재·연간교재·업무일지에도 반영돼요. (IBT는 제외)</div>`;
   h+=bxHTML();
-  if(isAdminRole()) h+=`<details class="ysec" style="margin-bottom:14px"><summary style="cursor:pointer;padding:10px 16px;font-weight:800">🆕 새 교재 일괄 배정 <span style="font-weight:400;font-size:.78rem;color:var(--sub)">(여러 반에 한꺼번에 교재명 적용)</span></summary><div style="padding:0 16px 14px">${bkAssignToolHTML(list)}</div></details>`;
+  if(isAdminRole()) h+=`<details class="ysec" style="margin-bottom:14px"><summary style="cursor:pointer;padding:10px 16px;font-weight:800">새 교재 일괄 배정 <span style="font-weight:400;font-size:.78rem;color:var(--sub)">(여러 반에 한꺼번에 교재명 적용)</span></summary><div style="padding:0 16px 14px">${bkAssignToolHTML(list)}</div></details>`;
   if(isAdminRole()) h+=bgMonthSummaryHTML();
   if(!cls.length) return h+'<div class="empty">학생이 등록된 반이 없습니다.</div>';
   const wbOpts=wbOptionsFor(MODE);
@@ -8978,7 +8999,7 @@ function renderBookGive(list){
       return true;
     });
     store.giveSel[k]=store.giveSel[k]||{};
-    h+=`<div class="ysec"><h3>${esc(c.name)} ${bdg(c.academy)}${(effStu!==c.students)?` <span style="background:#f1f2f5;color:var(--sub);font-size:.68rem;font-weight:800;border-radius:4px;padding:2px 6px">🔗 합반 학생 기준</span>`:''}</h3><div style="padding:0 16px 14px">${bgTableHTML(c, cEff, k, subs, wbOpts, tpOpts)}</div></div>`;
+    h+=`<div class="ysec"><h3>${esc(c.name)} ${bdg(c.academy)}${(effStu!==c.students)?` <span style="background:#f1f2f5;color:var(--sub);font-size:.68rem;font-weight:800;border-radius:4px;padding:2px 6px">합반 학생 기준</span>`:''}</h3><div style="padding:0 16px 14px">${bgTableHTML(c, cEff, k, subs, wbOpts, tpOpts)}</div></div>`;
   });
   h+='</div>';
   return h;
@@ -9003,7 +9024,7 @@ function bgTableHTML(c, cEff, k, subs, wbOpts, tpOpts){
     input:`<select class="givesel bgname" data-k="${esc(k)}" data-type="${type}" data-idx="${idx}" title="${esc(cur||'')}"><option value="">선택 안 함</option>${opts.map(o=>`<option value="${esc(o)}" ${cur===o?'selected':''}>${esc(o)}</option>`).join('')}${cur&&!opts.includes(cur)?`<option value="${esc(cur)}" selected>${esc(cur)}</option>`:''}</select>`,
     extra:canSub?(idx===0?`<button class="bgmini" data-gsadd="${esc(k)}|${type}" title="한 달에 단어장(시험지)이 여러 종류 나갈 때 — 하나 더 추가">＋</button>`:`<button class="bgmini" data-gsdel="${esc(k)}|${type}|${idx}" title="이 칸 삭제">✕</button>`):''});
   { const gsx=store.giveSel[k];
-    [['wb','📖 단어장',[gsx.wordbook||''].concat(gsx.wbMore||[]),wbOpts],['tp','📝 시험지',[gsx.testpaper||''].concat(gsx.tpMore||[]),tpOpts]].forEach(([type,label,list,opts])=>{ const seen=new Set(); list.forEach((cur,i)=>{ if(cur){ const id=bkNorm(bkCanon(c.academy,cur)); if(seen.has(id)) return; seen.add(id); } cols.push(selCol(type,label,cur,opts,i)); }); }); }
+    [['wb','단어장',[gsx.wordbook||''].concat(gsx.wbMore||[]),wbOpts],['tp','시험지',[gsx.testpaper||''].concat(gsx.tpMore||[]),tpOpts]].forEach(([type,label,list,opts])=>{ const seen=new Set(); list.forEach((cur,i)=>{ if(cur){ const id=bkNorm(bkCanon(c.academy,cur)); if(seen.has(id)) return; seen.add(id); } cols.push(selCol(type,label,cur,opts,i)); }); }); }
   const stus=cEff.students||[];
   const gs=cols.map(col=>col.active?{students:bgGivenMap(k,col.key)}:null);
   const md=v=>{ const m=String(v||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(+m[1])+'/'+(+m[2]):''; };
@@ -23509,7 +23530,7 @@ function renderInner(keepOpen){
     if(bs==='bill'){ v.innerHTML=renderBookBilling(); bindBookBilling(v); }
     else if(bs==='status'){ v.innerHTML=renderBookStatus(list); bindBookStatus(v); }
     else if(bs==='stock'){ v.innerHTML=renderBookStock(); bindBookStock(v); if(isAdminRole()) bindBookLists(v); }
-    else { const bv=bgViewNow(); v.innerHTML=bgViewChipsHTML()+(bv==='class'?renderBookGive(list):renderBookGiveByBook(list)); if(bv==='class') bindBookGive(); else bindBookGiveByBook(v,list);
+    else { const bv=bgViewNow(); v.innerHTML='<div class="bgx">'+bgViewChipsHTML()+(bv==='class'?renderBookGive(list):renderBookGiveByBook(list))+'</div>'; if(bv==='class') bindBookGive(); else bindBookGiveByBook(v,list);
       v.querySelectorAll('[data-bgview]').forEach(b=>b.onclick=e=>{ e.preventDefault(); bgbStopCam(); state.bgView=b.dataset.bgview; try{ localStorage.setItem('bg_view',state.bgView); }catch(_){} render(true); }); }
   } else if(state.tab==='timetable'){
     v.innerHTML=renderTimetable(list); bindClassEdit();
