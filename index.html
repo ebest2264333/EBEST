@@ -824,15 +824,21 @@ body[data-tab="attend"] .atable thead th{padding:5px 2px}
 .bgxT button.bgxName:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
 .bgxHd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:13px 16px;border-bottom:1px solid var(--line)}
 .bgxHd b{font-size:1.05rem;font-weight:800}.bgxHd span{font-size:.84rem;color:var(--sub);margin-left:auto}
-.bgxIn{padding:14px 16px}.bgxIn+.bgxIn{border-top:1px solid var(--line)}
+.bgxIn{padding:14px 16px}.bgxIn+.bgxIn,#bgbHits{border-top:1px solid var(--line)}
 .bgxChips{display:flex;flex-wrap:wrap;gap:6px}
 .bgxChips small{font-weight:400;opacity:.8}
 .bgxNames{overflow:hidden}
-.bgxNames>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));margin-left:-1px}
+.bgxNames>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin-left:-1px}
 .bgxNames button{border:0;border-left:1px solid var(--line);background:none;text-align:left;padding:8px 14px;min-height:38px;font-size:.88rem;font-weight:500;color:var(--ink);cursor:pointer}
 .bgxNames button:hover{text-decoration:underline}
 .bgxNames button.on{color:var(--pri);font-weight:800}
 .bgxNames button small{white-space:nowrap;font-weight:400;font-size:.76rem}
+.bgxGot{max-height:240px;overflow-y:auto;margin-top:6px}
+.bgxGot>div>div{border-left:1px solid var(--line);padding:6px 6px 6px 14px;font-size:.88rem;display:flex;align-items:center;gap:6px}
+.bgxGot.bgxNames>div{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.bgxGot b{color:var(--pri);font-weight:800;white-space:nowrap}
+.bgxGot small{white-space:nowrap;font-size:.76rem;color:var(--sub)}
+.bgxGot>div>div>button{margin-left:auto;border:0;padding:4px 8px;min-height:0;font-size:.76rem;color:#b42318;text-decoration:underline;white-space:nowrap}
 .bgxNames span{padding:8px 1px;font-size:.84rem;color:var(--sub);grid-column:1/-1}
 .bgxEmpty{padding:34px 16px;text-align:center;color:var(--sub);font-size:.88rem}
 .bgx .bgt td.bgc.on label{background:none;color:var(--pri)}
@@ -1893,7 +1899,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122206;
+const APP_BUILD=2026122207;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -7959,27 +7965,30 @@ function bgGotList(g,list){
   const add=(c,key,stus)=>{ const gm=bgGivenMap(ckey(c),key); return stus.filter(s=>gm[s]).map(s=>({c,s,d:gm[s]})); };
   return g.rows.flatMap(r=>add(r.c,r.col.key,r.stus)).concat(bgAddClassCands(g,list).flatMap(c=>add(c,g.cat+':'+g.name,effStudentsForGive(c))));
 }
-// 단어장·시험책은 필요한 학생만 받으므로 반을 고르거나 남은 인원을 세지 않는다 — 책을 고르고, 이름을 쳐서 준다
-function bgFindStu(sel,list,q){
-  const n=bkNorm(q); if(!n) return [];
-  return sortClassesByDept(sel.rows.map(r=>r.c).concat(bgAddClassCands(sel,list))).filter(c=>(c.students||[]).length) // 합반이라 상대 반 학생을 빌려 보여주는 반은 빼서 같은 학생이 두 번 나오지 않게
-    .flatMap(c=>effStudentsForGive(c).filter(s=>bkNorm(s+studentDisplayName(c.academy,s,c.name)).includes(n)).map(s=>({c,s})));
-}
 function bgMd(d){ const m=String(d||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(+m[1])+'/'+(+m[2]):''; }
-function bgHitsHTML(sel,list){
-  const q=state.bgbStu||''; if(!bkNorm(q)) return '<span style="font-size:.84rem;color:var(--sub)">이름을 치면 여기에 나와요</span>';
-  const L=bgFindStu(sel,list,q); if(!L.length) return `<span style="font-size:.84rem;color:var(--sub)">그 이름의 학생이 없어요${loginTeacher()&&state.myOnly?" — 다른 선생님 반 학생은 '내 수업만 보기'를 끄면 나와요":''}</span>`;
-  const got=new Map(bgGotList(sel,list).map(x=>[ckey(x.c)+'|'+x.s,x.d]));
-  return L.slice(0,30).map(x=>{ const k=ckey(x.c), has=got.has(k+'|'+x.s), d=bgMd(got.get(k+'|'+x.s));
-    return `<button data-bgopt="${esc(k)}" data-stu="${esc(x.s)}" ${has?'disabled':''} class="${has?'on':''}">${esc(studentDisplayName(x.c.academy,x.s,x.c.name))} <small>${esc(x.c.name)}${has?' · '+(d?d+' ':'')+'받음':''}</small></button>`; }).join('')+(L.length>30?`<span style="font-size:.8rem;color:var(--sub)">외 ${L.length-30}명 — 이름을 더 쳐주세요</span>`:'');
+// 학생 이름이나 반 이름으로 찾아 반별로 묶는다. 일반 교재는 받을 반이 정해져 있어 검색 전에도 모두 보이고, 단어장·시험책은 필요한 학생만 받으므로 검색해야 나온다
+function bgPickGroups(sel,list,q){
+  const n=bkNorm(q), opt=bgOptG(sel); if(opt&&!n) return [];
+  const L=opt?sortClassesByDept(sel.rows.map(r=>r.c).concat(bgAddClassCands(sel,list))).filter(c=>(c.students||[]).length).map(c=>({c,stus:effStudentsForGive(c)})) // 합반이라 상대 반 학생을 빌려 보여주는 반은 빼서 같은 학생이 두 번 나오지 않게
+    :sel.rows.map((r,ri)=>({c:r.c,r,ri,stus:r.stus}));
+  return L.map(g=>{ const all=!n||bkNorm(g.c.name).includes(n); return Object.assign(g,{all,hit:all?g.stus:g.stus.filter(s=>bkNorm(s+studentDisplayName(g.c.academy,s,g.c.name)).includes(n))}); }).filter(g=>g.hit.length);
 }
-function bgOptPickHTML(sel,list){
+function bgHitsHTML(sel,list,note,noteOn){
+  const q=state.bgbStu||'', opt=bgOptG(sel), msg=x=>`<div class="bgxIn" style="font-size:.84rem;color:var(--sub)">${x}</div>`;
+  if(opt&&!bkNorm(q)) return msg('학생 이름이나 반 이름을 치면 여기에 쭉 나와요');
+  const L=bgPickGroups(sel,list,q); if(!L.length) return msg((opt?'그 이름의 학생이나 반이 없어요':'이 교재를 받을 학생 중에는 없어요')+(loginTeacher()&&state.myOnly?". 다른 선생님 반 학생은 '내 수업만 보기'를 끄면 나와요":''));
+  const got=new Map(opt?bgGotList(sel,list).map(x=>[ckey(x.c)+'|'+x.s,x.d]):[]);
+  return L.map(({c,r,ri,stus,hit,all})=>{ const k=ckey(c), nc=note&&r&&bgNoteCol(c,note), nm=nc?bgGivenMap(k,nc.key):{}, gm=r?bgGivenMap(k,r.col.key):null, dOf=s=>gm?gm[s]:got.get(k+'|'+s);
+    const allBtn=r&&all&&stus.some(s=>!gm[s]||(noteOn&&!nm[s]))?`<button class="btn small" data-bgball="${ri}" style="margin-left:auto">반 전체 받음</button>`:'';
+    return `<div class="bgxIn"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:.84rem"><b>${esc(c.name)}${r?' '+esc(r.col.label):''}</b><span style="color:var(--sub)">${r?`${r.done.length}/${stus.length}명 받음`:''}</span>${allBtn}</div>
+      <div class="bgxNames"><div>${hit.map(s=>{ const d=dOf(s), nt=nm[s]; return `<button ${r?`data-bgbst="${ri}"`:`data-bgopt="${esc(k)}"`} data-stu="${esc(s)}" class="${d?'on':''}">${esc(studentDisplayName(c.academy,s,c.name))}${d||nt?` <small>${[d?bgMd(d)||'받음':'',nt?(d?'RC노트':'RC노트만 받음'):''].filter(Boolean).join(' · ')}</small>`:''}</button>`; }).join('')}</div></div></div>`; }).join('');
+}
+// 고른 교재를 줄 학생 — 받은 학생은 항상 맨 위에 모아 보이고, 아래에서 검색해 고른다
+function bgPickHTML(sel,list,note,noteOn){
   const t=x=>x.d===true?'':String(x.d); const got=bgGotList(sel,list).sort((a,b)=>t(b).localeCompare(t(a)));
-  return `<div class="bgxIn"><label for="bgbStu" style="font-weight:700;font-size:.86rem">학생 이름</label>
-      <input id="bgbStu" type="text" autocomplete="off" value="${esc(state.bgbStu||'')}" placeholder="이름을 치고, 나온 학생을 누르세요" style="display:block;width:100%;margin:6px 0 10px">
-      <div class="bgxNames"><div id="bgbHits" style="min-height:40px">${bgHitsHTML(sel,list)}</div></div></div>
-    <div class="bgxIn" style="padding:0"><table class="bgxT"><thead><tr><th>받은 학생 ${got.length}명</th><th style="text-align:left">반</th><th>받은 날</th><th></th></tr></thead><tbody>
-      ${got.length?got.map(x=>`<tr><td><b>${esc(studentDisplayName(x.c.academy,x.s,x.c.name))}</b></td><td style="text-align:left">${esc(x.c.name)}</td><td>${bgMd(x.d)||'-'}</td><td><button data-bgoptx="${esc(ckey(x.c))}" data-stu="${esc(x.s)}" style="border:0;background:none;color:#b42318;cursor:pointer;padding:4px 6px;text-decoration:underline">취소</button></td></tr>`).join(''):'<tr><td colspan="4" style="color:var(--sub)">아직 받은 학생이 없어요</td></tr>'}</tbody></table></div>`;
+  return `<div class="bgxIn"><b style="font-size:.86rem">받은 학생 ${got.length}명</b>${got.length?`<div class="bgxNames bgxGot"><div>${got.map(x=>`<div><b>${esc(studentDisplayName(x.c.academy,x.s,x.c.name))}</b> <small>${esc(x.c.name)}${bgMd(x.d)?' · '+bgMd(x.d):''}</small><button data-bgoptx="${esc(ckey(x.c))}" data-stu="${esc(x.s)}" aria-label="${esc(x.s)} 배부 취소">취소</button></div>`).join('')}</div></div>`:'<div style="margin-top:6px;font-size:.84rem;color:var(--sub)">아직 받은 학생이 없어요</div>'}</div>
+    <div class="bgxIn"><input id="bgbStu" type="text" autocomplete="off" value="${esc(state.bgbStu||'')}" placeholder="학생 이름이나 반 이름 검색" aria-label="학생 이름이나 반 이름 검색" style="display:block;width:100%"><div style="margin-top:8px;font-size:.8rem;color:var(--sub)">교재를 준 학생을 누르세요. 다시 누르면 취소돼요.</div></div>
+    <div id="bgbHits">${bgHitsHTML(sel,list,note,noteOn)}</div>`;
 }
 // 단어장·시험책 한 권을 주거나 취소 — 그 반에 아직 이 책이 정해져 있지 않으면 반별 표에도 칸을 같이 만든다
 function bgOptSet(sel,k,stu,on,dt){
@@ -8050,13 +8059,10 @@ function renderBookGiveByBook(list){
     const nx=g=>!opt && !bgOptG(g) && g.key!==sel.key && g.tgt>g.done; const sameF=g=>(!cat||inCat(g))&&(!subj||g.subs.includes(subj));
     let nextI=G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
     const note=opt?null:bgNoteFor(sel.academy,sel.name), noteOn=!!note&&bgNoteOn(sel,note), noteSt=note?bkCalc(note).stock:0;
-    const noteGot=r=>{ const c=note&&bgNoteCol(r.c,note); return c?bgGivenMap(r.k,c.key):{}; };
     pane=`<div class="bgxHd"><b>${esc(sel.name)}</b><span>${opt?'':`${sel.done}/${sel.tgt}명 받음 · `}${st==null?'재고 품목 없음':'재고 '+st+'권'}${st!=null&&st<left?' (남은 학생보다 적음)':''}</span></div>${it?(bkBindChip(it)?`<div class="bgxIn" style="padding:8px 16px">${bkBindChip(it)}</div>`:''):`<div class="bgxIn" style="padding:8px 16px">${bkLinkHTML(sel.academy,sel.name)}</div>`}`
       +(note?`<div class="bgxIn" style="padding:10px 16px"><label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;cursor:pointer;font-size:.88rem"><input type="checkbox" id="bgbNote" ${noteOn?'checked':''}><b>${esc(note.name)}</b> 같이 주기 <span style="margin-left:auto;color:var(--sub);font-size:.84rem">재고 ${noteSt}권</span></label></div>`:'')
-      +(opt?bgOptPickHTML(sel,list):`<div class="bgxIn" style="padding:8px 16px;font-size:.84rem;color:var(--sub)">받은 학생을 누르세요. 다시 누르면 취소돼요.</div>`
-      +sel.rows.map((r,ri)=>`<div class="bgxIn"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:.84rem"><b>${esc(r.c.name)} ${esc(r.col.label)}</b><span style="color:var(--sub)">${r.done.length}/${r.stus.length}명 받음</span>${r.miss.length||(noteOn&&r.stus.some(x=>!noteGot(r)[x]))?`<button class="btn small" data-bgball="${ri}" style="margin-left:auto">반 전체 받음</button>`:''}</div>
-        <div class="bgxNames"><div>${r.stus.map(x=>{ const d=bgGivenMap(r.k,r.col.key)[x], nt=noteGot(r)[x]; return `<button data-bgbst="${ri}" data-stu="${esc(x)}" class="${d?'on':''}">${esc(studentDisplayName(r.c.academy,x,r.c.name))}${d||nt?` <small>${[d?bgMd(d)||'받음':'',nt?(d?'RC노트':'RC노트만 받음'):''].filter(Boolean).join(' · ')}</small>`:''}</button>`; }).join('')}</div></div></div>`).join('')
-      +(nextI>=0?`<div class="bgxIn" style="text-align:right"><button class="btn small" data-bgbk="${nextI}">다음 교재: ${esc(G[nextI].name)}</button></div>`:''));
+      +bgPickHTML(sel,list,note,noteOn)
+      +(nextI>=0?`<div class="bgxIn" style="text-align:right"><button class="btn small" data-bgbk="${nextI}">다음 교재: ${esc(G[nextI].name)}</button></div>`:'');
   }
   return h+`<div class="bgxGrid"><div class="bgxList">${listH}</div><div class="bgxPane">${pane}</div></div>`;
 }
@@ -8066,27 +8072,33 @@ function bindBookGiveByBook(v,list){
   const dt=()=>{ const d=v.querySelector('#bgDate'); return (d&&d.value)||state.bgDate||todayISO(); };
   const mo=v.querySelector('#bgMyOnly'); if(mo) mo.onchange=()=>{ state.myOnly=mo.checked; render(true); };
   const bd=v.querySelector('#bgDate'); if(bd) bd.onchange=()=>{ state.bgDate=bd.value||''; };
-  v.querySelectorAll('[data-bgbk]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.bgbk]; if(!g) return; state.bgBook=g.key; state.bgbStu=''; render(true); setTimeout(()=>{ const p=v.querySelector('[data-bgbst],#bgbStu'); if(p&&innerWidth<=900) p.closest('.bgxPane').scrollIntoView({behavior:'smooth',block:'start'}); if(p&&p.id&&matchMedia('(pointer:fine)').matches) p.focus({preventScroll:true}); },30); });
+  v.querySelectorAll('[data-bgbk]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.bgbk]; if(!g) return; state.bgBook=g.key; state.bgbStu=''; render(true); setTimeout(()=>{ const p=v.querySelector('#bgbStu'); if(p&&innerWidth<=900) p.closest('.bgxPane').scrollIntoView({behavior:'smooth',block:'start'}); if(p&&p.id&&matchMedia('(pointer:fine)').matches) p.focus({preventScroll:true}); },30); });
   v.querySelectorAll('[data-bgbcat]').forEach(b=>b.onclick=()=>{ state.bgCat=b.dataset.bgbcat; state.bgKind=''; state.bgSubj=''; state.bgbQ=''; render(true); });
   v.querySelectorAll('[data-bgbkind]').forEach(b=>b.onclick=()=>{ state.bgKind=b.dataset.bgbkind; state.bgSubj=''; render(true); });
   v.querySelectorAll('[data-bgbsubj]').forEach(b=>b.onclick=()=>{ state.bgSubj=b.dataset.bgbsubj; render(true); });
   const qi=v.querySelector('#bgbQ'); if(qi){ qi.oninput=()=>{ state.bgbQ=qi.value; clearTimeout(window.__bgbT); window.__bgbT=setTimeout(()=>{ render(true); const n=document.getElementById('bgbQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }; }
   if(sel){
     const note=bgOptG(sel)?null:bgNoteFor(sel.academy,sel.name), noteOn=!!note&&bgNoteOn(sel,note);
-    v.querySelectorAll('[data-bgbst]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgbst]; if(!r) return; const s=b.dataset.stu, d=dt(), got=!!bgGivenMap(r.k,r.col.key)[s];
-      const nc=note&&bgNoteCol(r.c,note), ngot=!!(nc&&bgGivenMap(r.k,nc.key)[s]), on=!got||(noteOn&&!ngot); // RC노트를 같이 줄 때는 둘 다 받아야 "받음" — 교재만 받은 학생을 누르면 RC노트를 마저 준다
-      let n=0; if(on!==got&&bgSetGiven(r.k,r.col,s,on,d)){ bgJournal(r.k,r.col,d); n++; } if(noteOn) n+=bgNoteSet(r,note,[s],on,d);
-      if(n){ save(); if(!on) toast(noteOn?'교재와 RC노트 배부를 취소했어요':ngot?'교재 배부만 취소했어요. RC노트는 그대로예요':'배부 취소했어요'); render(true); } });
-    const nb=v.querySelector('#bgbNote'); if(nb) nb.onchange=()=>{ (state.bgNote=state.bgNote||{})[sel.key]=nb.checked; render(true); };
     const si=v.querySelector('#bgbStu'), hb=v.querySelector('#bgbHits');
-    if(si){ // 한글 입력이 끊기지 않게 전체를 다시 그리지 않고 찾은 이름만 바꾼다
-      const bindHits=()=>hb.querySelectorAll('[data-bgopt]').forEach(b=>b.onclick=()=>{ if(!bgOptSet(sel,b.dataset.bgopt,b.dataset.stu,true,dt())) return; state.bgbStu=''; save(); toast(b.dataset.stu+' 학생에게 준 걸로 기록했어요'); render(true); const n=document.getElementById('bgbStu'); if(n&&matchMedia('(pointer:fine)').matches) n.focus({preventScroll:true}); });
-      si.oninput=()=>{ state.bgbStu=si.value; hb.innerHTML=bgHitsHTML(sel,list); bindHits(); }; bindHits();
-      si.onkeydown=e=>{ if(e.key!=='Enter'||e.isComposing) return; e.preventDefault(); const b=hb.querySelectorAll('[data-bgopt]:not([disabled])'); if(b.length===1) b[0].click(); };
-      v.querySelectorAll('[data-bgoptx]').forEach(b=>b.onclick=()=>{ if(bgOptSet(sel,b.dataset.bgoptx,b.dataset.stu,false,dt())){ save(); toast('배부 취소했어요'); render(true); } });
-    }
-    v.querySelectorAll('[data-bgball]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgball]; if(!r) return; const d=dt(); let n=0; r.stus.forEach(s=>{ if(bgSetGiven(r.k,r.col,s,true,d)) n++; }); if(n) bgJournal(r.k,r.col,d); const m=noteOn?bgNoteSet(r,note,r.stus,true,d):0;
-      if(n||m){ save(); toast(r.c.name+' '+[n?n+'명 배부':'',m?'RC노트 '+m+'명':''].filter(Boolean).join(', ')+' 기록'); } render(true); });
+    // 저장하고 다시 그린다 — 위의 받은 학생 목록이 늘어나도 누르던 자리가 움직이지 않게 맞추고, 바로 다음 이름을 칠 수 있게 검색어를 골라 둔다
+    const done=msg=>{ const y=si.getBoundingClientRect().top; save(); if(msg) toast(msg); render(true); const n=document.getElementById('bgbStu'); if(!n) return; _lastUserScrollAt=Date.now(); window.scrollBy(0,n.getBoundingClientRect().top-y); // render 가 뒤늦게 예전 자리로 되돌리지 않게
+      if(matchMedia('(pointer:fine)').matches){ n.focus({preventScroll:true}); n.select(); } };
+    const flip=(r,s,off)=>{ const d=dt(), got=!!bgGivenMap(r.k,r.col.key)[s], nc=note&&bgNoteCol(r.c,note), ngot=!!(nc&&bgGivenMap(r.k,nc.key)[s]);
+      const on=!off&&(!got||(noteOn&&!ngot)); // RC노트를 같이 줄 때는 둘 다 받아야 "받음" — 교재만 받은 학생을 누르면 RC노트를 마저 준다
+      let n=0; if(on!==got&&bgSetGiven(r.k,r.col,s,on,d)){ bgJournal(r.k,r.col,d); n++; } if(noteOn) n+=bgNoteSet(r,note,[s],on,d);
+      if(n) done(on?'':noteOn&&ngot?'교재와 RC노트 배부를 취소했어요':ngot?'교재 배부만 취소했어요. RC노트는 그대로예요':'배부 취소했어요'); };
+    const opt=(k,s,on)=>{ if(bgOptSet(sel,k,s,on,dt())) done(on?s+' 학생에게 준 걸로 기록했어요':'배부 취소했어요'); };
+    const bindHits=()=>{
+      hb.querySelectorAll('[data-bgbst]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgbst]; if(r) flip(r,b.dataset.stu); });
+      hb.querySelectorAll('[data-bgopt]').forEach(b=>b.onclick=()=>opt(b.dataset.bgopt,b.dataset.stu,!b.classList.contains('on')));
+      hb.querySelectorAll('[data-bgball]').forEach(b=>b.onclick=()=>{ const r=sel.rows[+b.dataset.bgball]; if(!r) return; const d=dt(); let n=0; r.stus.forEach(s=>{ if(bgSetGiven(r.k,r.col,s,true,d)) n++; }); if(n) bgJournal(r.k,r.col,d); const m=noteOn?bgNoteSet(r,note,r.stus,true,d):0;
+        if(n||m) done(r.c.name+' '+[n?n+'명 배부':'',m?'RC노트 '+m+'명':''].filter(Boolean).join(', ')+' 기록'); });
+    };
+    bindHits(); // 한글 입력이 끊기지 않게, 검색할 때는 전체를 다시 그리지 않고 찾은 이름만 바꾼다
+    si.oninput=()=>{ state.bgbStu=si.value; hb.innerHTML=bgHitsHTML(sel,list,note,noteOn); bindHits(); };
+    si.onkeydown=e=>{ if(e.key!=='Enter'||e.isComposing) return; e.preventDefault(); if(!bkNorm(si.value)) return; const b=hb.querySelectorAll('.bgxNames button:not(.on)'); if(b.length===1) b[0].click(); };
+    v.querySelectorAll('[data-bgoptx]').forEach(b=>b.onclick=()=>{ const k=b.dataset.bgoptx, s=b.dataset.stu, r=bgOptG(sel)?null:sel.rows.find(x=>x.k===k&&bgGivenMap(k,x.col.key)[s]); if(r) flip(r,s,true); else opt(k,s,false); });
+    const nb=v.querySelector('#bgbNote'); if(nb) nb.onchange=()=>{ (state.bgNote=state.bgNote||{})[sel.key]=nb.checked; render(true); };
   }
   // 바코드: 그 교재(재고 품목에 연결된 이름)를 바로 고른다
   const pick=raw=>{ const it=bcFind(raw); if(!it){ bcBeep(false); toast('등록 안 된 바코드예요 — 교재 › 재고 › 📷 바코드 스캔에서 먼저 품목에 연결해주세요'); return; }
