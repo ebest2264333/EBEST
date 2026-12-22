@@ -18354,14 +18354,15 @@ function eaTrendSrcHTML(snaps){
 }
 // 공통 AI 호출 — 문서·이미지 블록과 지시문을 보내고 JSON 한 덩어리를 돌려받는다
 // 공통 AI 호출(글자 그대로) — 문서·이미지 블록과 지시문을 보내고 응답 글자를 돌려받는다
-async function eaAiText(content, maxTokens){
+// opt(긴 작업용): {maxTok: 생각까지 합친 한도, effort: 생각의 깊이, strict: 답이 중간에 잘리면 오류로 처리} — opt가 있으면 스트리밍으로 받는다(몇 분짜리 응답도 연결이 끊기지 않게)
+async function eaAiText(content, maxTokens, opt){
   const key=eaAiKey(); if(!key) throw new Error('AI 키가 없습니다(🔑 AI 키 버튼으로 입력해주세요)');
   let res;
   try{
     res=await fetch('https://api.anthropic.com/v1/messages',{
       method:'POST',
       headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:eaAiModel(), max_tokens:eaAiMaxTok(maxTokens||6000), messages:[{role:'user', content}]})
+      body:JSON.stringify(Object.assign({model:eaAiModel(), max_tokens:(opt&&opt.maxTok)||eaAiMaxTok(maxTokens||6000), messages:[{role:'user', content}]}, opt?{stream:true}:{}, opt&&opt.effort?{output_config:{effort:opt.effort}}:{}))
     });
   }catch(e){ throw new Error('AI 서버(api.anthropic.com)에 연결하지 못했습니다. API 키에 한글·공백이 섞이지 않았는지(🔑 AI 키로 다시 입력), 광고차단/보안 프로그램·학원 네트워크가 막고 있지 않은지 확인해주세요. ('+((e&&e.message)||e)+')'); }
   if(!res.ok){
@@ -18369,11 +18370,33 @@ async function eaAiText(content, maxTokens){
     if(res.status===401) throw new Error('AI 키가 올바르지 않습니다(🔑 AI 키 버튼으로 다시 입력해주세요). '+msg);
     throw new Error('HTTP '+res.status+(msg?' — '+msg:''));
   }
-  const j=await res.json();
+  const j=opt?await eaAiReadStream(res):await res.json();
+  if(opt&&opt.strict&&j.stop_reason==='max_tokens'){ const e=new Error('AI 답변이 길어 중간에 잘렸습니다. 비교할 시험이나 자료를 조금 줄여 다시 시도해주세요.'); e.cut=true; throw e; }
   return eaAiTextOf(j);
 }
+// 스트리밍 응답(SSE)을 끝까지 읽어 일반 응답과 같은 모양 {content, stop_reason}으로 돌려준다
+async function eaAiReadStream(res){
+  const rd=res.body.getReader(), dec=new TextDecoder(); let buf='', text='', stop=null, done=false;
+  const line=l=>{
+    if(!l.startsWith('data:')) return;
+    const ev=JSON.parse(l.slice(5));
+    if(ev.type==='content_block_delta'&&ev.delta&&ev.delta.type==='text_delta') text+=ev.delta.text;
+    else if(ev.type==='message_delta'&&ev.delta&&ev.delta.stop_reason) stop=ev.delta.stop_reason;
+    else if(ev.type==='message_stop') done=true;
+    else if(ev.type==='error') throw new Error('AI 서버 오류 — '+((ev.error&&ev.error.message)||'다시 시도해주세요.'));
+  };
+  for(;;){
+    let r; try{ r=await rd.read(); }catch(e){ throw new Error('AI 답변을 받는 중 연결이 끊겼습니다. 다시 시도해주세요.'); }
+    if(r.done) break;
+    buf+=dec.decode(r.value,{stream:true});
+    const ls=buf.split('\n'); buf=ls.pop(); ls.forEach(l=>line(l.trim()));
+  }
+  if(buf.trim()) line(buf.trim());
+  if(!done) throw new Error('AI 답변을 받는 중 연결이 끊겼습니다. 다시 시도해주세요.');
+  return {content:[{type:'text', text}], stop_reason:stop};
+}
 // 공통 AI 호출 — JSON 한 덩어리를 돌려받는다
-async function eaAiJson(content, maxTokens){ return eaParseAiJson(await eaAiText(content, maxTokens)); }
+async function eaAiJson(content, maxTokens, opt){ return eaParseAiJson(await eaAiText(content, maxTokens, opt)); }
 function eaParseAiJson(text){
   const i0=text.indexOf('{'), i1=text.lastIndexOf('}');
   if(i0<0||i1<=i0){ const e=new Error('AI 응답을 해석하지 못했습니다. 다시 시도해주세요.'+(text?' (AI 답변: '+text.replace(/\s+/g,' ').slice(0,160)+')':' (AI가 빈 답변을 보냈습니다)')); e.noJson=true; throw e; }
@@ -18516,9 +18539,9 @@ function eaTrendLvNorm(v){
 function eaTrendPt(p){ return Number.isInteger(p)?p.toFixed(1):String(p); } // 5 → 5.0, 3.75는 그대로
 function eaTrendLvName(code){ return (EA_TREND_MSTEPS.find(m=>m[0]===code)||[])[1]||''; }
 function eaTrendLvSel(x, code){ return x.items.filter(i=>i.sel&&(!code||i.m===code)); }
-// "M0 18문항 · M5 1문항(9번) · M6 2문항(2·6번)" — 선택형만, 없는 단계는 뺀다
+// "M0 18문항 · M5 1문항(9번) · M6 2문항(2·6번)" — 선택형만, 없는 단계는 빼고 번호는 6개까지만 적는다
 function eaTrendLvLine(x){
-  return EA_TREND_MSTEPS.map(m=>{ const q=eaTrendLvSel(x,m[0]); return q.length?m[0]+' '+q.length+'문항'+(m[0]==='M0'?'':'('+q.map(i=>i.no).join('·')+'번)'):''; }).filter(Boolean).join(' · ');
+  return EA_TREND_MSTEPS.map(m=>{ const q=eaTrendLvSel(x,m[0]); return q.length?m[0]+' '+q.length+'문항'+(m[0]==='M0'||q.length>6?'':'('+q.map(i=>i.no).join('·')+'번)'):''; }).filter(Boolean).join(' · ');
 }
 function eaTrendLvTypes(x){ const by=new Map(); eaTrendLvSel(x).forEach(i=>by.set(i.type,(by.get(i.type)||0)+1)); return by; }
 function eaTrendLvText(lv){
@@ -18673,7 +18696,8 @@ function eaTrendApNorm(v){
 }
 async function eaTrendGenerateV3(d, entries, blocks, count){
   let lv=null;
-  const run=async part=>{ let last; for(let t=0;t<2;t++){ try{ const extra=t>0?[{type:'text', text:'※ 직전 응답이 JSON이 아니었습니다. 설명·사과·질문 없이 { 로 시작해 } 로 끝나는 JSON 객체 하나만 출력하세요. 자료가 부족해도 거부하지 말고, 확인되지 않는 값은 "(추정)"이나 "—"로 표시한 채 가능한 범위에서 모두 채우세요.'}]:[]; return await eaAiJson([...blocks, {type:'text', text:eaTrendPromptV3(d, entries, count, part, lv)}, ...extra], 14000); }catch(e){ last=e; console.error('기출 분석 리포트 '+part+' 시도 '+(t+1)+' 실패', e); } } throw last; };
+  // 시험을 3~4개 비교하면 생각할 양이 많아 한도가 넉넉해야 한다. 그래도 모자라 답이 잘리면 두 번째는 생각을 줄이고(low) 한도를 최대로 올려 다시 부른다
+  const run=async part=>{ let last, cut=false; for(let t=0;t<2;t++){ try{ const extra=t>0&&!cut?[{type:'text', text:'※ 직전 응답이 JSON이 아니었습니다. 설명·사과·질문 없이 { 로 시작해 } 로 끝나는 JSON 객체 하나만 출력하세요. 자료가 부족해도 거부하지 말고, 확인되지 않는 값은 "(추정)"이나 "—"로 표시한 채 가능한 범위에서 모두 채우세요.'}]:[]; return await eaAiJson([...blocks, {type:'text', text:eaTrendPromptV3(d, entries, count, part, lv)}, ...extra], 0, cut?{maxTok:128000, effort:'low', strict:part==='levels'}:{maxTok:64000, strict:true}); }catch(e){ last=e; cut=!!e.cut; console.error('기출 분석 리포트 '+part+' 시도 '+(t+1)+' 실패', e); } } throw last; };
   // 먼저 문항별 유형·배점·변형 단계를 한 번에 확정하고, 그 표를 나머지 요청에 똑같이 넘긴다
   const fixed=eaTrendLvNorm(await run('levels'));
   if(!fixed.length||!fixed[fixed.length-1].items.length) throw new Error('이번 시험의 문항을 읽지 못했습니다. 시험지 파일이 올려져 있는지 확인하고 다시 시도해주세요.');
@@ -19270,7 +19294,7 @@ function bindEaTrendForm(){
   if(aiBtn) aiBtn.onclick=async()=>{
     if(!(d.entryIds||[]).length && !(d.files||[]).length){ alert('비교할 시험을 하나 이상 고르거나, 추가 자료 파일을 올려주세요.'); return; }
     if(!eaAiAskKey(false)) return;
-    const orig=aiBtn.textContent; aiBtn.disabled=true; aiBtn.textContent='⏳ AI가 상세 리포트를 만드는 중... (2~4분)';
+    const orig=aiBtn.textContent; aiBtn.disabled=true; aiBtn.textContent='⏳ AI가 상세 리포트를 만드는 중... (2~4분, 시험이 많으면 10분까지)';
     try{
       const {r,entries}=await eaTrendGenerate(d);
       const rec=eaTrendBuildRecord(d, r, entries);
