@@ -1899,7 +1899,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122207;
+const APP_BUILD=2026122301;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -2627,13 +2627,20 @@ function uniqueClassName(a,m,base){
   while(arr.some(x=>x.name===n)){ i++; n=base+' '+i; }
   return n;
 }
+// 새로 만든 반을 반 순서 맨 앞에 둔다. 순서 목록에 없는 반은 맨 뒤로 가기 때문에, 이렇게 안 하면 새 반이 맨 아래에 생긴다.
+// (순서를 정한 적 없는 학원이면 이 반만 맨 앞에 오고 나머지는 기본 순서 그대로)
+function classOrderPutFirst(a,name){
+  const ord=(store.classOrder||{})[a];
+  store.classOrder[a]=[name].concat((Array.isArray(ord)?ord:[]).filter(n=>n!==name));
+}
 function addClassAction(a,m,presetDays){
   const arr=editArr(a,m);
   const name=uniqueClassName(a,m,'새 반');
   const id=genClassId();
-  const c={_id:id, academy:a, name, dept:'초등', days:presetDays||'', time:'', students:[], count:0,
+  const c={_id:id, academy:a, name, dept:DEPT_SORT_ORDER[state.dept]!=null?state.dept:'초등', days:presetDays||'', time:'', students:[], count:0,
     subjects:[{subject:'',book:'',teacher:'',hw:'',progress:'',note:'',room:''}], updatedAt:Date.now()};
   arr.push(c);
+  classOrderPutFirst(a,name);
   state.classOpen[id]=true;
   save(); render(true);
 }
@@ -2719,7 +2726,10 @@ function classRenameCarry(a, from, to, m){
   ['papercheckEnabled','papercheckCols','papercheckData'].forEach(fn=>putAll(store[fn],['::']));
   ['bookedit','bookdone'].forEach(fn=>{ const o=store[fn]||{}; Object.keys(o).forEach(k=>{ if(k.startsWith(kF+'|') && k.endsWith('|'+m)) put(o,k,kT+k.slice(kF.length)); }); });
   (store.classMoves||[]).forEach(x=>{ if(!x||x.deleted||x.a!==a||x.month!==m) return; let h=false; if(x.from===from){ x.from=to; h=true; } if(x.to===from){ x.to=to; h=true; } if(h){ x.updatedAt=Date.now(); n++; } });
-  const ord=(store.classOrder||{})[a]; if(Array.isArray(ord)&&ord.includes(from)&&!ord.includes(to)){ ord.splice(ord.indexOf(from)+1,0,to); }
+  const ord=(store.classOrder||{})[a];
+  // 방금 만든 '새 반'에 예전에 쓰던 이름을 붙이면, 순서 목록에 남아 있던 옛 자리로 내려가지 않게 한다
+  if(Array.isArray(ord)&&/^새 반( \d+)?$/.test(from)&&ord.includes(from)&&ord.includes(to)) ord.splice(ord.indexOf(to),1);
+  if(Array.isArray(ord)&&ord.includes(from)&&!ord.includes(to)){ ord.splice(ord.indexOf(from)+1,0,to); }
   return n;
 }
 /* ---------- ✏️ 여러 반 이름 한 번에 바꾸기 (관리자·실장) ----------
@@ -5400,7 +5410,7 @@ function ttVerNewClassModal(){
     if(!name){ alert('반 이름을 입력해주세요.'); return; } if(v.classes.some(c=>c.a===a&&c.name===name)){ alert('이 버전에 이미 있는 반 이름이에요.'); return; }
     if(sub||time){ if(!sub||!parseRange(time)||!days.length){ alert('과목·시간(6:05-7:25 형식)·요일을 모두 입력하거나, 셋 다 비워 주세요.'); return; } }
     const subs=sub?[{subject:sub,time,day:days.join(','),room:m.querySelector('#ncRoom').value.trim(),teacher:m.querySelector('#ncT').value,book:'',hw:'',progress:'',note:''}]:[];
-    v.classes.push({a,_id:genClassId(),name,dept:m.querySelector('#ncDept').value,days:days.join(','),subjects:subs,isNew:true}); v.updatedAt=Date.now(); save(); m.remove(); render(true); };
+    v.classes.push({a,_id:genClassId(),name,dept:m.querySelector('#ncDept').value,days:days.join(','),subjects:subs,isNew:true}); if(!classesFor(state.month).some(c=>c.academy===a&&!c._deleted&&c.name===name)) classOrderPutFirst(a,name); v.updatedAt=Date.now(); save(); m.remove(); render(true); };
 }
 function ttVerModal(id){
   const v=id?(store.ttVersions||[]).find(x=>x.id===id):null; document.getElementById('ttVerModal')&&document.getElementById('ttVerModal').remove();
