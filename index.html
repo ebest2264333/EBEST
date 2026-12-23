@@ -1287,6 +1287,8 @@ function mbEnsureGids(){ let n=0; academies().forEach(a=>{ const m0=effectiveCur
   Object.keys(store.uploads||{}).filter(k=>k.slice(8)===a && k.slice(0,7)>=m0).sort().forEach(k=>(store.uploads[k]||[]).forEach(c=>{ if(c && !c._deleted && !c.gid && c._id){ c.gid=mbGidOf(a,c); n++; } })); }); return n; }
 function mbClassIn(a,m,mb){ const arr=mbLiveArr(a,m); const ex=mb.k==='n';
   return arr.find(c=>mb.g && (c.gid===mb.g)) || arr.find(c=>mb.g && c._id===mb.g) || arr.find(c=>c.name===mb.n && !!c.examOnly===ex) || null; }
+// 그 달이 되기 전에 반 소속이 모두 끝난 학생(다음 달부터 미배정으로 정해 둔 학생) — 전달 명단에 있어도 새 달로 이어받지 않는다
+function mbLeftBefore(st,m){ return !!st && Array.isArray(st.cls) && st.cls.length>0 && st.cls.every(mb=>mb.t && mb.t<m+'-01'); }
 function mbSameClass(x,c){ return !!x && !!c && (x._id===c._id || (!!x.gid && x.gid===c.gid)); }
 // 그날 실제로 다니는 소속: 내신 소속이 걸려 있으면 일반반은 잠시 멈춤(both만 같이)
 function stuMbsOn(st,d){ const act=(st.cls||[]).filter(mb=>mbOn(mb,d)); if(act.some(mb=>mb.k==='n')) return act.filter(mb=>mb.k==='n'||mb.both); return act; }
@@ -1342,7 +1344,8 @@ function mbDerive(){ const m0=effectiveCurrentMonth(), today=mbToday(); let ch=0
     studs.forEach(st=>(st.cls||[]).forEach(mb=>{ const c=mbClassIn(a,m0,mb); if(c){ if(mb.n!==c.name) mb.n=c.name; if(!mb.g) mb.g=c.gid||c._id; } }));
     studs.forEach(st=>{ if((st.status||'재원')==='퇴원'){ return; } const reg=(st.cls||[]).filter(mb=>mb.k==='g' && mbOn(mb,today)); const cs=reg.map(mb=>mbClassIn(a,m0,mb)).filter(Boolean);
       const c=cs.find(x=>x.name===st.className)||cs[0];
-      if(c && st.className!==c.name){ st.className=c.name; ch++; } });
+      if(c && st.className!==c.name){ st.className=c.name; ch++; }
+      else if(!c && st.className && mbLeftBefore(st,m0) && st.cls[st.cls.length-1].n===st.className){ st.className=''; ch++; } }); // 지난달로 소속이 끝난 학생은 반 칸도 비운다(미배정)
   });
   return ch; }
 // 서버 자료를 합친 직후: 소속 기록으로 명단을 다시 계산하고 기준을 새로 잡는다(합친 명단 변화를 '내가 고친 것'으로 오해하지 않게)
@@ -1899,7 +1902,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122301;
+const APP_BUILD=2026122302;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -6132,6 +6135,7 @@ function rosterNameMatchesStudent(raw, nameKo, nameEn){
 // 그 달의 반·교재 자료(각 반의 students 배열)를 직접 뒤져서 이 학생이 들어있는 반을 찾아야 한다 — 그래야 월을 바꾸면 반 표시도 같이 바뀐다.
 function classNameInMonth(s, month){
   if(!s) return '';
+  if((s.status||'재원')==='재원' && mbLeftBefore(s,month)) return ''; // 그 달부터 미배정
   const monthClasses=classesFor(month).filter(c=>c.academy===s.academy && !c.examOnly);
   // 이름이 같은 학생이 여러 명일 수 있어서(예: "이유주"가 PJ3에도, JB2에도 있는 경우), 이름만으로 아무 반이나 찾으면
   // 서로 다른 학생인데 같은 반으로 잘못 합쳐질 수 있다 — 그래서 먼저 "이 학생이 원래 배정돼있던 반"(s.className)부터
@@ -10307,7 +10311,7 @@ function ensureRosterCarryOver(){
         { const names=new Set(); live.forEach(tc=>{ names.add(norm(tc.name)); if(tc.prev) names.add(norm(tc.prev)); });
           const inTgt0=new Set(); live.forEach(c=>(c.students||[]).forEach(n=>inTgt0.add(kOf(n))));
           src.forEach(pc=>{ if(names.has(norm(pc.name)) || src.some(x=>x!==pc && x.prev && norm(x.prev)===norm(pc.name) && live.some(t=>norm(t.name)===norm(x.name)))) return;
-            const keepSt=(pc.students||[]).filter(n=>{ const st=matchStudentByRosterName(a,n,pc.name); if(!st) return false; const ss=st.status||'재원'; if(ss==='퇴원') return false; if(ss==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) return false; if(st.endDate && String(st.endDate).slice(0,7)<m) return false; return !inTgt0.has(kOf(n)); });
+            const keepSt=(pc.students||[]).filter(n=>{ const st=matchStudentByRosterName(a,n,pc.name); if(!st) return false; if(mbLeftBefore(st,m)) return false; const ss=st.status||'재원'; if(ss==='퇴원') return false; if(ss==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) return false; if(st.endDate && String(st.endDate).slice(0,7)<m) return false; return !inTgt0.has(kOf(n)); });
             if(!keepSt.length) return;
             const cl=JSON.parse(JSON.stringify(pc)); cl._id=genClassId(); cl.students=keepSt; cl.count=keepSt.length; cl.mergedWith=''; delete cl._rb; delete cl._src; cl._rb=(pc.students||[]).slice();
             tgt.push(cl); live.push(cl); keepSt.forEach(n=>inTgt0.add(kOf(n))); changed=true; }); }
@@ -10334,7 +10338,7 @@ function ensureRosterCarryOver(){
           const mine=new Set((tc.students||[]).map(kOf));
           (pc.students||[]).forEach(n=>{ const k=kOf(n); if(base.has(k)||mine.has(k)||(!ambig(k)&&inTarget.has(k))) return;
             const st=matchStudentByRosterName(a,n,pc.name);
-            if(st && ((st.status||'재원')==='퇴원' || ((st.status||'재원')==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) || (st.startDate && String(st.startDate).slice(0,7)>m) || (st.endDate && String(st.endDate).slice(0,7)<m))) return;
+            if(st && (mbLeftBefore(st,m) || (st.status||'재원')==='퇴원' || ((st.status||'재원')==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) || (st.startDate && String(st.startDate).slice(0,7)>m) || (st.endDate && String(st.endDate).slice(0,7)<m))) return;
             tc.students=(tc.students||[]).concat([n]); tc.count=tc.students.length; inTarget.add(k); changed=true; });
           const nb=(pc.students||[]).slice(); if(JSON.stringify(tc._rb||null)!==JSON.stringify(nb)){ tc._rb=nb; changed=true; }
         });
