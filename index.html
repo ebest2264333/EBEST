@@ -1902,7 +1902,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122304;
+const APP_BUILD=2026122305;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -3048,11 +3048,17 @@ function removeSubjectAction(a,m,id,idx){
   c.subjects.splice(idx,1); c.updatedAt=Date.now();
   save(); render(true);
 }
+/* 단어시험은 항상 15분 — 시작 시각만 있으면 끝을 15분 뒤로 맞춘 시간 글자를 돌려준다. 시작을 모르면 받은 글자를 그대로 */
+const WT_HOURS=15/60;
+function wtTimeStr(time){ const st=String(time||'').split(/[-~]/)[0].trim(); const r=/^\d{1,2}:\d{2}$/.test(st)?parseRange(st+'-'+fmtH(Number(st.split(':')[0])+Number(st.split(':')[1])/60+WT_HOURS)):null; return r?fmtH(r[0])+'-'+fmtH(r[0]+WT_HOURS):String(time||''); }
 function updateSubjectField(a,m,id,idx,field,value){
   const c=findClassById(a,m,id); if(!c||!c.subjects||!c.subjects[idx]) return;
   const subjNameBefore=c.subjects[idx].subject;
   if(field==='subject') value=normalizeLCtoIBT(value);
+  const startOf=x=>String(x||'').split(/[-~]/)[0].trim(); const startBefore=startOf(c.subjects[idx].time);
   c.subjects[idx][field]=value; c.updatedAt=Date.now();
+  // 과목을 단어시험으로 바꾸거나 단어시험의 시작 시각을 바꾸면 끝 시각을 15분 뒤로 맞춘다. 끝 시각만 따로 고친 것은 그대로 둔다
+  if(isWordTestSubject(c.subjects[idx]) && ((field==='subject'&&!isWordTestSubject({subject:subjNameBefore})) || (field==='time'&&startOf(value)!==startBefore))) c.subjects[idx].time=wtTimeStr(c.subjects[idx].time);
   if(field==='book'){
     const subjName=c.subjects[idx].subject||'-';
     const k=ydKey(a,c.name,subjName,m);
@@ -5700,8 +5706,10 @@ function ttgDragMove(fi,ti){
   const addDay=(oc,day)=>ttgAddDay(oc,day);
   if(td.length){ // 이미 수업이 있는 칸 → 서로 시간(요일 포함)을 맞바꾼다
     const ft=fd[0].time, fday=F.day, tt=td[0].time, tday=T.day;
-    fd.forEach((sb,i)=>{ sb.time=tt; sb.day=tday; addDay(fs[i].oc,tday); fs[i].oc.updatedAt=Date.now(); });
-    td.forEach((sb,i)=>{ sb.time=ft; sb.day=fday; addDay(ts[i].oc,fday); ts[i].oc.updatedAt=Date.now(); });
+    const wtSwap=fd.concat(td).some(isWordTestSubject); // 단어시험(15분)이 끼면 시작 시각만 맞바꾸고 수업 길이는 각자 그대로 둔다
+    const at=(sb,to)=>{ if(!wtSwap) return to; const r=parseRange(sb.time), q=parseRange(to); return r&&q?fmtH(q[0])+'-'+fmtH(q[0]+r[1]-r[0]):to; };
+    fd.forEach((sb,i)=>{ sb.time=at(sb,tt); sb.day=tday; addDay(fs[i].oc,tday); fs[i].oc.updatedAt=Date.now(); });
+    td.forEach((sb,i)=>{ sb.time=at(sb,ft); sb.day=fday; addDay(ts[i].oc,fday); ts[i].oc.updatedAt=Date.now(); });
   } else { // 빈 칸 → 그 칸 시작 시각으로 옮긴다(수업 길이는 유지)
     const dur=F.hits[0].end-F.hits[0].start; const nt=fmtH(T.s0)+'-'+fmtH(T.s0+dur);
     fd.forEach((sb,i)=>{ sb.time=nt; sb.day=T.day; addDay(fs[i].oc,T.day); fs[i].oc.updatedAt=Date.now(); });
@@ -5714,9 +5722,9 @@ function ttgOpenEditor(i){
   const h0=d.hits[0]; const a=d.a;
   const teachers=(store.teachers[a]||[]).map(t=>t.name);
   const curT=h0?(h0.teacher||''):''; const subj=h0?h0.subject:(d.isWt?'단어시험':''); const room=h0?(h0.room||''):'';
-  const timeVal=h0?(fmtH(h0.start)+'-'+fmtH(h0.end)):(fmtH(d.s0)+'-'+fmtH(d.s1));
+  const slotVal=h0?(fmtH(h0.start)+'-'+fmtH(h0.end)):(fmtH(d.s0)+'-'+fmtH(d.s1)); const timeVal=(!h0&&d.isWt)?wtTimeStr(slotVal):slotVal;
   const multiDay=h0 && ttgDayList(h0.own,h0.ref).length>1;
-  const allSubj=[...new Set(d.objs.concat([]).flatMap(c=>(c.subjects||[]).map(x=>x.subject)).filter(Boolean))];
+  const allSubj=[...new Set(d.objs.concat([]).flatMap(c=>(c.subjects||[]).map(x=>x.subject)).filter(Boolean).concat('단어시험'))];
   const m=document.createElement('div'); m.id='ttgEdModal';
   m.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px';
   m.innerHTML=`<div style="background:#fff;border-radius:14px;padding:16px 18px;width:min(380px,100%);box-shadow:0 12px 40px rgba(0,0,0,.25)">
@@ -5733,6 +5741,10 @@ function ttgOpenEditor(i){
   let tSel=curT;
   m.querySelectorAll('[data-tgeT]').forEach(b=>b.onclick=()=>{ tSel=b.dataset.tget!==undefined?b.dataset.tget:b.getAttribute('data-tgeT'); m.querySelectorAll('[data-tgeT]').forEach(x=>x.style.borderColor=(x.getAttribute('data-tgeT')===tSel)?'#111':'transparent'); });
   m.querySelector('#tgeCancel').onclick=ttgEdClose;
+  // 과목을 단어시험으로 바꾸면 시간이 자동으로 15분이 되고, 다시 다른 과목으로 바꾸면 원래 칸 시간으로 돌아온다(직접 고친 시간은 건드리지 않는다)
+  const subI=m.querySelector('#tgeSub'), timeI=m.querySelector('#tgeTime'); let wasWt=isWordTestSubject({subject:subj}), before=slotVal;
+  subI.addEventListener('input',()=>{ const wt=isWordTestSubject({subject:subI.value}); if(wt===wasWt) return; wasWt=wt;
+    if(wt){ before=timeI.value; timeI.value=wtTimeStr(timeI.value); } else if(timeI.value===wtTimeStr(before)) timeI.value=before; });
   const owner=h=>ttgOwner(h.own);
   const locate=(oc,h)=>{ if(!oc) return null; let i=(oc.subjects||[]).indexOf(h.ref); if(i<0) i=(oc.subjects||[]).findIndex(x=>x.subject===h.ref.subject&&x.time===h.ref.time&&x.day===h.ref.day); return i<0?null:oc.subjects[i]; };
   const splitDay=(oc,sb,all)=>{ // 이 요일만 바꾸는 경우: 여러 요일 과목이면 이 요일만 따로 떼어낸 복사본을 돌려준다
@@ -5861,7 +5873,10 @@ function renderTimetableGrid(list){
         const tm=`<td class="tm">${fmtH(s0)}~${fmtH(s1)}</td>`;
         if(!hits.length && !blank){ rows+=`<tr>${tm}<td class="rc" colspan="${groups.length}">RECESS</td></tr>`; continue; }
         const isWt=hits.some(e=>e.isWordTest && !wtRow.has(e));
-        const wtTm=h=>wtRow.has(h)?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${fmtH(h.start)}~${fmtH(h.end)}</div>`:'';
+        // 수업 줄에 같이 놓인 단어시험은 칸의 위쪽 반만 회색으로 채운다 — 위 반에는 강의실, 아래 흰 반에는 실제 시간
+        const half=h=>wtRow.has(h);
+        const cellBg=(h,pt)=>half(h)?`padding:0;background:linear-gradient(${pt.bg} 50%,transparent 50%);color:${pt.fg}`:(pt.bg?`background:${pt.bg};color:${pt.fg}`:'');
+        const cellTx=(h,pt,sub)=>half(h)?`<div style="line-height:22px">${esc(pt.txt)}</div><div style="line-height:22px;font-size:.64rem;font-weight:600;color:var(--sub)">${fmtH(h.start)}~${fmtH(h.end)}${sub?' · '+esc(sub):''}</div>`:`${esc(pt.txt)}${sub?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(sub)}</div>`:''}`;
         // 합반으로 묶인 반(예: JM1·JM2)은 한 반처럼 가로 한 칸으로 합쳐 보여준다. 같은 시간에 과목·담당이 서로 다르면 한 칸 안에 위아래로 나눠 보여준다
         const sameHit=(h1,h2)=>{ if(!h1||!h2) return false; const q1=paint(h1), q2=paint(h2); return q1.txt===q2.txt && q1.bg===q2.bg; }; // 화면에 똑같이 보이면 같은 칸으로 본다 (단어시험은 강의실·담당 약자만 같으면 합침)
         const paint=(h)=>ttgCellPaint(a,h,false);
@@ -5874,9 +5889,9 @@ function renderTimetableGrid(list){
           if(!gh.length){ tds+=`<td${ed}${isWt?' style="background:#d9d9d9"':''}></td>`; return; }
           if(gh.length===1 || gh.every(x=>sameHit(gh[0].h, x.h))){
             const h=gh[0].h, pt=paint(h);
-            tds+=`<td class="hit"${jump}${ed} style="${pt.bg?`background:${pt.bg};color:${pt.fg}`:''}" title="${esc(g.join(', '))} · ${esc(h.subject)}${h.teacher?' · '+esc(h.teacher):''}${h.room?' · '+esc(h.room):''}">${hd}${esc(pt.txt)}${wtTm(h)}${(g.length>1&&gh.length===1)?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(gh[0].nm)}만</div>`:''}</td>`;
+            tds+=`<td class="hit"${jump}${ed} style="${cellBg(h,pt)}" title="${esc(g.join(', '))} · ${esc(h.subject)}${h.teacher?' · '+esc(h.teacher):''}${h.room?' · '+esc(h.room):''}">${hd}${cellTx(h,pt,(g.length>1&&gh.length===1)?gh[0].nm+'만':'')}</td>`;
           } else {
-            tds+=`<td class="hit"${jump}${ed} style="padding:0">${hd}<div style="display:flex;flex-direction:column;height:100%">${gh.map(x=>{ const pt=paint(x.h); return `<div style="flex:1;padding:4px;${pt.bg?`background:${pt.bg};color:${pt.fg}`:''}">${esc(pt.txt)}${wtTm(x.h)}<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(x.nm)}</div></div>`; }).join('')}</div></td>`;
+            tds+=`<td class="hit"${jump}${ed} style="padding:0">${hd}<div style="display:flex;flex-direction:column;height:100%">${gh.map(x=>{ const pt=paint(x.h); return `<div style="flex:1;padding:4px;${cellBg(x.h,pt)}">${cellTx(x.h,pt,x.nm)}</div>`; }).join('')}</div></td>`;
           }
         });
         rows+=`<tr>${tm}${tds}</tr>`;
