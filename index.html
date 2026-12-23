@@ -1902,7 +1902,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122305;
+const APP_BUILD=2026122306;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -5875,8 +5875,10 @@ function renderTimetableGrid(list){
         const isWt=hits.some(e=>e.isWordTest && !wtRow.has(e));
         // 수업 줄에 같이 놓인 단어시험은 칸의 위쪽 반만 회색으로 채운다 — 위 반에는 강의실, 아래 흰 반에는 실제 시간
         const half=h=>wtRow.has(h);
-        const cellBg=(h,pt)=>half(h)?`padding:0;background:linear-gradient(${pt.bg} 50%,transparent 50%);color:${pt.fg}`:(pt.bg?`background:${pt.bg};color:${pt.fg}`:'');
-        const cellTx=(h,pt,sub)=>half(h)?`<div style="line-height:22px">${esc(pt.txt)}</div><div style="line-height:22px;font-size:.64rem;font-weight:600;color:var(--sub)">${fmtH(h.start)}~${fmtH(h.end)}${sub?' · '+esc(sub):''}</div>`:`${esc(pt.txt)}${sub?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(sub)}</div>`:''}`;
+        // '클리닉(RT+Voca)'처럼 보카가 같이 있는 클리닉은 앞 15분이 보카 — 위 반은 회색 보카, 아래 반은 클리닉으로 나눠 보여준다(수정모드는 한 과목 그대로)
+        const vocaCl=h=>!edit && !h.isWordTest && h.end-h.start>WT_HOURS+1e-6 && Math.abs(h.start-s0)<1e-6 && /클리닉/.test(h.subject) && /voca|보카/i.test(h.subject);
+        const cellBg=(h,pt)=>vocaCl(h)?`padding:0;background:linear-gradient(#d9d9d9 50%,${pt.bg||'transparent'} 50%)`:half(h)?`padding:0;background:linear-gradient(${pt.bg} 50%,transparent 50%);color:${pt.fg}`:(pt.bg?`background:${pt.bg};color:${pt.fg}`:'');
+        const cellTx=(h,pt,sub)=>vocaCl(h)?`<div style="line-height:22px;color:#000">보카 <span style="font-size:.64rem;font-weight:600">${fmtH(h.start)}~${fmtH(h.start+WT_HOURS)}</span></div><div style="line-height:22px;${pt.fg?`color:${pt.fg}`:''}">${esc(pt.txt.replace(/\s*[+·,/]\s*(voca|보카)|(voca|보카)\s*[+·,/]\s*/i,''))}${sub?` <span style="font-size:.64rem;font-weight:600">${esc(sub)}</span>`:''}</div>`:half(h)?`<div style="line-height:22px">${esc(pt.txt)}</div><div style="line-height:22px;font-size:.64rem;font-weight:600;color:var(--sub)">${fmtH(h.start)}~${fmtH(h.end)}${sub?' · '+esc(sub):''}</div>`:`${esc(pt.txt)}${sub?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(sub)}</div>`:''}`;
         // 합반으로 묶인 반(예: JM1·JM2)은 한 반처럼 가로 한 칸으로 합쳐 보여준다. 같은 시간에 과목·담당이 서로 다르면 한 칸 안에 위아래로 나눠 보여준다
         const sameHit=(h1,h2)=>{ if(!h1||!h2) return false; const q1=paint(h1), q2=paint(h2); return q1.txt===q2.txt && q1.bg===q2.bg; }; // 화면에 똑같이 보이면 같은 칸으로 본다 (단어시험은 강의실·담당 약자만 같으면 합침)
         const paint=(h)=>ttgCellPaint(a,h,false);
