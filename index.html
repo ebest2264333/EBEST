@@ -1902,7 +1902,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122302;
+const APP_BUILD=2026122303;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -5836,7 +5836,16 @@ function renderTimetableGrid(list){
         if(qx!==qy) return qx-qy;
         return String(x).localeCompare(String(y),'ko',{numeric:true});
       });
-      const bounds=new Set(); entries.forEach(e=>{ bounds.add(e.start); bounds.add(e.end); });
+      // 단어시험(15분)이 다른 반 수업 시간 안에 들어 있으면 줄을 따로 나누지 않고 그 수업 줄에 같이 보여준다(예: 8:20~8:35 → 8:20~9:10 줄). 칸 안에 실제 시간을 작게 적는다
+      // 수정모드는 칸마다 실제 시간으로 고쳐야 해서 예전처럼 나눠 보여준다
+      const wtRow=new Map();
+      if(!edit){ const bs=[...new Set(entries.filter(e=>!e.isWordTest).flatMap(e=>[e.start,e.end]))].sort((x,y)=>x-y);
+        entries.filter(e=>e.isWordTest).forEach(e=>{ const i=bs.findIndex((v,j)=>j<bs.length-1 && v<=e.start+1e-6 && e.end<=bs[j+1]+1e-6); if(i<0) return; const p0=bs[i], p1=bs[i+1];
+          if(e.start-p0<1e-6 && p1-e.end<1e-6) return; // 줄 길이와 똑같으면 그대로
+          if(!entries.some(x=>!x.isWordTest && x.start<p1-1e-6 && x.end>p0+1e-6)) return; // 다른 반 수업이 없는 빈 시간이면 시험 시간으로 줄을 만든다
+          if(entries.some(x=>x!==e && x.className===e.className && x.start<p1-1e-6 && x.end>p0+1e-6)) return; // 같은 반이 그 줄에 다른 수업도 있으면 나눠야 한다
+          wtRow.set(e,p0); }); }
+      const bounds=new Set(); entries.forEach(e=>{ if(wtRow.has(e)) return; bounds.add(e.start); bounds.add(e.end); });
       const sorted=[...bounds].sort((x,y)=>x-y);
       const pairs=blank?slotPairs:sorted.slice(0,-1).map((v,i)=>[v,sorted[i+1]]);
       const isPartner=(x,y)=>{ const cx=objOf[x], cy=objOf[y]; if(!cx||!cy) return false; const m=mergedCounterpart(cx); return !!(m && m.name===cy.name); };
@@ -5848,10 +5857,11 @@ function renderTimetableGrid(list){
       let rows='';
       for(let i=0;i<pairs.length;i++){
         const s0=pairs[i][0], s1=pairs[i][1];
-        const hits=entries.filter(e=>e.start<=s0+1e-6 && e.end>=s1-1e-6);
+        const hits=entries.filter(e=>wtRow.has(e)?(Math.abs(wtRow.get(e)-s0)<1e-6):(e.start<=s0+1e-6 && e.end>=s1-1e-6));
         const tm=`<td class="tm">${fmtH(s0)}~${fmtH(s1)}</td>`;
         if(!hits.length && !blank){ rows+=`<tr>${tm}<td class="rc" colspan="${groups.length}">RECESS</td></tr>`; continue; }
-        const isWt=hits.some(e=>e.isWordTest);
+        const isWt=hits.some(e=>e.isWordTest && !wtRow.has(e));
+        const wtTm=h=>wtRow.has(h)?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${fmtH(h.start)}~${fmtH(h.end)}</div>`:'';
         // 합반으로 묶인 반(예: JM1·JM2)은 한 반처럼 가로 한 칸으로 합쳐 보여준다. 같은 시간에 과목·담당이 서로 다르면 한 칸 안에 위아래로 나눠 보여준다
         const sameHit=(h1,h2)=>{ if(!h1||!h2) return false; const q1=paint(h1), q2=paint(h2); return q1.txt===q2.txt && q1.bg===q2.bg; }; // 화면에 똑같이 보이면 같은 칸으로 본다 (단어시험은 강의실·담당 약자만 같으면 합침)
         const paint=(h)=>ttgCellPaint(a,h,false);
@@ -5864,9 +5874,9 @@ function renderTimetableGrid(list){
           if(!gh.length){ tds+=`<td${ed}${isWt?' style="background:#d9d9d9"':''}></td>`; return; }
           if(gh.length===1 || gh.every(x=>sameHit(gh[0].h, x.h))){
             const h=gh[0].h, pt=paint(h);
-            tds+=`<td class="hit"${jump}${ed} style="${pt.bg?`background:${pt.bg};color:${pt.fg}`:''}" title="${esc(g.join(', '))} · ${esc(h.subject)}${h.teacher?' · '+esc(h.teacher):''}${h.room?' · '+esc(h.room):''}">${hd}${esc(pt.txt)}${(g.length>1&&gh.length===1)?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(gh[0].nm)}만</div>`:''}</td>`;
+            tds+=`<td class="hit"${jump}${ed} style="${pt.bg?`background:${pt.bg};color:${pt.fg}`:''}" title="${esc(g.join(', '))} · ${esc(h.subject)}${h.teacher?' · '+esc(h.teacher):''}${h.room?' · '+esc(h.room):''}">${hd}${esc(pt.txt)}${wtTm(h)}${(g.length>1&&gh.length===1)?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(gh[0].nm)}만</div>`:''}</td>`;
           } else {
-            tds+=`<td class="hit"${jump}${ed} style="padding:0">${hd}<div style="display:flex;flex-direction:column;height:100%">${gh.map(x=>{ const pt=paint(x.h); return `<div style="flex:1;padding:4px;${pt.bg?`background:${pt.bg};color:${pt.fg}`:''}">${esc(pt.txt)}<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(x.nm)}</div></div>`; }).join('')}</div></td>`;
+            tds+=`<td class="hit"${jump}${ed} style="padding:0">${hd}<div style="display:flex;flex-direction:column;height:100%">${gh.map(x=>{ const pt=paint(x.h); return `<div style="flex:1;padding:4px;${pt.bg?`background:${pt.bg};color:${pt.fg}`:''}">${esc(pt.txt)}${wtTm(x.h)}<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(x.nm)}</div></div>`; }).join('')}</div></td>`;
           }
         });
         rows+=`<tr>${tm}${tds}</tr>`;
