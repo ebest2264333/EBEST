@@ -1902,7 +1902,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122303;
+const APP_BUILD=2026122304;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -7093,6 +7093,7 @@ function upsertWordTest(studentId,academy,date,field,value){
     r={id:genStudentId(), studentId, academy, date, wordbook:(prev&&prev.wordbook)||'', range:'', lang:(prev&&prev.lang)||'', retestNeeded:false, retestCompleted:false, retestCompletedDate:'', absent:false, accumulate:false, createdAt:todayISO()};
     store.wordTests.push(r);
   }
+  const p100=wt100State(r);
   r[field]=value;
   if(field==='retestNeeded' && !value){ r.retestCompleted=false; r.retestCompletedDate=''; }
   if(field==='absent' && value){ r.retestNeeded=false; r.retestCompleted=false; r.retestCompletedDate=''; r.nsRetestNeeded=false; r.nsRetestCompleted=false; r.nsRetestCompletedDate=''; }
@@ -7109,7 +7110,51 @@ function upsertWordTest(studentId,academy,date,field,value){
     if(['nsCorrect','nsRange','nsWordbook'].includes(field)) wtApplyCorrect(r, academy, 'ns');
   }
   r.updatedAt=Date.now();
-  save(); render(true);
+  save(); const msg=wt100Apply(r,p100); render(true); if(msg) toast(msg);
+}
+/* 단어시험 100점 자동 보상 — 다 맞으면 초등부 5달러, 중·고등부 5코인을 통장(walletLog)에 넣는다.
+   · 점수가 100점으로 "바뀌는 순간"에만 넣고, 100점이 아니게 고치면 도로 뺀다. 예전 100점 기록이나 선생님이 지운 보상을 다시 넣지 않는다.
+   · 내역 id를 학생·날짜로 정해서 여러 기기에서 저장해도 한 번만 들어간다. 지운 내역은 동기화 때 되살릴 수 없어(지움이 우선) 다시 100점이 되면 뒤에 번호를 붙인다. */
+const WT100_AMOUNT=5;
+function wt100IsFull(score){
+  const t=String(score==null?'':score).trim(); const m=t.match(/^(\d+)\s*\/\s*(\d+)$/);
+  if(m) return +m[2]>0 && +m[1]===+m[2];
+  return /^100\s*(점|%)?$/.test(t) || /^-\s*0$/.test(t); // "-0" = 틀린 개수로 적는 방식에서 0개 틀림
+}
+function wt100State(r){
+  if(r.absent) return {w:false,ns:false};
+  const st=store.students.find(x=>x.id===r.studentId); const c=st?classOfStudent(st,state.month):null;
+  const mockOnly=!!c && classMockExamOn(c) && !classWordTestOn(c); // 모의고사만 보는 반은 score 칸이 모의고사 점수라 제외
+  return {w:!mockOnly && wt100IsFull(r.score), ns:wt100IsFull(r.nsScore)};
+}
+function wt100Id(r,kind){ return 'wt100-'+r.studentId+'-'+r.date+(kind==='ns'?'-ns':''); }
+function wt100Entries(r,kind){ const id=wt100Id(r,kind); return (store.walletLog||[]).filter(x=>x.id===id || (x.id||'').startsWith(id+'_')); }
+function wt100Apply(r,before){
+  const now=wt100State(r); const msgs=[];
+  ['w','ns'].forEach(k=>{
+    if(before[k]===now[k]) return;
+    const all=wt100Entries(r,k), live=all.find(x=>!x._deleted), label=k==='ns'?'내신단어 100점':'단어 100점';
+    if(!now[k]){
+      if(!live) return;
+      const err=wlDel(live.id);
+      msgs.push(err?`⚠ ${label} 보상을 이미 써서 자동으로 못 뺐어요 — 학원 화폐에서 확인해주세요`:`${label}이 아니어서 넣었던 보상을 뺐어요`);
+      return;
+    }
+    if(live) return;
+    const st=wlPerson(r.studentId), u=st&&wlUnit(st);
+    if(!u){ msgs.push(`⚠ ${label}인데 초등·중등·고등을 알 수 없어 보상을 못 넣었어요`); return; }
+    if((store.walletLog||[]).some(x=>!x._deleted && x.studentId===r.studentId && x.date===r.date && x.type==='in' && !String(x.id).startsWith('wt100-') && String(x.reason||'').includes('단어'))){
+      msgs.push(`${label} — 같은 날 단어로 직접 준 내역이 있어서 자동 보상은 안 넣었어요`); return;
+    }
+    const err=wlAdd(r.studentId,'in',WT100_AMOUNT,label,r.date,wt100Id(r,k)+(all.length?'_'+(all.length+1):''));
+    msgs.push(err?'⚠ '+err:`${st.nameKo} ${label}! ${WT100_AMOUNT}${u.name} 넣었어요`);
+  });
+  return msgs.join(' · ');
+}
+function wt100Tag(r,kind){
+  const x=r.id?wt100Entries(r,kind).find(y=>!y._deleted):null; if(!x) return '';
+  const u=wlUnit(wlPerson(r.studentId))||{name:''};
+  return ` <span title="100점 보상이 통장에 들어갔어요" style="font-size:.74rem;font-weight:800;color:#0e9f6e;white-space:nowrap">+${Number(x.amount)||0}${esc(u.name)}</span>`;
 }
 /* 단어시험 맞은 개수 → 점수·재시험 자동 판정
    · 단어장별 "데이당 단어 수"는 [교재 재고 → 단어장·시험지 목록]에서 설정
@@ -7148,13 +7193,13 @@ function wtScoreInput(s, date, r, kind, disabled, extraStyle){
   const st='padding:5px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.82rem;'+(extraStyle||'');
   if(!total){
     const f=kind?'nsScore':'score';
-    return `<input type="text" placeholder="점수 (예: 18/20)" value="${esc(r[f]||'')}" data-wtfield="${s.id}|${date}|${f}" ${disabled?'disabled':''} title="${book&&!wbPerDay(s.academy,book)?'이 단어장의 데이당 단어 수를 설정하면 맞은 개수만 입력할 수 있어요':''}" style="width:90px;${st}">`;
+    return `<input type="text" placeholder="점수 (예: 18/20)" value="${esc(r[f]||'')}" data-wtfield="${s.id}|${date}|${f}" ${disabled?'disabled':''} title="${book&&!wbPerDay(s.academy,book)?'이 단어장의 데이당 단어 수를 설정하면 맞은 개수만 입력할 수 있어요':''}" style="width:90px;${st}">${wt100Tag(r,kind)}`;
   }
   const c=kind?r.nsCorrect:r.correct; const ok=wtAllowedWrong(total);
   const p=wbPerDay(s.academy,book), d=wtRangeDays(range);
   return `<span style="display:inline-flex;align-items:center;gap:3px" title="${d}데이 × 데이당 ${p}개 = ${total}개 · ${ok}개까지 틀려도 통과, 그보다 많이 틀리면 재시험 자동 체크">
     <input type="number" min="0" max="${total}" step="1" placeholder="맞은 개수" value="${c==null?'':esc(String(c))}" data-wtfield="${s.id}|${date}|${kind?'nsCorrect':'correct'}" ${disabled?'disabled':''} style="width:78px;${st}">
-    <span style="font-size:.82rem;font-weight:800;color:var(--ink);${extraStyle||''}">/ ${total}</span><span style="font-size:.7rem;color:var(--sub)">(${ok}개까지 OK)</span></span>`;
+    <span style="font-size:.82rem;font-weight:800;color:var(--ink);${extraStyle||''}">/ ${total}</span><span style="font-size:.7rem;color:var(--sub)">(${ok}개까지 OK)</span>${wt100Tag(r,kind)}</span>`;
 }
 // 재시험 줄의 상태 드롭다운: 완료 · 지연(고르면 날짜를 골라 그날 「오늘 남는 학생」으로 옮긴다)
 function wtStateSel(z){ if(!z||!z.wtId) return ''; const q=String(z.delayedFrom||'').split('-'); return `${z.delayedFrom?`<span style="font-size:.7rem;font-weight:700;color:var(--pri);background:var(--pri-bg,#eaf0ff);border-radius:5px;padding:1px 6px;white-space:nowrap">${+q[1]}/${+q[2]}에서 지연</span>`:''}<select class="wtStateSel" data-wt="${esc(z.wtId)}" title="재시험 완료 또는 지연" style="padding:3px 6px;border:1.5px solid var(--line);border-radius:7px;font-family:inherit;font-size:.76rem;font-weight:700;background:#fff;cursor:pointer"><option value="">상태</option><option value="done">✔ 완료</option><option value="delay">📅 지연</option></select>`; }
@@ -9777,7 +9822,7 @@ function wrMenuOpen(key, x, y){
   m.onclick=e=>{ const b=e.target.closest('button[data-a]'); if(!b) return; const a=b.dataset.a; wrMenuClose();
     if(a==='abs1'||a==='abs0') upsertWordTest(sid,s.academy,date,'absent',a==='abs1');
     else if(a==='full'){ state.wrFull=state.wrFull||{}; state.wrFull[key]=true; render(true); }
-    else if(a==='clear' && rec){ rec.range=''; rec.score=''; rec.correct=''; rec.retestNeeded=false; rec.retestCompleted=false; rec.retestCompletedDate=''; rec.updatedAt=Date.now(); save(); render(true); }
+    else if(a==='clear' && rec){ const p100=wt100State(rec); rec.range=''; rec.score=''; rec.correct=''; rec.retestNeeded=false; rec.retestCompleted=false; rec.retestCompletedDate=''; rec.updatedAt=Date.now(); save(); const msg=wt100Apply(rec,p100); render(true); if(msg) toast(msg); }
   };
   setTimeout(()=>{ const off=ev=>{ if(ev.type==='keydown'&&ev.key!=='Escape') return; if(ev.target&&ev.target.closest&&ev.target.closest('#wrxMenu')) return; wrMenuClose(); document.removeEventListener('mousedown',off,true); document.removeEventListener('keydown',off,true); window.removeEventListener('scroll',off,true); };
     document.addEventListener('mousedown',off,true); document.addEventListener('keydown',off,true); window.addEventListener('scroll',off,true); },0);
@@ -23960,13 +24005,13 @@ function wlPublishSoon(sid){
 }
 // 코인(중등·고등)은 잔액이 마이너스가 돼도 사용·수정·삭제할 수 있다 (달러(초등)는 기존처럼 0 아래로 못 내려감)
 function wlAllowNeg(sid){ const s=wlPerson(sid); const u=s&&wlUnit(s); return !!(u && u.name==='코인'); }
-function wlAdd(sid,type,amount,reason,date){
+function wlAdd(sid,type,amount,reason,date,id){
   const s=wlPerson(sid); if(!s) return '학생을 찾을 수 없어요';
   amount=Math.floor(Number(amount)); if(!(amount>0)) return '금액을 1 이상의 숫자로 입력하세요';
   if(type==='out' && amount>wlBal(sid) && !wlAllowNeg(sid)) return '잔액이 부족해요 (현재 '+wlBal(sid).toLocaleString()+')';
   const lt=loginTeacher();
   store.walletLog=store.walletLog||[];
-  store.walletLog.push({id:genStudentId(), studentId:sid, academy:s.academy, date:date||todayISO(), type, amount, reason:String(reason||'').trim(), by:lt?lt.t.name:'관리자', subj:(lt&&!s.guest)?wlSubjFor(s,lt):'', createdAt:Date.now(), updatedAt:Date.now()});
+  store.walletLog.push({id:id||genStudentId(), studentId:sid, academy:s.academy, date:date||todayISO(), type, amount, reason:String(reason||'').trim(), by:lt?lt.t.name:'관리자', subj:(lt&&!s.guest)?wlSubjFor(s,lt):'', createdAt:Date.now(), updatedAt:Date.now()});
   save(); wlPublishSoon(sid); return '';
 }
 function wlCanDel(x){ if(isAdminRole()) return true; const lt=loginTeacher(); return !!(lt && x.by===lt.t.name); }
