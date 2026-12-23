@@ -1902,7 +1902,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122305;
+const APP_BUILD=2026122306;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -5875,8 +5875,10 @@ function renderTimetableGrid(list){
         const isWt=hits.some(e=>e.isWordTest && !wtRow.has(e));
         // 수업 줄에 같이 놓인 단어시험은 칸의 위쪽 반만 회색으로 채운다 — 위 반에는 강의실, 아래 흰 반에는 실제 시간
         const half=h=>wtRow.has(h);
-        const cellBg=(h,pt)=>half(h)?`padding:0;background:linear-gradient(${pt.bg} 50%,transparent 50%);color:${pt.fg}`:(pt.bg?`background:${pt.bg};color:${pt.fg}`:'');
-        const cellTx=(h,pt,sub)=>half(h)?`<div style="line-height:22px">${esc(pt.txt)}</div><div style="line-height:22px;font-size:.64rem;font-weight:600;color:var(--sub)">${fmtH(h.start)}~${fmtH(h.end)}${sub?' · '+esc(sub):''}</div>`:`${esc(pt.txt)}${sub?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(sub)}</div>`:''}`;
+        // '클리닉(RT+Voca)'처럼 보카가 같이 있는 클리닉은 앞 15분이 단어시험(보카=단어시험) — 위 반은 회색 단어시험, 아래 반은 클리닉으로 나눠 보여준다(수정모드는 한 과목 그대로)
+        const vocaCl=h=>!edit && !h.isWordTest && h.end-h.start>WT_HOURS+1e-6 && Math.abs(h.start-s0)<1e-6 && isClinicSubj(h.subject) && /voca|보카/i.test(h.subject);
+        const cellBg=(h,pt)=>vocaCl(h)?`padding:0;background:linear-gradient(#d9d9d9 50%,${pt.bg||'transparent'} 50%) border-box`:half(h)?`padding:0;background:linear-gradient(${pt.bg} 50%,transparent 50%) border-box;color:${pt.fg}`:(pt.bg?`background:${pt.bg};color:${pt.fg}`:'');
+        const cellTx=(h,pt,sub)=>vocaCl(h)?`<div style="line-height:22px;color:#000">단어시험 <span style="font-size:.64rem;font-weight:600">${fmtH(h.start)}~${fmtH(h.start+WT_HOURS)}</span></div><div style="line-height:22px;${pt.fg?`color:${pt.fg}`:''}">${esc(pt.txt.replace(/\s*[+·,/]\s*(voca|보카)|(voca|보카)\s*[+·,/]\s*/i,''))}${sub?` <span style="font-size:.64rem;font-weight:600">${esc(sub)}</span>`:''}</div>`:half(h)?`<div style="line-height:22px">${esc(pt.txt)}</div><div style="line-height:22px;font-size:.64rem;font-weight:600;color:var(--sub)">${fmtH(h.start)}~${fmtH(h.end)}${sub?' · '+esc(sub):''}</div>`:`${esc(pt.txt)}${sub?`<div style="font-size:.64rem;font-weight:600;opacity:.8">${esc(sub)}</div>`:''}`;
         // 합반으로 묶인 반(예: JM1·JM2)은 한 반처럼 가로 한 칸으로 합쳐 보여준다. 같은 시간에 과목·담당이 서로 다르면 한 칸 안에 위아래로 나눠 보여준다
         const sameHit=(h1,h2)=>{ if(!h1||!h2) return false; const q1=paint(h1), q2=paint(h2); return q1.txt===q2.txt && q1.bg===q2.bg; }; // 화면에 똑같이 보이면 같은 칸으로 본다 (단어시험은 강의실·담당 약자만 같으면 합침)
         const paint=(h)=>ttgCellPaint(a,h,false);
@@ -5899,7 +5901,7 @@ function renderTimetableGrid(list){
       return `<div class="ttgday"><span class="dn">${day}요일</span>${blank?'<span style="margin-left:10px;font-size:.78rem;color:#6d28d9;font-weight:700">이 요일엔 아직 수업이 없어요 — 칸을 눌러 새 수업을 넣으세요 (시간은 저장 창에서 바꿀 수 있어요)</span>':''}<div class="ttgsc"><table class="ttgt" style="width:min(100%, ${92+groups.length*130}px)"><thead><tr><th>시간</th>${groups.map(g=>`<th>${esc(groupLabel(g))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
     }).join('');
     const legend=(store.teachers[a]||[]).map(t=>{ const hex=t.ttColor||ttgDefaultTt(a,t).color; const code=t.ttCode||ttgDefaultTt(a,t).code||''; return `<span style="background:${hex||'#eee'};color:${hex&&ttgIsDarkColor(hex)?'#fff':'#000'}">${esc(t.name)}${code?' · '+esc(code):''}</span>`; }).join('');
-    return `<div class="ttgw">${acs.length>1||MODE==='all'?`<h3>${bdg(a)} ${AC[a].label}</h3>`:''}<div class="ttgleg"><span style="background:#d9d9d9">단어시험</span>${legend}</div>${edit?ttgTeacherPanel(a,cls):''}${dayBlocks||`<div class="empty">이 요일에 시간이 입력된 수업이 없습니다.${admin&&!edit&&gd!=='all'?'<br><span style="font-size:.84rem">위쪽 <b>✎ 수정모드</b>를 누르면 빈 표가 나와서 칸을 눌러 수업을 넣을 수 있어요 (토요일 하루 보강 등).</span>':''}</div>`}</div>`;
+    return `<div class="ttgw">${acs.length>1||MODE==='all'?`<h3>${bdg(a)} ${AC[a].label}</h3>`:''}<div class="ttgleg"><span style="background:#d9d9d9">단어시험</span>${cls.some(c=>(c.subjects||[]).some(s=>isClinicSubj(s.subject)))?'<span style="background:#000;color:#fff">클리닉</span>':''}${legend}</div>${edit?ttgTeacherPanel(a,cls):''}${dayBlocks||`<div class="empty">이 요일에 시간이 입력된 수업이 없습니다.${admin&&!edit&&gd!=='all'?'<br><span style="font-size:.84rem">위쪽 <b>✎ 수정모드</b>를 누르면 빈 표가 나와서 칸을 눌러 수업을 넣을 수 있어요 (토요일 하루 보강 등).</span>':''}</div>`}</div>`;
   }).join('');
   return css+chips+parts;
 }
@@ -22039,12 +22041,13 @@ function ttgDefaultTt(academy, t){
 /* 시간표 한 칸의 글자·색 — 시간표 탭(그리드)과 학생 QR 화면의 시간표가 같이 쓴다.
    단어시험: 회색 + "강의실(담당약자)" · 일반 수업: 선생님 색 + "(강의실)과목" · IBT·L/C는 배경색 없이.
    stu=true(학생 화면): 단어시험은 더 연한 회색, 어학실이면 약자 없이 "어학실"만, IBT·EC·어학실 과목은 전부 색 없이 */
+function isClinicSubj(sj){ return /클리닉|글리닉/.test(String(sj||'')); } // 클리닉은 담당과 상관없이 검정 바탕·흰 글자
 function ttgCellPaint(a,h,stu){
   if(h.isWordTest){ const code=ttgTeacherCode(a,h.teacher); const room=String(h.room||'').trim();
     const txt=room?((code&&!(stu&&room.includes('어학실')))?`${room}(${code})`:room):(code?`단어시험(${code})`:'단어시험');
     return {bg:stu?'#e6e8ec':'#d9d9d9', fg:stu?'#222':'#000', txt}; }
   const sj=String(h.subject).replace(/\s/g,''); const isLc=stu?(/^(ibt|l\/c|lc|ec)/i.test(sj)||isLabSubject(h.subject)):/^(ibt|l\/c)$/i.test(sj);
-  const hex=isLc?'':ttgTeacherColorHex(a,h.teacher);
+  const hex=isClinicSubj(h.subject)?'#000000':isLc?'':ttgTeacherColorHex(a,h.teacher);
   const rm=String(h.room||'').replace(/강의실|호|\s/g,''); const showRm=rm && !rm.includes('어학실') && !isLabSubject(h.subject);
   return {bg:hex||'', fg:hex?(ttgIsDarkColor(hex)?'#fff':'#000'):'', txt:(showRm?'('+rm+')':'')+h.subject};
 }
@@ -22144,7 +22147,7 @@ async function exportTtGrid(academy){
           const isWt=sl.hits.some(h=>h.isWordTest);
           for(let i=0;i<nCols;i++){ const nm=cols[i]; const h=nm&&sl.hits.find(e=>e.className===nm); const cell=put(row,c0+i,null);
             if(h){ if(h.isWordTest){ const code=ttgTeacherCode(academy,h.teacher); cell.value=h.room?(code?`${h.room}(${code})`:h.room):(code?`단어시험(${code})`:'단어시험'); fill(cell,'FFBFBFBF'); }
-              else { const isLc=/^(ibt|l\/c)$/i.test(String(h.subject).replace(/\s/g,'')); cell.value=isLc?'L/C':h.subject; const hex=isLc?'':ttgTeacherColorHex(academy,h.teacher); /* IBT·L/C는 배경색 없이 */ if(hex){ fill(cell,'FF'+hex.replace('#','').toUpperCase()); cell.font={name:FONT,bold:true,size:11,color:{argb:ttgIsDarkColor(hex)?'FFFFFFFF':'FF000000'}}; } } }
+              else { const isLc=/^(ibt|l\/c)$/i.test(String(h.subject).replace(/\s/g,'')); cell.value=isLc?'L/C':h.subject; const hex=isClinicSubj(h.subject)?'#000000':isLc?'':ttgTeacherColorHex(academy,h.teacher); /* IBT·L/C는 배경색 없이 */ if(hex){ fill(cell,'FF'+hex.replace('#','').toUpperCase()); cell.font={name:FONT,bold:true,size:11,color:{argb:ttgIsDarkColor(hex)?'FFFFFFFF':'FF000000'}}; } } }
             else if(isWt) fill(cell,'FFBFBFBF'); }
         });
         for(let k=sls.length;k<nRows;k++){ const row=top+2+k; put(row,tCol,null); for(let i=0;i<nCols;i++) put(row,c0+i,null); }
