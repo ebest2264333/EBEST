@@ -1910,7 +1910,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122406;
+const APP_BUILD=2026122407;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -8237,14 +8237,11 @@ function renderBookGiveByBook(list){
   let pane='<div class="bgxEmpty">교재를 고르거나 바코드를 찍으면 여기에서 나눠줄 수 있어요</div>';
   if(sel){
     const it=bkFindItem(sel.academy,sel.name), st=it?bkCalc(it).stock:null, opt=bgOptG(sel), left=opt?0:sel.tgt-sel.done;
-    const nx=g=>!opt && !bgOptG(g) && g.key!==sel.key && g.tgt>g.done; const sameF=g=>(!cat||inCat(g))&&(!subj||g.subs.includes(subj));
-    const nxS=shown.find(([g])=>nx(g)&&sameF(g)); let nextI=nxS?nxS[1]:G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
     const note=opt?null:bgNoteFor(sel.academy,sel.name), noteOn=!!note&&bgNoteOn(sel,note), noteSt=note?bkCalc(note).stock:0;
     const gen=sel.cat==='book'||sel.cat==='bind', yCur=bkYearOf(sel.academy,sel.name);
     pane=`<div class="bgxHd"><b>${esc(sel.name)}</b>${gen&&admin&&!bkBindOf(sel.academy,sel.name)?`<select id="bgYear" aria-label="연도 태그" style="padding:4px 8px;font-size:.8rem;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)">${bkYearOpts(yCur)}</select>`:bkYearChip(yCur,sel.name)}<span>${opt?'':`${sel.done}/${sel.tgt}명 받음 · `}${st==null?'재고 품목 없음':'재고 '+st+'권'}${st!=null&&st<left?' (남은 학생보다 적음)':''}</span></div>${it?(bkBindChip(it)?`<div class="bgxIn" style="padding:8px 16px">${bkBindChip(it)}</div>`:''):`<div class="bgxIn" style="padding:8px 16px">${bkLinkHTML(sel.academy,sel.name)}</div>`}`
       +(note?`<div class="bgxIn" style="padding:10px 16px"><label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;cursor:pointer;font-size:.88rem"><input type="checkbox" id="bgbNote" ${noteOn?'checked':''}><b>${esc(note.name)}</b> 같이 주기 <span style="margin-left:auto;color:var(--sub);font-size:.84rem">재고 ${noteSt}권</span></label></div>`:'')
-      +bgPickHTML(sel,list,note,noteOn)
-      +(nextI>=0?`<div class="bgxIn" style="text-align:right"><button class="btn small" data-bgbk="${nextI}">다음 교재: ${esc(G[nextI].name)}</button></div>`:'');
+      +bgPickHTML(sel,list,note,noteOn);
   }
   return h+`<div class="bgxGrid"><div class="bgxList">${listH}</div><div class="bgxPane">${pane}</div></div>`;
 }
