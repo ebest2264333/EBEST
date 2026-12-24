@@ -119,7 +119,7 @@ function draw(){
       (S.err?'<div class="err">'+esc(S.err)+'</div>':'')+
       (lk?'<div class="err">비밀번호를 여러 번 틀렸어요. '+Math.ceil(lk/60000)+'분 뒤에 다시 해 주세요.</div>':'')+
       '<button class="go" id="ok" '+(S.busy||lk?'disabled':'')+'>'+(S.busy?'확인 중…':'확인')+'</button>'+
-      '<div class="msg" style="padding:14px 4px 0;font-size:.8rem">비밀번호가 없으면 원장님께 말해서 정해요.</div>';
+      '<div class="msg" style="padding:14px 4px 0;font-size:.8rem">비밀번호가 없으면 선생님께 말해서 정해요.</div>';
   } else if(S.step==='cls'){
     h=head()+'<div class="lab">반을 골라요</div><div class="msg" style="padding:0 0 10px;text-align:left;font-size:.82rem">같은 이름과 비밀번호를 쓰는 친구가 있어요.</div><div class="cls">'+
       S.cands.map(function(c,i){ return '<button data-cls="'+i+'">'+esc(c.c||'반 없음')+(c.n?'<br><span style="font-weight:400;font-size:.8rem;color:var(--sub)">'+esc(c.n)+'</span>':'')+'</button>'; }).join('')+'</div><button class="go ghost" id="back">처음으로</button>';

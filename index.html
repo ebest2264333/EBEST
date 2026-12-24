@@ -408,6 +408,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;font-size:.73rem;color
 select#actAs{padding:6px 9px;border-radius:8px;border:1px solid var(--line);font-size:.8rem;font-weight:700;color:var(--ink);background:#fff;cursor:pointer;max-width:190px;font-family:inherit}
 select#actAs.acting{background:#fde047;border-color:#eab308;color:#422006}
 select#month{border:1px solid var(--line)}
+select#month.away{border-color:#d97706;background:#fff7e6}
 #bellBtn{color:var(--ink)!important;border:1px solid var(--line)!important;background:#fff!important;border-radius:10px;padding:6px 9px!important}
 #logoutBtn{color:var(--sub)!important}
 .searchrow{margin:0 0 10px}
@@ -822,8 +823,14 @@ body[data-tab="attend"] .atable thead th{padding:5px 2px}
 .bgxT tr.end td{color:var(--sub)}
 .bgxT button.bgxName{all:unset;cursor:pointer;font-weight:700}
 .bgxT button.bgxName:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
+.bkYr{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:.72rem;font-weight:600;color:var(--sub);background:#fff;white-space:nowrap;vertical-align:1px}
+.bgxTop{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--sub)}
+.bgxTop>:last-child{margin-left:auto}
+.bgxT tr[data-bgord]{cursor:grab}.bgxT tr[data-bgord] td:last-child{white-space:nowrap}
+.bgxT tr.ovUp td{box-shadow:inset 0 2px 0 var(--pri)}.bgxT tr.ovDn td{box-shadow:inset 0 -2px 0 var(--pri)}
+.bgxGrip{color:var(--sub);margin-right:8px;user-select:none}
 .bgxHd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:13px 16px;border-bottom:1px solid var(--line)}
-.bgxHd b{font-size:1.05rem;font-weight:800}.bgxHd span{font-size:.84rem;color:var(--sub);margin-left:auto}
+.bgxHd b{font-size:1.05rem;font-weight:800}.bgxHd>span:last-child{font-size:.84rem;color:var(--sub);margin-left:auto}
 .bgxIn{padding:14px 16px}.bgxIn+.bgxIn,#bgbHits{border-top:1px solid var(--line)}
 .bgxChips{display:flex;flex-wrap:wrap;gap:6px}
 .bgxChips small{font-weight:400;opacity:.8}
@@ -887,7 +894,7 @@ body[data-tab="consult"] .badge.eb,body[data-tab="consult"] .badge.ic{background
       <div><h1 id="pageTitle"></h1><div id="pageSub"></div></div>
       <div class="tb-r">
         <span id="syncBadge" style="display:none;align-items:center;font-size:.7rem;font-weight:800;padding:4px 9px;border-radius:8px;cursor:pointer;white-space:nowrap"></span>
-        <select id="month"></select>
+        <button class="btn small" id="monthBack" title="이번 달 화면으로 돌아가기" style="display:none;color:#b45309;font-weight:800"></button><select id="month"></select>
         <a class="btn small" id="hpAdminBtn" href="https://ebest2264333.github.io/ebest-homepage/admin.html" target="_blank" rel="noopener" title="이베스트 홈페이지 글·사진·일정 고치기 (새 창)" style="display:none;text-decoration:none">🌐 홈페이지 관리</a><button class="btn small" id="printBtn">인쇄 · PDF</button><button class="btn small" id="xlsBtn">엑셀</button>
         <span id="bellWrap" style="position:relative">
           <button id="bellBtn" style="border:none;background:none;color:#fff;font-size:1.05rem;cursor:pointer;position:relative;padding:4px;line-height:1">🔔<span id="bellBadge" style="display:none;position:absolute;top:-3px;right:-4px;background:#e11d48;color:#fff;border-radius:9px;font-size:.62rem;font-weight:800;padding:1px 5px;line-height:1.3"></span></button>
@@ -1015,6 +1022,7 @@ if(!store.bookCatalog) store.bookCatalog=[]; // 교재 마스터 목록(이름+�
 if(!store.bookCfg) store.bookCfg={orderDay:20}; // 교재 재고 설정 — orderDay: 다음달 교재 주문 권장이 뜨기 시작하는 날(매월 n일)
 if(!store.bookBilling) store.bookBilling=[]; // 교재비 청구 완료 기록 {id,sk(학생키),upTo(이 시각까지 배부분 청구),amount,count,date,by,_deleted}
 if(!store.bookOrders) store.bookOrders=[]; // 주문 대기 {id,itemId,qty,date,eta,received,receivedAt,by,_deleted}
+if(!store.bookShelf) store.bookShelf={}; // 교재 배부 목록 꾸미기 — {o:{책키:순서 번호(0=기본 순서)}, y:{책키:'2027'('-'=없음)}} 책키는 bkShelfKeys 참고
 if(!store.bookNeed) store.bookNeed={}; // 다음달 교재 소요 — {YYYY-MM: {반키|과목키: {teacher:true, by, at}}} 교사용 필요 체크
 if(!store.logos) store.logos={}; if(!store.walletLog) store.walletLog=[]; if(!store.walletTokens) store.walletTokens=[]; if(!store.walletRooms) store.walletRooms=[]; if(!store.walletPins) store.walletPins=[]; if(!store.walletGuests) store.walletGuests=[]; // 학원 화폐 내역·QR 코드·강의실 통장·아이 보내기 비밀번호
 if(!store.bookStock) store.bookStock=[]; // 교재 재고 품목 {id,academy,name,cat,min,base(기준일),_deleted}
@@ -1305,7 +1313,7 @@ function mbMigrate(){ const m0=effectiveCurrentMonth(); let n=0;
     if(st.status==='퇴원') return;
     const arr=mbLiveArr(a,m0).filter(c=>!c.examOnly);
     const dup=(store.students||[]).filter(x=>x && !x._deleted && x.academy===a && x.nameKo===st.nameKo).length>1; // 동명이인은 학생 반 칸과 맞는 반만
-    let mine=arr.filter(c=>(c.students||[]).some(sn=>rosterNameMatchesStudent(sn,st.nameKo,st.nameEn) && matchStudentByRosterName(a,sn,c.name)===st) && (!dup || c.name===st.className || classNameCompatible(st.className,c.name)));
+    let mine=arr.filter(c=>(c.students||[]).some(sn=>rosterNameMatchesStudent(sn,st.nameKo,st.nameEn) && matchStudentByRosterName(a,sn,c.name,m0)===st) && (!dup || c.name===st.className || classNameCompatible(st.className,c.name)));
     if(!mine.length && st.className){ const c=arr.find(x=>x.name===st.className)||arr.find(x=>classNameCompatible(st.className,x.name)); if(c) mine=[c]; }
     const mv=(store.classMoves||[]).filter(x=>x && !x.deleted && x.a===a && x.name===st.nameKo && (x.month===m0 || String(x.date||'').slice(0,7)===m0)).sort((p,q)=>String(p.date).localeCompare(String(q.date))||(p.updatedAt||0)-(q.updatedAt||0));
     mine.forEach(c=>{ const last=mv.filter(x=>x.to===c.name).pop(); st.cls.push({g:mbGidOf(a,c), n:c.name, k:'g', f:last&&last.date>m0+'-01'?last.date:''}); });
@@ -1326,9 +1334,9 @@ function mbConvert(){ const S=mbSnap; if(!S || S.m0!==effectiveCurrentMonth()) r
     if((st.className||'')!==S.cn[st.id]){ const nm=st.className||''; const c=nm?mbLiveArr(st.academy,m0).find(x=>!x.examOnly && x.name===nm):null;
       if(!nm) mbMove(st,S.cn[st.id],null,d); else if(c) mbMove(st,S.cn[st.id],c,d); } });
   academies().forEach(a=>mbLiveArr(a,m0).forEach(c=>{ const prev=S.r[a+'|'+c._id]||[], cur=c.students||[];
-    cur.filter(n=>!prev.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name); if(!st || !Array.isArray(st.cls) || st.status==='퇴원') return;
+    cur.filter(n=>!prev.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name,m0,true); if(!st || !Array.isArray(st.cls) || st.status==='퇴원') return;
       if(st.cls.some(mb=>!mb.t && mbSameClass(mbClassIn(a,m0,mb),c))) return; mbAdd(st,c,d); });
-    prev.filter(n=>!cur.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name); if(!st || !Array.isArray(st.cls) || (st.status||'재원')!=='재원') return;
+    prev.filter(n=>!cur.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name,m0,true); if(!st || !Array.isArray(st.cls) || (st.status||'재원')!=='재원') return;
       st.cls.filter(mb=>!mb.t && mbSameClass(mbClassIn(a,m0,mb),c)).forEach(mb=>mbEnd(st,mb,d)); }); })); } // 끝날 날이 이미 정해진 소속(날짜 정한 이동)은 건드리지 않는다
 // 소속 기록 → 이번 달 반 카드 명단·학생 반 칸 (보기라서 수정 시각은 건드리지 않는다)
 function mbDerive(){ const m0=effectiveCurrentMonth(), today=mbToday(); let ch=0;
@@ -1338,8 +1346,8 @@ function mbDerive(){ const m0=effectiveCurrentMonth(), today=mbToday(); let ch=0
     arr.forEach(c=>{ if(c.examOnly) return; // 내신 전용반 명단은 [🎓 내신] 탭에서 따로 관리(2단계)
       const want=studs.filter(st=>inMonth(st) && stuMbsOn(st,today).some(mb=>mbSameClass(mbClassIn(a,m0,mb),c))); // 반 카드 명단은 '오늘' 소속(지난 날짜는 출석부에서 날짜별로 계산)
       const cur=c.students||[];
-      const out=cur.filter(n=>{ const st=matchStudentByRosterName(a,n,c.name); return !st || !Array.isArray(st.cls) ? !(st&&st.status==='퇴원') : want.includes(st); });
-      want.forEach(st=>{ if(!out.some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name)===st) && !out.includes(st.nameKo)) out.push(st.nameKo); });
+      const out=cur.filter(n=>{ const st=matchStudentByRosterName(a,n,c.name,today); return !st || !Array.isArray(st.cls) ? !(st&&st.status==='퇴원') : want.includes(st); });
+      want.forEach(st=>{ if(!out.some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name,today)===st) && !out.includes(st.nameKo)) out.push(st.nameKo); });
       if(out.length!==cur.length || out.some((x,i)=>x!==cur[i])){ c.students=out; c.count=out.length; ch++; } });
     studs.forEach(st=>(st.cls||[]).forEach(mb=>{ const c=mbClassIn(a,m0,mb); if(c){ if(mb.n!==c.name) mb.n=c.name; if(!mb.g) mb.g=c.gid||c._id; } }));
     studs.forEach(st=>{ if((st.status||'재원')==='퇴원'){ return; } const reg=(st.cls||[]).filter(mb=>mb.k==='g' && mbOn(mb,today)); const cs=reg.map(mb=>mbClassIn(a,m0,mb)).filter(Boolean);
@@ -1368,7 +1376,7 @@ if(!store.examAnalysis) store.examAnalysis=[]; // 내신 분석 — {id, academy
 if(!store.absentNotes) store.absentNotes={}; // 날짜별 결석생 요약의 '특이사항' 자유 메모 {YYYY-MM-DD: text}
 if(!store.passages || typeof store.passages!=='object' || Array.isArray(store.passages)) store.passages={}; // 지문 저장소 — {id:{id, kind:'tb'|'print'|'ext', grade, book, lesson, part, school, title, text, src, createdAt, updatedAt, updatedBy, _deleted}} · 원문 대조용 원문. id를 키로 쓰는 맵이라 바뀐 지문만 동기화됨
 if(!store.examTrends) store.examTrends=[]; // 동향 분석 리포트 — {id, academy, school, grade, title, memo, source:'ai'|'upload', entryIds, snaps, files, report:{headline,strategy,metrics,changes,teaching}, aiModel, createdAt, updatedAt, createdBy, _deleted} · 내신 분석 탭 안의 두 번째 탭, AI로 만든 리포트는 자동 저장
-const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','walletRooms','walletPins','walletGuests','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
+const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','walletRooms','walletPins','walletGuests','bookCfg','bookBilling','bookOrders','bookShelf','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
 // syllabus(실러버스)는 PDF/한글/워드 첨부가 커서 별도 경로(/syllabus)로, 낮은 빈도로만 동기화합니다 — 그래야 매 5초/매 입력마다 전체를 전송하지 않습니다.
 // 반 자료·학생 명단처럼 "삭제"가 중요한 항목은 병합하지 않고 통째로 교체한다(마지막 저장이 우선).
 // 병합 방식(mergeById)에는 삭제라는 개념이 없어서, 지운 반·학생이 다른 기기 자료와 합쳐지며 계속 되살아나기 때문.
@@ -1902,7 +1910,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122401;
+const APP_BUILD=2026122405;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -2656,7 +2664,7 @@ function activeStudentsForDate(c, dateStr){
   // 새 방식: 소속 기록이 있는 학생은 그날 소속(내신 기간이면 일반반은 잠시 멈춤)으로 정한다. 반 이동 기록을 거꾸로 따라가지 않는다
   const ds0=String(dateStr||''); const gov=new Set();
   if(ds0>=MB_SINCE){ const m=c._src||monthForDate(ds0);
-    list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(!st || !Array.isArray(st.cls)) return true; gov.add(n);
+    list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name,ds0); if(!st || !Array.isArray(st.cls)) return true; gov.add(n);
       return stuMbsOn(st,ds0).some(mb=>{ const x=mbClassIn(c.academy,m,mb); return x && (x._id===c._id || (!!x.gid && x.gid===c.gid)); }); });
     // 그날엔 이 반이었지만 지금은 옮겨 간 학생(반 카드 명단엔 없음)도 그날 출석부에는 넣는다
     (store.students||[]).forEach(st=>{ if(!st || st._deleted || st.academy!==c.academy || !Array.isArray(st.cls) || st.status==='퇴원') return;
@@ -2665,11 +2673,11 @@ function activeStudentsForDate(c, dateStr){
   const mvs=(store.classMoves||[]).filter(x=>x && !x.deleted && x.a===c.academy && x.date>String(dateStr||'') && (!c._src || c._src>=(x.month||'')) && (x.from===c.name||x.to===c.name))
     .sort((p,q)=>String(q.date).localeCompare(String(p.date)) || (q.updatedAt||0)-(p.updatedAt||0));
   // 되돌려 넣을 때, 그 날짜에 이미 퇴원한 학생은 넣지 않는다(예전엔 반 이동 기록만 보고 퇴원생을 옛 반 출석부에 다시 넣었다)
-  const outBy=n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(!st||st.status!=='퇴원') return false; const od=stuOutDate(st); return !od || !dateStr || String(dateStr)>=od; };
+  const outBy=n=>{ const st=matchStudentByRosterName(c.academy,n,c.name,dateStr); if(!st||st.status!=='퇴원') return false; const od=stuOutDate(st); return !od || !dateStr || String(dateStr)>=od; };
   mvs.forEach(x=>{ if(gov.has(x.name) || (ds0>=MB_SINCE && (store.students||[]).some(st=>st&&!st._deleted&&st.academy===c.academy&&st.nameKo===x.name&&Array.isArray(st.cls)))) return; if(x.to===c.name) list=list.filter(n=>n!==x.name); if(x.from===c.name && !list.includes(x.name) && !outBy(x.name)) list=list.concat([x.name]); });
   // 휴원 중인 학생은 휴원이 시작된 날부터 출석부·숙제 체크 명단에서 뺀다 (그 전 날짜 기록은 그대로 남는다)
   const ds=String(dateStr||'');
-  list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(st && st.startDate && ds && ds<st.startDate) return false; // 등원 시작일 전에는 명단에서 제외
+  list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name,ds); if(st && st.startDate && ds && ds<st.startDate) return false; // 등원 시작일 전에는 명단에서 제외
     if(st && st.endDate && ds && ds.slice(0,7)>String(st.endDate).slice(0,7)) return false; // 퇴원 예정일이 있는 달이 지나면 명단에서 제외
     if(!st||st.status!=='휴원') return true;
     if(st.returnDate && ds && ds>=st.returnDate) return true; // 복귀 예정일부터는 자동으로 다시 출석 명단에 포함
@@ -2679,7 +2687,7 @@ function activeStudentsForDate(c, dateStr){
 }
 // 학생 한 명을 날짜 기준으로 다른 반으로 옮긴다 (학생 명단·반 명단 갱신 + 이동 기록). month: 반영할 달
 function ttMoveStudent(a,name,fromCls,toCls,date,month){
-  const st=matchStudentByRosterName(a,name,fromCls)||findStudentRecord(a,name,fromCls); if(!st) return false;
+  const st=matchStudentByRosterName(a,name,fromCls,month,true); if(!st) return false; // 동명이인 중 누구인지 모르면 옮기지 않는다
   if(st.status==='퇴원') return false; // 퇴원한 학생은 반 명단에 이름이 남아 있어도 옮기지 않는다(옮기면 새 반에 다시 나타남)
   const sm=state.month; state.month=month||sm;
   try{ const old=fromCls||st.className||'';
@@ -2838,7 +2846,7 @@ function roSchoolKey(st){ const sc=String(st.school||'').trim().replace(/\s+/g,'
 // 예전 반 이름 끝의 A·B로 그 학생이 A반인지 B반인지 짐작한다(가장 최근 달 기준)
 function roGuessAB(st){ const a=st.academy; const ks=Object.keys(store.uploads||{}).filter(k=>k.slice(8)===a).sort().reverse();
   for(const k of ks){ for(const c of (store.uploads[k]||[])){ if(!c||c._deleted) continue; const m=String(c.name||'').match(/([AB])$/i); if(!m) continue;
-    if((c.students||[]).some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name)===st)) return m[1].toUpperCase(); } }
+    if((c.students||[]).some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name,k.slice(0,7))===st)) return m[1].toUpperCase(); } }
   return 'A'; }
 function roSchoolOpen(){
   if(!isAdminRole()) return; const a=academies().includes(state.ac)?state.ac:academies()[0], m0=effectiveCurrentMonth(), t=mbToday();
@@ -3020,8 +3028,10 @@ function toggleWordTestOn(a,m,id){
 function addStudentAction(a,m,id,studentName){
   const c=findClassById(a,m,id); if(!c) return;
   studentName=(studentName||'').trim(); if(!studentName) return;
+  let matches=store.students.filter(x=>x.academy===a && !x._deleted && x.nameKo===studentName);
+  if(matches.length>1){ const live=matches.filter(x=>x.status!=='퇴원'); const one=askSameName(live.length?live:matches); if(!one) return; matches=[one]; } // 동명이인이면 누구인지 고른다
+  if(matches.length===1 && isFutureMonth(m) && !c.examOnly && Array.isArray(matches[0].cls) && setClassFromMonth(matches[0], m, c.name)){ save(); render(true); return; }
   c.students=c.students||[]; c.students.push(studentName); c.count=c.students.length; c.updatedAt=Date.now();
-  const matches=store.students.filter(x=>x.academy===a && !x._deleted && x.nameKo===studentName);
   if(matches.length===1){
     matches[0].className=c.name; matches[0].updatedAt=Date.now(); // 명단에서 고른 학생이면 반 정보 자동 연결
   } else if(matches.length===0){
@@ -3035,6 +3045,7 @@ function addStudentAction(a,m,id,studentName){
 }
 function removeStudentAction(a,m,id,idx){
   const c=findClassById(a,m,id); if(!c||!c.students) return;
+  if(isFutureMonth(m) && !c.examOnly){ const st=matchStudentByRosterName(a,c.students[idx],c.name,m,true); if(st && Array.isArray(st.cls)) st.cls.filter(mb=>mb.k==='g' && mbInMonth(mb,m) && mbSameClass(mbClassIn(a,m,mb),c)).forEach(mb=>mbEnd(st,mb,m+'-01')); }
   c.students.splice(idx,1); c.count=c.students.length; c.updatedAt=Date.now();
   save(); render(true);
 }
@@ -3356,6 +3367,8 @@ function refreshMonthSel(){
 }
 refreshMonthSel();
 msel.onchange=()=>{state.month=msel.value; render();};
+let plainMonthKey=''; // 일반 선생님 화면을 이번 달로 맞춘 기준(로그인|기준 달) — refreshLoginSel
+document.getElementById('monthBack').onclick=()=>{ state.month=effectiveCurrentMonth(); render(); };
 
 /* ---------- 관리자: 선생님 전환(대신 보기·입력) ----------
    store.actBy = 원래 로그인(관리자·원장·실장 등). 전환하면 store.login 이 그 선생님으로 바뀌어
@@ -3410,13 +3423,17 @@ function refreshLoginSel(){
   if(lt){ dot.style.display='inline-block'; dot.style.background=lt.t.color; }
   else dot.style.display='none';
   updateSyncBadge();
-  // ④ 일반 선생님에게는 월 선택을 숨긴다 (상담 등은 이번 달 기준으로 자동). 실장은 관리자와 동급 권한이라
-  // 다음 달 자료를 미리 입력하는 등의 작업이 필요할 수 있으므로 실장 로그인에서는 월 선택을 계속 보여준다.
-  msel.style.display = (lt && !isMgr())? 'none':'';
-  // 일반 선생님은 월 선택 자체가 없으므로 매번 오늘 날짜의 달로 고정해도 문제없지만, 실장은 월 선택 드롭다운을 직접
-  // 조작할 수 있어야 하므로 여기서 매 렌더마다 강제로 되돌리면 안 된다 — 되돌리면 9월 등으로 바꿔도 렌더될 때마다
-  // 다시 이번 달로 슬쩍 돌아가버려서, 9월을 보며 고친 것처럼 보여도 실제로는 계속 이번 달 자료를 고치게 된다.
-  if(lt && !isMgr()) state.month = effectiveCurrentMonth(); // [수정] 선생님 로그인 때도 '자료 있는 가장 최근 달'이 아니라 실제 오늘 날짜의 달(관리자가 강제 지정했으면 그 달)을 기본으로 연다
+  // ④ [수정 2026-12-24] 일반 선생님도 월을 바꿔 볼 수 있다(예전엔 숨기고 매번 이번 달로 되돌렸다).
+  // 이번 달로 맞추는 건 로그인이 바뀌었을 때와 기준 달이 바뀌었을 때(달이 넘어감·관리자가 강제 지정) 한 번만 —
+  // 렌더마다 되돌리면 고른 달이 바로 풀려버린다. 관리자·실장은 예전처럼 건드리지 않는다.
+  const plain=!!(lt && !isMgr()), base=effectiveCurrentMonth();
+  if(plain){ const k=store.login+'|'+base; if(plainMonthKey!==k){ plainMonthKey=k; state.month=base; } }
+  else plainMonthKey='';
+  if(msel.value!==state.month) refreshMonthSel();
+  // 다른 달을 보는 채로 입력하지 않도록, 일반 선생님 화면엔 이번 달로 돌아가는 버튼을 보여준다
+  const back=document.getElementById('monthBack'), away=plain && state.month!==base;
+  msel.classList.toggle('away',away); back.style.display=away?'':'none';
+  if(away) back.textContent='↩ '+Number(base.slice(5))+'월로';
 }
 /* ---------- 구글 로그인: 구글 계정 이메일 ↔ [설정 → 선생님]에 등록한 구글 이메일로 선생님을 찾는다 ---------- */
 const DASH_GOOGLE_CLIENT_ID='4197840181-mncdclihclall3esgc4uofdn2mo7l14t.apps.googleusercontent.com';
@@ -4889,19 +4906,47 @@ function classNameCompatible(a, b){
   if(!pa.nums.length || !pb.nums.length) return false;
   return pa.nums.some(n=>pb.nums.includes(n));
 }
-function findStudentRecord(academy, nameKo, className){
-  // 같은 학원 안에 동명이인이 있을 수 있어(예: "이유주"가 두 명), 반 이름까지 같이 확인해 정확한 학생을 찾는다.
-  // 반 이름을 모르거나 그 반에 일치하는 학생이 없으면 첫 번째로 찾은 학생을 반환한다 (기존 동작 유지).
+// 동명이인 가리기: 그 반(className)·그 달(또는 날짜)에 이 학생이 맞는지를 소속 기록(st.cls)으로 점수를 매긴다.
+// 예전엔 '지금 반 칸(st.className)'만 봐서, 다음 달 반처럼 지금 반과 다른 반의 이름은 무조건 명단에서 먼저 나오는 동명이인으로 정해졌다
+// (2026-12-24: 1월 능동고1B의 이유주(Jane)가 이유주(Kayla)로 잡혀 Kayla가 능동고 반에 들어간 것처럼 보임)
+function sameNameScore(st, academy, className, when){
+  let n=0; const cls=Array.isArray(st.cls)?st.cls:[];
+  if(cls.length){
+    const ids=new Set(), now=new Set(), m=when.slice(0,7); // 반 이름은 달마다 바뀔 수 있어서 반 번호로 맞춘다
+    Object.keys(store.uploads||{}).forEach(k=>{ if(k.slice(8)===academy) (store.uploads[k]||[]).forEach(c=>{ if(c && !c._deleted && c.name===className) [c.gid,c._id].forEach(x=>{ if(x){ ids.add(x); if(k.slice(0,7)===m) now.add(x); } }); }); });
+    const use=now.size?now:ids; const hit=(mb,set)=>set.has(mb.g)||(!set.size && mb.n===className);
+    if(cls.some(mb=>hit(mb,use) && (when.length>7?mbOn(mb,when):mbInMonth(mb,m)))) n+=8;
+    else if(cls.some(mb=>hit(mb,ids))) n+=2;
+  }
+  if(st.className===className) n+=4; else if(classNameCompatible(st.className, className)) n+=1;
+  return n;
+}
+// 이름이 같은 후보들 가운데 그 반 학생을 고른다. 근거가 없으면 null(누구인지 모름)
+function pickSameName(cands, academy, className, when){
+  if(!className) return null;
+  const w=String(when||state.month||effectiveCurrentMonth());
+  const best=(list,cn,wh)=>{ let b=null,bs=0; list.forEach(x=>{ const n=sameNameScore(x,academy,cn,wh); if(n>bs){ b=x; bs=n; } }); return b; };
+  const hit=best(cands,className,w); if(hit) return hit;
+  // 소속 기록에 없는 옛 반: 같은 달 다른 반에 있는 게 확실한 동명이인을 빼고 한 명만 남으면 그 학생이다
+  const has=c=>(c.students||[]).some(n=>cands.some(x=>rosterNameMatchesStudent(n,x.nameKo,x.nameEn)));
+  const ks=Object.keys(store.uploads||{}).filter(k=>k.slice(8)===academy).sort((x,y)=>(y.slice(0,7)===w.slice(0,7))-(x.slice(0,7)===w.slice(0,7)));
+  for(const k of ks){ const arr=(store.uploads[k]||[]).filter(c=>c && !c._deleted && !c.examOnly); if(!arr.some(c=>c.name===className && has(c))) continue;
+    const taken=new Set(); arr.forEach(c=>{ if(c.name!==className && has(c)){ const o=best(cands,c.name,k.slice(0,7)); if(o) taken.add(o); } });
+    const left=cands.filter(x=>!taken.has(x)); if(left.length===1) return left[0]; }
+  return null;
+}
+function findStudentRecord(academy, nameKo, className, when, strict){
+  // 같은 학원 안에 동명이인이 있을 수 있어(예: "이유주"가 두 명), 반 이름과 달(when: '2027-01' 또는 날짜, 없으면 보고 있는 달)까지 확인해 정확한 학생을 찾는다.
+  // 끝까지 못 가리면 첫 번째 학생을 돌려주되, strict면 null — 소속·기록을 고치는 곳은 strict로 불러서 짐작으로 다른 학생을 고치지 않는다.
   const cands=store.students.filter(x=>x.academy===academy && !x._deleted && x.nameKo===nameKo);
   if(cands.length<=1) return cands[0]||null;
-  if(className){
-    const exact=cands.find(x=>x.className===className);
-    if(exact) return exact;
-    // 학생명단에 저장된 반 이름 표기가 실제 반 이름과 정확히 안 맞을 수 있어, 느슨하게 한 번 더 확인
-    const fuzzy=cands.find(x=>classNameCompatible(x.className, className));
-    if(fuzzy) return fuzzy;
-  }
-  return cands[0];
+  return pickSameName(cands, academy, className, when) || (strict?null:cands[0]);
+}
+// 이름만 적어서는 누구인지 모를 때(동명이인) 고르게 한다. 취소하면 null
+function askSameName(list){
+  if(list.length<2) return list[0]||null;
+  const v=prompt('같은 이름의 학생이 '+list.length+'명이에요. 번호를 적어 주세요.\n\n'+list.map((x,i)=>(i+1)+'. '+x.nameKo+(x.nameEn?' ('+x.nameEn+')':'')+' · '+(x.className||'반 없음')+(x.school?' · '+x.school:'')).join('\n'));
+  return list[Number(String(v||'').trim())-1]||null;
 }
 function studentDisplayName(academy, name, className){
   // 어디서든 "한국이름(영어이름)" 형식으로 통일해서 보여준다.
@@ -5223,6 +5268,7 @@ function ttFindClassOf(name,month){ for(const c of classesFor(month)){ if(!c._de
 function ttStuClassOf(a,name,month){ // 학생 명단에 적힌 지금 반을 먼저 쓴다(옛 반 명단에 이름이 남아 있으면 엉뚱한 반에서 옮기는 일이 있었음). 퇴원생은 건너뜀
   const recs=(store.students||[]).filter(x=>x&&!x._deleted&&x.academy===a&&x.nameKo===name);
   if(recs.length && recs.every(x=>x.status==='퇴원')) return null;
+  if(recs.filter(x=>x.status!=='퇴원').length>1) return null; // 동명이인은 이름만으로 누구를 옮길지 알 수 없어 건너뛴다(🧭 반 개편에서 옮긴다)
   const live=recs.find(x=>x.status!=='퇴원'&&x.className); if(live){ const c=classesFor(month).find(c=>!c._deleted&&!c.examOnly&&c.academy===a&&c.name===live.className); if(c) return c; }
   return ttFindClassOf(name,month); }
 function ttVerRosterApplyOnce(v,month,date){ let n=0; Object.entries(v.roster||{}).forEach(([k,to])=>{ const [a,name]=k.split('|'); const cur=ttStuClassOf(a,name,month); if(!cur||cur.academy!==a) return; const toName=to==='__none'?'':to; if(cur.name===toName) return; if(ttMoveStudent(a,name,cur.name,toName,date,month)) n++; }); return n; }
@@ -5377,7 +5423,9 @@ function rmRender(){
     <div style="font-size:.8rem;font-weight:700;margin:12px 0 4px">정해 둔 이동 <span style="color:var(--sub);font-weight:600">${cnt}명</span></div>
     <div style="max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.8rem">${Object.keys(planGroups).length?Object.entries(planGroups).map(([to,arr])=>`<div style="margin:3px 0"><b style="color:#6d28d9">${esc(lab(to))}</b> ← ${arr.map(x=>`<span style="display:inline-block;background:#f4f0ff;border-radius:999px;padding:1px 8px;margin:1px">${esc(x.nm)} <span style="color:var(--sub);font-size:.7rem">(${esc(x.from)})</span> <a href="#" data-rmx="${esc(x.nm)}" style="color:#c02b2b;text-decoration:none;font-weight:800">×</a></span>`).join('')}</div>`).join(''):'<span style="color:var(--sub)">아직 없어요.</span>'}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn primary" id="rmSave">저장</button></div></div>`;
-  const moveTo=(nms,to)=>{ nms.forEach(n=>{ if(to==='__clear') delete rmS.dest[key(n)]; else rmS.dest[key(n)]=to; }); if(to!=='__clear') nms.forEach(n=>rmS.sel.delete(n)); rmRender(); };
+  const moveTo=(nms,to)=>{ if(to!=='__clear'){ const dup=nms.filter(n=>(store.students||[]).filter(x=>x&&!x._deleted&&x.academy===a&&x.status!=='퇴원'&&x.nameKo===n).length>1);
+      if(dup.length){ alert(dup.join(', ')+' — 같은 이름의 학생이 두 명 이상이라 여기서는 옮길 수 없어요. [🧭 반 개편·내신반]에서 옮겨 주세요.'); nms=nms.filter(n=>!dup.includes(n)); } }
+    nms.forEach(n=>{ if(to==='__clear') delete rmS.dest[key(n)]; else rmS.dest[key(n)]=to; }); if(to!=='__clear') nms.forEach(n=>rmS.sel.delete(n)); rmRender(); };
   m.querySelector('#rmClose').onclick=()=>{ m.remove(); rmS=null; };
   const ac=m.querySelector('#rmAc'); if(ac) ac.onchange=()=>{ rmS.a=ac.value; rmS.src=''; rmS.sel=new Set(); rmRender(); };
   m.querySelector('#rmSrc').onchange=e=>{ rmS.src=e.target.value; rmS.sel=new Set(); rmRender(); };
@@ -6114,9 +6162,25 @@ function stuReturnDays(s){ if(s.status!=='휴원'||!s.returnDate) return null; r
 function stuReturnDue(s){ const d=stuReturnDays(s); return d!=null && d<=7; }
 function stuStatusSince(s){ const e=(s.sl||[]).slice().reverse().find(x=>x.s===s.status); return e&&e.d?e.d:''; } // 지금 상태가 된 날짜
 const stuMD=d=>d&&d.length>=10?(String(d).slice(2,4)+'.'+Number(d.slice(5,7))+'.'+Number(d.slice(8,10))):String(d||'');
+// 다음 달 이후 화면에서 반을 정하면 그 달 1일부터의 소속으로 적는다(지금 반은 그대로).
+// 예전엔 지금 반 칸을 바꿔서, 이번 달에 없는 반이면 도로 옛 반으로 돌아가고 있는 반이면 오늘부터 옮겨졌다
+function isFutureMonth(m){ return !!m && m>effectiveCurrentMonth(); }
+function setClassFromMonth(s, month, value){
+  const a=s.academy, arr=editArr(a, month), old=classNameInMonth(s, month), d=month+'-01';
+  const oldC=old?arr.find(c=>!c._deleted && !c.examOnly && c.name===old):null, newC=value?arr.find(c=>!c._deleted && !c.examOnly && c.name===value):null;
+  if(value && !newC) return false;
+  const i=oldC?(oldC.students||[]).findIndex(n=>rosterNameMatchesStudent(n,s.nameKo,s.nameEn) && matchStudentByRosterName(a,n,oldC.name,month)===s):-1;
+  const had=newC && (newC.students||[]).some(n=>rosterNameMatchesStudent(n,s.nameKo,s.nameEn) && matchStudentByRosterName(a,n,newC.name,month)===s);
+  if(oldC!==newC && i>=0){ oldC.students.splice(i,1); oldC.count=oldC.students.length; oldC.updatedAt=Date.now(); }
+  mbMove(s, old||'', newC, d);
+  if(newC && !had){ newC.students=(newC.students||[]).concat([s.nameKo]); newC.count=newC.students.length; newC.updatedAt=Date.now(); }
+  if(!s.className && value) s.className=value; // 아직 반이 없는 새 학생
+  s.updatedAt=Date.now(); return true;
+}
 function updateStudentField(id, field, value){
   const s=store.students.find(x=>x.id===id); if(!s) return;
   if(field==='className' && value) ensureClassInMonth(s.academy, value, state.month); // 이번 달 자료에 없는 반(지난달 반)을 골랐으면 이번 달에도 만든다
+  if(field==='className' && isFutureMonth(state.month) && Array.isArray(s.cls) && setClassFromMonth(s, state.month, value)){ save(); render(true); return; }
   if(field==='status') stuLogStatus(s,value);
   const oldClassName=s.className, oldNameKo=s.nameKo;
   const becameOut = field==='status' && value==='퇴원' && s.status!=='퇴원';
@@ -6167,15 +6231,17 @@ function classNameInMonth(s, month){
   // 이름이 같은 학생이 여러 명일 수 있어서(예: "이유주"가 PJ3에도, JB2에도 있는 경우), 이름만으로 아무 반이나 찾으면
   // 서로 다른 학생인데 같은 반으로 잘못 합쳐질 수 있다 — 그래서 먼저 "이 학생이 원래 배정돼있던 반"(s.className)부터
   // 확인해서, 그 반 명단에 이 학생 이름이 실제로 있으면 그대로 그 반을 정답으로 쓴다.
+  // 이름이 같아도 그 반의 그 이름이 다른 학생(동명이인)이면 내 반이 아니다
+  const mine=c=>(c.students||[]).some(sname=>{ if(!rosterNameMatchesStudent(sname, s.nameKo, s.nameEn)) return false; const r=matchStudentByRosterName(s.academy, sname, c.name, month); return !r || r.id===s.id; });
   if(s.className){
-    const own=monthClasses.find(c=>c.name===s.className && (c.students||[]).some(sname=>rosterNameMatchesStudent(sname, s.nameKo, s.nameEn)));
+    const own=monthClasses.find(c=>c.name===s.className && mine(c));
     if(own) return own.name;
     // 학생 명단에는 합반 표기("JB1,2")로 적혀 있고 실제 반 이름은 JB1·JB2로 나뉜 경우 — 같은 반으로 보고 그 반 명단에서 찾는다 (동명이인이 엉뚱한 반으로 묶이지 않게)
-    const own2=monthClasses.find(c=>classNameCompatible(s.className, c.name) && (c.students||[]).some(sname=>rosterNameMatchesStudent(sname, s.nameKo, s.nameEn)));
+    const own2=monthClasses.find(c=>classNameCompatible(s.className, c.name) && mine(c));
     if(own2) return own2.name;
   }
-  // 원래 반에서 못 찾으면(반을 옮긴 경우) 이름으로 다른 반들을 뒤진다 — 이때는 동명이인이 있으면 정확하지 않을 수 있다.
-  const cls=monthClasses.find(c=>(c.students||[]).some(sname=>rosterNameMatchesStudent(sname, s.nameKo, s.nameEn)));
+  // 원래 반에서 못 찾으면(반을 옮긴 경우) 이름으로 다른 반들을 뒤진다 (동명이인은 mine에서 걸러진다).
+  const cls=monthClasses.find(c=>mine(c));
   if(cls) return cls.name;
   // 그 달 반 자료 어디에도 아직 안 들어있으면(예: 방금 만든 학생이라 반·교재 쪽에 반영 전) 학생 쪽 필드를 그대로 보여준다
   return s.className||'';
@@ -6189,12 +6255,13 @@ function removeStudentFromActiveRosters(academy, nameKo, nameEn, student){
   // 동명이인(예: PJ3 이유주 / JB2 이유주)이 그 반 소속이면 그 반 명단의 이름은 다른 학생 것이므로 건드리지 않는다
   const ownedByOther=(c,sname)=>!!student && store.students.some(x=>x.id!==student.id && !x._deleted && x.academy===academy && (x.status||'재원')!=='퇴원'
     && rosterNameMatchesStudent(sname, x.nameKo, x.nameEn) && (x.className===c.name || classNameCompatible(x.className, c.name)));
+  const other=(c,sname,month)=>{ if(!student) return false; const r=matchStudentByRosterName(academy, sname, c.name, month); return r ? r.id!==student.id : ownedByOther(c, sname); };
   months.forEach(month=>{
     const arr=editArr(academy, month);
     arr.forEach(c=>{
       if(!c.students || !c.students.length) return;
       const before=c.students.length;
-      c.students=c.students.filter(sname=>!(rosterNameMatchesStudent(sname, nameKo, nameEn) && !ownedByOther(c, sname)));
+      c.students=c.students.filter(sname=>!(rosterNameMatchesStudent(sname, nameKo, nameEn) && !other(c, sname, month)));
       if(c.students.length!==before){ c.count=c.students.length; c.updatedAt=Date.now(); }
     });
   });
@@ -6315,7 +6382,8 @@ function bulkBumpGrade(className){
 }
 function linkSibling(id, siblingName){
   const s=store.students.find(x=>x.id===id); if(!s) return;
-  const sib=store.students.find(x=>x.id!==id && x.nameKo && x.nameKo.trim()===String(siblingName||'').trim());
+  const sibs=store.students.filter(x=>x.id!==id && !x._deleted && x.nameKo && x.nameKo.trim()===String(siblingName||'').trim());
+  const sib=askSameName(sibs); if(!sib && sibs.length>1) return;
   if(!sib){ alert('명단에서 그 이름의 학생을 찾을 수 없습니다.'); return; }
   // 삼형제 이상인 경우: 나 또는 상대가 이미 다른 형제자매와 연결되어 있으면, 그 그룹 전체를 서로 빠짐없이 연결해준다
   const groupIds=new Set([id, sib.id]);
@@ -7803,6 +7871,16 @@ function bkFindItem(a,name){ const n=bkNorm(name); if(!n) return null; const L=(
   const n2=bkNoYr(n); const c=L.filter(x=>bkItemNames(x).some(v=>bkNoYr(v)===n2)); return c.length===1?c[0]:null; }
 // 같은 재고 품목을 가리키는 이름들("고등 베이직"·"고등 베이직 (2023)")은 모두 재고 품목 이름 하나로 보여준다. 재고에 없으면 적힌 이름 그대로
 function bkCanon(a,name){ const it=bkFindItem(a,name); return it?it.name:String(name||'').trim(); }
+// 순서·연도 태그를 적어 두는 이름표 — 재고 품목이면 품목 id(이름을 바꿔도 유지), 아니면 교재 이름. 재고에 나중에 등록해도 이름으로 적어 둔 값을 이어서 쓴다
+function bkShelfKeys(a,name){ const it=bkFindItem(a,name); return (it?[a+'|'+it.id]:[]).concat([a+'|'+subjKey(bkNorm(it?it.name:name))]); }
+function bkShelfGet(f,a,name){ const M=(store.bookShelf||{})[f]||{}; const k=bkShelfKeys(a,name).find(x=>M[x]!=null); return k?M[k]:null; }
+function bkShelfSet(f,a,name,v){ const S=store.bookShelf=store.bookShelf||{}; (S[f]=S[f]||{})[bkShelfKeys(a,name)[0]]=v; }
+// 연도 태그 — 제본 교재는 제본 정보의 년도를 그대로 쓰고, 나머지는 bookShelf.y 에 적는다
+function bkBindOf(a,name){ const it=bkFindItem(a,name); return it&&it.sub==='제본'&&it.bind?it:null; }
+function bkYearOf(a,name){ const b=bkBindOf(a,name); const y=b?b.bind.year:bkShelfGet('y',a,name); return y&&y!=='-'?String(y):''; }
+function bkYearSet(a,name,y){ if(bkBindOf(a,name)) return; if(y||bkShelfGet('y',a,name)) bkShelfSet('y',a,name,y||'-'); }
+function bkYearOpts(cur){ const y0=+todayISO().slice(0,4), L=[y0-2,y0-1,y0,y0+1,y0+2].map(String); if(cur&&!L.includes(cur)) L.unshift(cur); return `<option value="">연도 없음</option>${L.map(y=>`<option value="${esc(y)}" ${y===cur?'selected':''}>${esc(y)}년</option>`).join('')}`; }
+function bkYearChip(y,name){ return y&&!String(name||'').includes(y)?` <span class="bkYr">${esc(y)}년</span>`:''; }
 function bkSim(a,b){ a=bkNorm(a); b=bkNorm(b); if(!a||!b) return 0; if(a===b) return 1; if(a.includes(b)||b.includes(a)) return .85;
   const bg=s=>{ const m=new Map(); for(let i=0;i<s.length-1;i++){ const g=s.slice(i,i+2); m.set(g,(m.get(g)||0)+1); } return m; };
   const A=bg(a), B=bg(b); let inter=0; A.forEach((n,g)=>{ inter+=Math.min(n,B.get(g)||0); }); const tot=Math.max(1,a.length-1+b.length-1); return 2*inter/tot; }
@@ -8035,6 +8113,17 @@ function bgBookGroups(list){
 const BG_CATS=[['wb','단어장'],['tp','시험책'],['gen','일반 교재']]; // 일반 교재(gen) 안에서 주문 교재(book) · 제본 교재(bind)로 한 번 더 나눈다
 const BG_KINDS=[['','전체'],['book','주문 교재'],['bind','제본 교재']];
 function bgCatHit(g,cat,kind){ return cat==='all'||(cat==='gen'?(g.cat==='book'||g.cat==='bind')&&(!kind||g.cat===kind):g.cat===cat); }
+// 사용자가 정한 순서(번호가 있는 책 먼저, 번호 순), 없으면 원래 순서. 다 준 교재는 원래 순서에서만 맨 아래로 간다
+function bgRank(g){ return Number(bkShelfGet('o',g.academy,g.name))||0; }
+function bgTabOf(g){ return g.cat==='book'||g.cat==='bind'?'gen':g.cat; }
+function bgIsEnd(g){ return !bgOptG(g)&&g.tgt<=g.done; }
+function bgSortShown(L){ const R=new Map(L.map(x=>[x[0],bgRank(x[0])])), any=[...R.values()].some(Boolean), T=BG_CATS.map(x=>x[0]);
+  return L.sort(([a],[b])=>{ const x=R.get(a), y=R.get(b); return (any?T.indexOf(bgTabOf(a))-T.indexOf(bgTabOf(b)):0) || (!x-!y) || x-y || bgIsEnd(a)-bgIsEnd(b); }); }
+// 보이는 목록에서 from 번째를 to 번째로 — 보이는 책들이 가진 번호끼리만 다시 나눠서, 다른 선생님 교재처럼 지금 안 보이는 책의 순서는 그대로 둔다
+function bgReorder(L,from,to){
+  if(from===to||!L[from]||!L[to]) return false;
+  let mx=Math.max(0,...Object.values((store.bookShelf||{}).o||{}).map(Number)); const no=L.map(g=>bgRank(g)||++mx); for(let i=1;i<no.length;i++) no[i]=Math.max(no[i],no[i-1]+1);
+  const N=L.slice(); N.splice(to,0,N.splice(from,1)[0]); N.forEach((g,i)=>{ if(bgRank(g)!==no[i]) bkShelfSet('o',g.academy,g.name,no[i]); }); return true; }
 function bgOptG(g){ return g.rows.every(r=>r.opt); } // 단어장·시험지 — 필요한 학생만 받으므로 "남음"으로 세지 않는다
 function bgGroupCat(g){ const k=g.rows[0].col.key; if(k.startsWith('wb:')) return 'wb'; if(k.startsWith('tp:')) return 'tp';
   const it=bkFindItem(g.academy,g.name); if(it) return it.cat==='단어장'?'wb':it.cat==='시험책'?'tp':(it.sub==='제본'?'bind':'book');
@@ -8099,11 +8188,14 @@ function bgStockOnlyGroups(G){
   return out.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
 }
 // 이 교재와 이름이 같은 RC노트(재고 품목) — "Reading Vista 1_다락원" ↔ "RC노트_Reading Vista 1". 끝의 출판사(_다락원)와 띄어쓰기는 무시한다
-const BG_NOTE_RE=/rc노트[_\-:·]*/;
+// 새 이름 "2027 중등 RC노트 Reading Vista 1"도, 예전 이름(다른 이름으로 남아 있음)도 앞부분을 떼고 비교한다. 여러 해 것이 있으면 가장 최근 것
+const BG_NOTE_RE=/^.*rc노트[_\-:·]*/;
 function bgNoteFor(a,name){
   const it0=bkFindItem(a,name), names=[bkNorm(name)].concat(it0?bkItemNames(it0):[]).filter(Boolean); if(!names.length||names.some(n=>BG_NOTE_RE.test(n))) return null;
   const cut=n=>n.replace(/_[^_]*$/,''), same=(x,y)=>!!x&&!!y&&(x===y||cut(x)===y||x===cut(y));
-  return (store.bookStock||[]).find(it=>!it._deleted&&it.academy===a&&bkItemNames(it).some(n=>BG_NOTE_RE.test(n)&&names.some(m=>same(m,n.replace(BG_NOTE_RE,'').replace(/[_\-:·]+$/,'')))))||null;
+  const cand=it=>[it.bind&&it.bind.kind==='RC노트'?bkNorm(it.bind.what):''].concat(bkItemNames(it).filter(n=>BG_NOTE_RE.test(n)).map(n=>n.replace(BG_NOTE_RE,'').replace(/[_\-:·]+$|개정$/,'')));
+  const at=it=>[(it.bind||{}).year||'',(it.bind||{}).rev?1:0,it.createdAt||0];
+  return (store.bookStock||[]).filter(it=>!it._deleted&&it.academy===a&&cand(it).some(c=>names.some(m=>same(m,c)))).sort((x,y)=>{ const p=at(x), q=at(y); return String(q[0]).localeCompare(String(p[0]))||q[1]-p[1]||q[2]-p[2]; })[0]||null;
 }
 function bgNoteCol(c,note){ return bgColsFor(c).find(x=>!/^(wb|tp):/.test(x.key)&&bkFindItem(c.academy,x.book)===note)||null; } // 그 반의 RC노트 배부 칸
 function bgNoteOn(sel,note){ const v=(state.bgNote||{})[sel.key]; return v==null?sel.rows.some(r=>bgNoteCol(r.c,note)):v; } // 직접 고르기 전에는, 이미 RC노트를 나눠주는 반이 있으면 켜 둔다
@@ -8118,7 +8210,7 @@ function bgNoteSet(r,note,stus,on,dt){
 }
 function renderBookGiveByBook(list){
   const lt=loginTeacher(); const G=bgBookGroups(list).concat(bgStockOnlyGroups(bgBookGroups(list))); window.__bgb=G;
-  const q=bkNorm(state.bgbQ||''); const sel=G.find(g=>g.key===state.bgBook)||null; const cat=state.bgCat||'', kind=cat==='gen'?(state.bgKind||''):'', subj=state.bgSubj||'';
+  const q=bkNorm(state.bgbQ||''); const sel=G.find(g=>g.key===state.bgBook)||null; const cat=state.bgCat||'', kind=cat==='gen'?(state.bgKind||''):'', subj=state.bgSubj||'', admin=isAdminRole();
   const nb=bgNoBookCount(list);
   if(!G.length) return '<div class="bgxEmpty">배부할 교재가 없어요. [반별 보기 · 교재 정하기]에서 반마다 교재명을 먼저 적어주세요.</div>';
   // ① 종류 → 과목 → 교재. 검색어가 있으면 종류와 상관없이 전체에서 찾는다
@@ -8132,19 +8224,24 @@ function renderBookGiveByBook(list){
   if(!q&&cat==='gen') h+=`<div class="bgxBar"><b>종류</b><div class="bgxChips">${BG_KINDS.map(([k,l])=>`<button class="chip ${kind===k?'on':''}" data-bgbkind="${k}" style="padding:4px 11px;font-size:.78rem">${l} <small>${G.filter(g=>bgCatHit(g,'gen',k)).length}</small></button>`).join('')}</div></div>`;
   const subjList=(cat==='gen'||cat==='all')?(()=>{ const cnt=new Map(); G.filter(inCat).forEach(g=>g.subs.forEach(x=>cnt.set(x,(cnt.get(x)||0)+1))); return [...cnt.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).map(x=>x[0]); })():[];
   if(!q&&subjList.length>1) h+=`<div class="bgxBar"><b>과목</b><div class="bgxChips">${[''].concat(subjList).map(x=>`<button class="chip ${subj===x?'on':''}" data-bgbsubj="${esc(x)}" style="padding:4px 11px;font-size:.78rem">${x?esc(x):'전체'}</button>`).join('')}</div></div>`;
-  const shown=G.map((g,i)=>[g,i]).filter(([g])=>q?bkNorm(g.name).includes(q):(cat&&inCat(g)&&(!subj||g.subs.includes(subj))));
-  const isEnd=g=>!bgOptG(g)&&g.tgt<=g.done; shown.sort((a,b)=>isEnd(a[0])-isEnd(b[0])); // 다 준 교재는 맨 아래
-  const row=([g,i])=>{ const it=bkFindItem(g.academy,g.name), st=it?bkCalc(it).stock:null, opt=bgOptG(g), end=isEnd(g);
-    return `<tr data-bgbk="${i}" class="${sel&&sel.key===g.key?'on':end?'end':''}"><td><button class="bgxName">${esc(g.name)}</button></td><td>${opt?bgGotList(g,list).length+'명 받음':end?'다 줌':`<b>${g.tgt-g.done}명 남음</b>`}</td><td>${st==null?'<span title="재고 품목 이름과 달라요">-</span>':st}</td></tr>`; };
-  const listH=(!cat&&!q)?'<div class="bgxEmpty">위에서 교재 종류를 고르세요</div>':shown.length?`<table class="bgxT"><thead><tr><th>교재</th><th>배부</th><th>재고</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>`:'<div class="bgxEmpty">해당하는 교재가 없어요</div>';
+  const Y=new Map(G.map(g=>[g,bkYearOf(g.academy,g.name)])), years=(cat==='gen'||cat==='all')?[...new Set(G.filter(inCat).map(g=>Y.get(g)).filter(Boolean))].sort().reverse():[], yr=years.includes(state.bgYear)?state.bgYear:'';
+  if(!q&&years.length) h+=`<div class="bgxBar"><b>연도</b><div class="bgxChips">${[''].concat(years).map(x=>`<button class="chip ${yr===x?'on':''}" data-bgbyear="${esc(x)}" style="padding:4px 11px;font-size:.78rem">${x?esc(x)+'년':'전체'}</button>`).join('')}</div></div>`;
+  const shown=bgSortShown(G.map((g,i)=>[g,i]).filter(([g])=>q?bkNorm(g.name).includes(q):(cat&&inCat(g)&&(!subj||g.subs.includes(subj))&&(!yr||Y.get(g)===yr))));
+  const canOrd=admin&&!q&&cat&&cat!=='all'&&shown.length>1, ord=canOrd&&!!state.bgOrd; window.__bgOrdL=shown.map(x=>x[0]);
+  const row=([g,i])=>{ const it=bkFindItem(g.academy,g.name), st=it?bkCalc(it).stock:null, opt=bgOptG(g), end=bgIsEnd(g);
+    return `<tr data-bgbk="${i}" class="${sel&&sel.key===g.key?'on':end?'end':''}"><td><button class="bgxName">${esc(g.name)}</button>${bkYearChip(Y.get(g),g.name)}</td><td>${opt?bgGotList(g,list).length+'명 받음':end?'다 줌':`<b>${g.tgt-g.done}명 남음</b>`}</td><td>${st==null?'<span title="재고 품목 이름과 달라요">-</span>':st}</td></tr>`; };
+  const ordRow=([g],i)=>`<tr data-bgord="${i}" draggable="true"><td><span class="bgxGrip" aria-hidden="true">⠿</span><b>${esc(g.name)}</b>${bkYearChip(Y.get(g),g.name)}</td><td><button class="btn small" data-bgmv="${i}|0" aria-label="${esc(g.name)} 맨 위로" ${i?'':'disabled'}>맨 위</button> <button class="btn small" data-bgmv="${i}|${i-1}" aria-label="${esc(g.name)} 위로" ${i?'':'disabled'}>▲</button> <button class="btn small" data-bgmv="${i}|${i+1}" aria-label="${esc(g.name)} 아래로" ${i<shown.length-1?'':'disabled'}>▼</button></td></tr>`;
+  const ordTop=!canOrd?'':ord?`<div class="bgxTop"><span>끌어서 옮기거나 버튼을 누르세요. 모든 선생님에게 같은 순서로 보여요.</span><span style="white-space:nowrap">${shown.some(x=>bgRank(x[0]))?'<button class="btn small" id="bgOrdReset">기본 순서로</button> ':''}<button class="btn small" id="bgOrdBtn" style="background:var(--pri);border-color:var(--pri);color:#fff">완료</button></span></div>`:'<div class="bgxTop"><button class="btn small" id="bgOrdBtn">순서 바꾸기</button></div>';
+  const listH=ord?ordTop+`<table class="bgxT"><tbody>${shown.map(ordRow).join('')}</tbody></table>`:(!cat&&!q)?'<div class="bgxEmpty">위에서 교재 종류를 고르세요</div>':shown.length?ordTop+`<table class="bgxT"><thead><tr><th>교재</th><th>배부</th><th>재고</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>`:'<div class="bgxEmpty">해당하는 교재가 없어요</div>';
   // ② 고른 교재를 받을 학생
   let pane='<div class="bgxEmpty">교재를 고르거나 바코드를 찍으면 여기에서 나눠줄 수 있어요</div>';
   if(sel){
     const it=bkFindItem(sel.academy,sel.name), st=it?bkCalc(it).stock:null, opt=bgOptG(sel), left=opt?0:sel.tgt-sel.done;
     const nx=g=>!opt && !bgOptG(g) && g.key!==sel.key && g.tgt>g.done; const sameF=g=>(!cat||inCat(g))&&(!subj||g.subs.includes(subj));
-    let nextI=G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
+    const nxS=shown.find(([g])=>nx(g)&&sameF(g)); let nextI=nxS?nxS[1]:G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
     const note=opt?null:bgNoteFor(sel.academy,sel.name), noteOn=!!note&&bgNoteOn(sel,note), noteSt=note?bkCalc(note).stock:0;
-    pane=`<div class="bgxHd"><b>${esc(sel.name)}</b><span>${opt?'':`${sel.done}/${sel.tgt}명 받음 · `}${st==null?'재고 품목 없음':'재고 '+st+'권'}${st!=null&&st<left?' (남은 학생보다 적음)':''}</span></div>${it?(bkBindChip(it)?`<div class="bgxIn" style="padding:8px 16px">${bkBindChip(it)}</div>`:''):`<div class="bgxIn" style="padding:8px 16px">${bkLinkHTML(sel.academy,sel.name)}</div>`}`
+    const gen=sel.cat==='book'||sel.cat==='bind', yCur=bkYearOf(sel.academy,sel.name);
+    pane=`<div class="bgxHd"><b>${esc(sel.name)}</b>${gen&&admin&&!bkBindOf(sel.academy,sel.name)?`<select id="bgYear" aria-label="연도 태그" style="padding:4px 8px;font-size:.8rem;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)">${bkYearOpts(yCur)}</select>`:bkYearChip(yCur,sel.name)}<span>${opt?'':`${sel.done}/${sel.tgt}명 받음 · `}${st==null?'재고 품목 없음':'재고 '+st+'권'}${st!=null&&st<left?' (남은 학생보다 적음)':''}</span></div>${it?(bkBindChip(it)?`<div class="bgxIn" style="padding:8px 16px">${bkBindChip(it)}</div>`:''):`<div class="bgxIn" style="padding:8px 16px">${bkLinkHTML(sel.academy,sel.name)}</div>`}`
       +(note?`<div class="bgxIn" style="padding:10px 16px"><label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;cursor:pointer;font-size:.88rem"><input type="checkbox" id="bgbNote" ${noteOn?'checked':''}><b>${esc(note.name)}</b> 같이 주기 <span style="margin-left:auto;color:var(--sub);font-size:.84rem">재고 ${noteSt}권</span></label></div>`:'')
       +bgPickHTML(sel,list,note,noteOn)
       +(nextI>=0?`<div class="bgxIn" style="text-align:right"><button class="btn small" data-bgbk="${nextI}">다음 교재: ${esc(G[nextI].name)}</button></div>`:'');
@@ -8158,8 +8255,17 @@ function bindBookGiveByBook(v,list){
   const mo=v.querySelector('#bgMyOnly'); if(mo) mo.onchange=()=>{ state.myOnly=mo.checked; render(true); };
   const bd=v.querySelector('#bgDate'); if(bd) bd.onchange=()=>{ state.bgDate=bd.value||''; };
   v.querySelectorAll('[data-bgbk]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.bgbk]; if(!g) return; state.bgBook=g.key; state.bgbStu=''; render(true); setTimeout(()=>{ const p=v.querySelector('#bgbStu'); if(p&&innerWidth<=900) p.closest('.bgxPane').scrollIntoView({behavior:'smooth',block:'start'}); if(p&&p.id&&matchMedia('(pointer:fine)').matches) p.focus({preventScroll:true}); },30); });
-  v.querySelectorAll('[data-bgbcat]').forEach(b=>b.onclick=()=>{ state.bgCat=b.dataset.bgbcat; state.bgKind=''; state.bgSubj=''; state.bgbQ=''; render(true); });
+  v.querySelectorAll('[data-bgbcat]').forEach(b=>b.onclick=()=>{ state.bgCat=b.dataset.bgbcat; state.bgOrd=false; state.bgYear=''; state.bgKind=''; state.bgSubj=''; state.bgbQ=''; render(true); });
   v.querySelectorAll('[data-bgbkind]').forEach(b=>b.onclick=()=>{ state.bgKind=b.dataset.bgbkind; state.bgSubj=''; render(true); });
+  v.querySelectorAll('[data-bgbyear]').forEach(b=>b.onclick=()=>{ state.bgYear=b.dataset.bgbyear; render(true); });
+  const ys=v.querySelector('#bgYear'); if(ys&&sel) ys.onchange=()=>{ bkYearSet(sel.academy,sel.name,ys.value); if(state.bgYear&&state.bgYear!==ys.value) state.bgYear=''; save(); toast(ys.value?ys.value+'년 태그를 달았어요':'연도 태그를 뺐어요'); render(true); };
+  const ob=v.querySelector('#bgOrdBtn'); if(ob) ob.onclick=()=>{ state.bgOrd=!state.bgOrd; render(true); };
+  const oL=window.__bgOrdL||[], mv=(i,j)=>{ if(bgReorder(oL,i,j)){ save(); render(true); } };
+  const or=v.querySelector('#bgOrdReset'); if(or) or.onclick=()=>{ if(!confirm('이 목록의 순서를 기본으로 되돌릴까요?')) return; oL.forEach(g=>{ if(bgRank(g)) bkShelfSet('o',g.academy,g.name,0); }); save(); render(true); };
+  v.querySelectorAll('[data-bgmv]').forEach(b=>b.onclick=()=>{ const [i,j]=b.dataset.bgmv.split('|').map(Number); mv(i,j); });
+  { let from=-1; const R=[...v.querySelectorAll('[data-bgord]')], clr=()=>R.forEach(x=>x.classList.remove('ovUp','ovDn'));
+    R.forEach((x,i)=>{ x.ondragstart=e=>{ from=i; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',String(i)); }; x.ondragend=()=>{ from=-1; clr(); };
+      x.ondragover=e=>{ if(from<0) return; e.preventDefault(); clr(); if(i!==from) x.classList.add(i>from?'ovDn':'ovUp'); }; x.ondrop=e=>{ e.preventDefault(); const f=from; from=-1; clr(); if(f>=0) mv(f,i); }; }); }
   v.querySelectorAll('[data-bgbsubj]').forEach(b=>b.onclick=()=>{ state.bgSubj=b.dataset.bgbsubj; render(true); });
   const qi=v.querySelector('#bgbQ'); if(qi){ qi.oninput=()=>{ state.bgbQ=qi.value; clearTimeout(window.__bgbT); window.__bgbT=setTimeout(()=>{ render(true); const n=document.getElementById('bgbQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }; }
   if(sel){
@@ -8189,7 +8295,7 @@ function bindBookGiveByBook(v,list){
   const pick=raw=>{ const it=bcFind(raw); if(!it){ bcBeep(false); toast('등록 안 된 바코드예요 — 교재 › 재고 › 📷 바코드 스캔에서 먼저 품목에 연결해주세요'); return; }
     const ns=bkItemNames(it); const i=G.findIndex(g=>g.academy===it.academy && ns.includes(bkNorm(g.name)));
     if(i<0){ bcBeep(false); toast('"'+it.name+'" 을(를) 받을 반이 없어요 (반별 보기에서 교재명을 확인해주세요)'); return; }
-    bcBeep(true); bgbStopCam(); state.bgBook=G[i].key; state.bgbStu=''; state.bgCat=G[i].cat==='wb'||G[i].cat==='tp'?G[i].cat:'gen'; state.bgKind=''; state.bgSubj=''; state.bgbQ=''; render(true); };
+    bcBeep(true); bgbStopCam(); state.bgBook=G[i].key; state.bgbStu=''; state.bgCat=G[i].cat==='wb'||G[i].cat==='tp'?G[i].cat:'gen'; state.bgKind=''; state.bgSubj=''; state.bgYear=''; state.bgOrd=false; state.bgbQ=''; render(true); };
   const bi=v.querySelector('#bgbBC'); if(bi) bi.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const x=bi.value.trim(); bi.value=''; if(x) pick(x); } };
   const cb=v.querySelector('#bgbCam'); if(cb) cb.onclick=async()=>{ if(window.__bgbCam){ bgbStopCam(); return; }
     try{ if(!window.isSecureContext) throw new Error('카메라는 https 주소에서만 쓸 수 있어요'); await bcLoadZxing(); v.querySelector('#bgbCamBox').style.display='block'; cb.textContent='카메라 끄기';
@@ -8209,10 +8315,10 @@ function bkBindFilterHTML(CF, all){ if(CF!=='제본') return '';
   const years=[...new Set(bs.map(b=>b.year).filter(Boolean))].sort().reverse();
   const grades=BIND_GRADES.filter(g=>bs.some(b=>b.grade===g));
   const row=(lab,key,vals,fmt)=>'<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><b style="font-size:.74rem;color:var(--sub);min-width:34px">'+lab+'</b>'+[['all','전체']].concat(vals.map(v=>[v,fmt?fmt(v):v])).map(([v,l])=>'<button class="chip '+((state[key]||'all')===v?'on':'')+'" data-bkbf="'+key+'|'+esc(v)+'" style="font-size:.76rem;padding:3px 10px">'+esc(l)+'</button>').join('')+'</div>';
-  const noInfo=all.filter(it=>it.cat==='교재'&&it.sub==='제본'&&!it.bind).length;
+  const noInfo=all.filter(it=>it.cat==='교재'&&it.sub==='제본'&&bkBindMiss(it.bind).length).length;
   return '<div style="display:flex;flex-direction:column;gap:5px;background:#f8f9fc;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:-4px 0 10px">'+
-    row('종류','bkBK',BIND_KINDS)+(years.length?row('년도','bkBY',years,v=>v+'년'):'')+(grades.length?row('학년','bkBG',grades):'')+
-    (noInfo?'<div style="font-size:.72rem;color:#b45309">⚠ 제본 정보(종류·년도·학년 등)가 비어 있는 품목 '+noInfo+'개 — ✎ 수정에서 넣어주세요</div>':'')+'</div>'; }
+    row('종류','bkBK',BIND_KINDS,bkKindLabel)+(years.length?row('년도','bkBY',years,v=>v+'년'):'')+(grades.length?row('학년','bkBG',grades):'')+
+    (noInfo?'<div style="font-size:.72rem;color:#b45309">⚠ 제본 정보(년도·학년·종류·내용)가 다 안 적힌 품목 '+noInfo+'개 — ✎ 수정에서 넣어주세요</div>':'')+'</div>'; }
 // 🏷 재고 표 과목 태그 보기 — 분류 칩 아래에서 RC·GR 같은 과목 태그로 한 번 더 나눠 본다(state.bkTag · '-'=과목 없음)
 function bkTagSel(items){ const t=state.bkTag||'all'; if(t==='all') return 'all'; if(t==='-') return items.some(it=>!(it.tags||[]).length)?t:'all'; return items.some(it=>(it.tags||[]).includes(t))?t:'all'; }
 function bkTagFilterOk(it,T){ if(!T||T==='all') return true; const tg=it.tags||[]; return T==='-'?!tg.length:tg.includes(T); }
@@ -8222,9 +8328,11 @@ function bkTagFilterHTML(items,T){ const cnt={}; let none=0; items.forEach(it=>{
   return '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;background:#f5f8ff;border:1px solid #d8e2fb;border-radius:10px;padding:7px 10px;margin:-4px 0 10px"><b style="font-size:.74rem;color:#2f4fb5;min-width:34px">🏷 과목</b>'+
     opts.map(([v,l,n])=>'<button class="chip '+(T===v?'on':'')+'" data-bktag="'+esc(v)+'" style="font-size:.76rem;padding:3px 10px">'+esc(l)+' <span style="opacity:.65">'+n+'</span></button>').join('')+'</div>'; }
 function bkCatMatch(it,f){ if(!f||f==='all') return true; if(f==='제본'||f==='주문') return it.cat==='교재'&&it.sub===f; return it.cat===f; }
-// 🖨 제본 교재 세부 정보 — 종류(RC노트/내신 제본) · 년도 · 출판사 · 학년 · 학기 · 중간/기말 (it.bind 에 저장)
-const BIND_KINDS=['RC노트','내신 제본'];
-const BIND_GRADES=['초3','초4','초5','초6','중1','중2','중3','고1','고2','고3'];
+// 🖨 제본 교재 이름 규칙: 년도 · 학년 · 종류 · 내용 (it.bind 에 저장하고 품목명은 이 정보로만 만든다)
+//   내신 → "2027 중2 내신 능률 1학기 중간" / RC노트 → "2027 중등 RC노트 Reading Vista 1" / 자체 → "2027 중1 자체 문법 기초" / 같은 해에 내용을 고친 것만 끝에 "개정"
+const BIND_KINDS=['내신 제본','RC노트','자체']; // '내신 제본'은 예전부터 저장해 온 값이라 그대로 두고 화면에만 "내신"으로 보여준다
+function bkKindLabel(k){ return !k||k==='내신 제본'?'내신':k; }
+const BIND_GRADES=['초등','초3','초4','초5','초6','중등','중1','중2','중3','고등','고1','고2','고3']; // 초등·중등·고등은 여러 학년이 같이 쓰는 책
 const BIND_PUBS=['능률','동아','천재','비상','YBM','미래엔','지학사','금성','다락원','교학사','해냄','씨마스','EBS'];
 function bkBindDefaults(){ // 지금 시기에 준비할 시험 기준: 3~4월 1학기 중간 · 5~6월 1학기 기말 · 7~9월 2학기 중간 · 10~11월 2학기 기말 · 12~2월 다음 1학기 중간
   const d=todayISO(); const y=+d.slice(0,4), m=+d.slice(5,7);
@@ -8233,10 +8341,19 @@ function bkBindDefaults(){ // 지금 시기에 준비할 시험 기준: 3~4월 1
 }
 // 학기·시험(중간/기말)은 내신 제본에만 쓴다 — RC노트 같은 다른 종류는 학기 구분이 없다
 function bkBindIsNaesin(b){ return ((b&&b.kind)||'내신 제본')==='내신 제본'; }
-function bkBindName(b){ if(!b) return ''; const N=bkBindIsNaesin(b); return [b.year, b.pub, b.grade, N&&b.sem?b.sem+'학기':'', N?b.exam:'', b.kind||'내신 제본'].filter(Boolean).join(' '); }
-function bkBindChip(it){ const b=it&&it.sub==='제본'&&it.bind; if(!b) return '';
-  const col=b.kind==='RC노트'?'#0e7490':'#7c3aed';
-  return '<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;font-weight:600">'+[b.kind,b.year&&b.year+'년',b.pub,b.grade,bkBindIsNaesin(b)&&b.sem&&b.sem+'학기',bkBindIsNaesin(b)&&b.exam].filter(Boolean).map((x,i)=>'<span style="font-size:.68rem;border-radius:5px;padding:1px 6px;'+(i===0?'background:'+col+';color:#fff':'background:#f1f2f6;color:#4b5468')+'">'+esc(x)+'</span>').join('')+'</div>'; }
+function bkBindHasGrade(b){ return (b&&b.kind)!=='RC노트'; } // RC노트는 학년을 적지 않는다
+function bkBindName(b){ if(!b) return ''; const N=bkBindIsNaesin(b); return [b.year, bkBindHasGrade(b)?b.grade:'', bkKindLabel(b.kind)].concat(N?[b.pub, b.sem?b.sem+'학기':'', b.exam]:[b.what], b.rev?'개정':'').filter(Boolean).join(' '); }
+function bkBindMiss(b){ b=b||{}; const N=bkBindIsNaesin(b); return [[b.year,'년도'],[!bkBindHasGrade(b)||b.grade,'학년'],[b.kind,'종류']].concat(N?[[b.pub,'출판사'],[b.sem,'학기']]:[[b.what,b.kind==='RC노트'?'원래 교재 이름':'내용']]).filter(x=>!x[0]).map(x=>x[1]); }
+function bkBindWhat(name){ const m=/rc\s*노트[\s_\-:·]*(.+)$/i.exec(String(name||'')); return m?m[1].replace(/\s+개정$/,'').trim():''; } // 예전 이름 "RC노트_Reading Vista 1"에서 원래 교재 이름만
+// 제본 정보 칸에 처음 채울 값 — 아직 안 적은 칸은 지금 품목명에서 짐작한다
+function bkBindFill(it){ const w=bkBindWhat(it&&it.name), b=(it&&it.bind)||(w?{kind:'RC노트'}:{}); return b.what||!w?b:Object.assign({},b,{what:w}); }
+// 저장 전 확인: 빈 칸이 있거나 같은 제본이 이미 있으면 알려주고 막는다
+function bkBindBad(a,b,exceptId){ const m=bkBindMiss(b); if(m.length){ toast('제본 교재는 빈 칸 없이 적어야 해요. 아직 안 적은 칸: '+m.join(', ')); return true; }
+  const n=bkNorm(bkBindName(b)); if((store.bookStock||[]).some(x=>!x._deleted&&x.id!==exceptId&&x.academy===a&&bkItemNames(x).includes(n))){ toast('같은 제본이 이미 있어요. 더 뽑은 거면 그 품목에서 [＋입고]로 권수만 넣고, 내용을 고쳤으면 [개정판]을 체크하세요'); return true; }
+  return false; }
+function bkBindChip(it){ const b=it&&it.sub==='제본'&&it.bind; if(!b||bkBindName(b)===it.name) return ''; // 규칙대로 지은 이름에는 이미 다 들어 있다
+  const N=bkBindIsNaesin(b);
+  return '<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;font-weight:600">'+[bkKindLabel(b.kind),b.year&&b.year+'년',bkBindHasGrade(b)&&b.grade,N&&b.pub,N&&b.sem&&b.sem+'학기',N&&b.exam].filter(Boolean).map(x=>'<span class="bkYr">'+esc(x)+'</span>').join('')+'</div>'; }
 function bkBindBoxHTML(show,b){
   b=Object.assign(bkBindDefaults(), b||{});
   const y0=+todayISO().slice(0,4); const years=[]; for(let y=y0-1;y<=y0+2;y++) years.push(String(y)); if(b.year && !years.includes(b.year)) years.unshift(b.year);
@@ -8245,35 +8362,40 @@ function bkBindBoxHTML(show,b){
   const S=BK_INP;
   return '<div id="bkBindBox" style="display:'+(show?'flex':'none')+';flex-direction:column;gap:8px;background:#f6f7fb;border:1px solid var(--line);border-radius:10px;padding:10px">'+
     '<b style="font-size:.82rem">🖨 제본 교재 정보</b>'+
-    '<label>종류<select id="bkBK" style="'+S+'">'+o(BIND_KINDS,b.kind)+'</select></label>'+
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
       '<label>년도<select id="bkBY" style="'+S+'">'+o(years,b.year,v=>v+'년')+'</select></label>'+
-      '<label>출판사<input id="bkBP" list="bkPubList" value="'+esc(b.pub||'')+'" placeholder="고르거나 직접 입력" style="'+S+'"><datalist id="bkPubList">'+pubs.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist></label>'+
-      '<label>학년<select id="bkBG" style="'+S+'"><option value="">선택</option>'+o(BIND_GRADES,b.grade)+'</select></label>'+
-      '<label id="bkBSL" style="display:'+(bkBindIsNaesin(b)?'block':'none')+'">학기<select id="bkBS" style="'+S+'">'+o(['1','2'],b.sem,v=>v+'학기')+'</select></label>'+
-      '<label id="bkBEL" style="grid-column:1/-1;display:'+(bkBindIsNaesin(b)?'block':'none')+'">시험<select id="bkBE" style="'+S+'">'+o(['중간','기말'],b.exam,v=>v+'고사')+'<option value="" '+(b.exam===''?'selected':'')+'>해당 없음</option></select></label>'+
+      '<label data-bkgr>학년<select id="bkBG" style="'+S+'"><option value="">선택</option>'+o(BIND_GRADES,b.grade)+'</select></label>'+
+      '<label style="grid-column:1/-1">종류<select id="bkBK" style="'+S+'">'+o(BIND_KINDS,b.kind,bkKindLabel)+'</select></label>'+
+      '<label data-bknae style="grid-column:1/-1">출판사<input id="bkBP" list="bkPubList" value="'+esc(b.pub||'')+'" placeholder="고르거나 직접 입력" style="'+S+'"><datalist id="bkPubList">'+pubs.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist></label>'+
+      '<label data-bknae>학기<select id="bkBS" style="'+S+'">'+o(['1','2'],b.sem,v=>v+'학기')+'</select></label>'+
+      '<label data-bknae>시험<select id="bkBE" style="'+S+'">'+o(['중간','기말'],b.exam,v=>v+'고사')+'<option value="" '+(b.exam===''?'selected':'')+'>해당 없음</option></select></label>'+
+      '<label data-bkwhat style="grid-column:1/-1"><span id="bkBWL"></span><input id="bkBW" autocomplete="off" value="'+esc(b.what||'')+'" style="'+S+'"></label>'+
     '</div>'+
-    '<button type="button" class="btn small" id="bkBName" style="align-self:flex-start">↻ 이 정보로 품목명 채우기</button>'+
+    '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bkBR" '+(b.rev?'checked':'')+'> 개정판 (같은 해에 내용을 고쳐서 다시 만든 것만)</label>'+
+    '<div style="font-size:.82rem;border-top:1px solid var(--line);padding-top:8px">품목명 <b id="bkBNm" style="color:var(--pri)"></b><div id="bkBMiss" style="color:#b42318;margin-top:2px"></div></div>'+
   '</div>';
 }
 function bkBindRead(ov){ const g=id=>{ const e=ov.querySelector(id); return e?String(e.value||'').trim():''; };
   const kind=g('#bkBK')||'내신 제본', N=kind==='내신 제본';
-  return {kind, year:g('#bkBY'), pub:g('#bkBP'), grade:g('#bkBG'), sem:N?g('#bkBS'):'', exam:N?g('#bkBE'):''}; }
+  const rv=ov.querySelector('#bkBR'); return {kind, year:g('#bkBY'), pub:N?g('#bkBP'):'', grade:bkBindHasGrade({kind})?g('#bkBG'):'', sem:N?g('#bkBS'):'', exam:N?g('#bkBE'):'', what:N?'':g('#bkBW'), rev:!!(rv&&rv.checked)}; }
 function bkBindVal(ov){ return bkSubVal(ov)==='제본' && ov.querySelector('#bkBindBox') ? bkBindRead(ov) : null; }
 function bkSubField(cat,val,bind){ return `<label id="bkSL" style="display:${cat==='교재'?'block':'none'}">교재 세부 분류<select id="bkS" style="${BK_INP}"><option value="주문" ${val!=='제본'?'selected':''}>주문 교재</option><option value="제본" ${val==='제본'?'selected':''}>제본 교재</option></select></label>${bkBindBoxHTML(cat==='교재'&&val==='제본',bind)}`; }
 function bkWireCat(extra){ const c=document.querySelector('#bkC'); if(!c) return;
   const box=()=>document.querySelector('#bkBindBox'), sub=document.querySelector('#bkS'), nm=document.querySelector('#bkN');
   const isBind=()=>c.value==='교재' && sub && sub.value==='제본';
   const read=()=>bkBindRead(document.getElementById('bkOv')||document);
-  let lastAuto=isBind()?bkBindName(read()):'';
-  // 제본 정보를 바꾸면 품목명도 따라 바뀐다 — 단, 품목명을 직접 고쳐 쓴 경우엔 건드리지 않는다(↻ 버튼으로만 덮어씀)
-  const autoName=force=>{ if(!nm || !isBind()) return; const n=bkBindName(read()); if(force || !nm.value.trim() || nm.value===lastAuto) nm.value=n; lastAuto=n; };
-  const semVis=()=>{ const k=document.querySelector('#bkBK'), N=!k||k.value==='내신 제본'; ['#bkBSL','#bkBEL'].forEach(id=>{ const e=document.querySelector(id); if(e) e.style.display=N?'block':'none'; }); };
-  const sync=()=>{ const l=document.querySelector('#bkSL'); if(l) l.style.display=c.value==='교재'?'block':'none'; const b=box(); if(b) b.style.display=isBind()?'flex':'none'; semVis(); autoName(false); };
+  // 제본 교재의 품목명은 제본 정보로만 만든다(직접 못 고침). 주문 교재로 되돌리면 원래 적어 둔 이름이 돌아온다
+  let typed=nm?nm.value:''; if(nm) nm.addEventListener('input',()=>{ if(!isBind()) typed=nm.value; });
+  const draw=()=>{ const on=isBind(), b=read(), N=bkBindIsNaesin(b), q=s=>document.querySelector('#bkOv '+s);
+    document.querySelectorAll('#bkOv [data-bknae]').forEach(e=>e.style.display=N?'block':'none'); const gr=q('[data-bkgr]'); if(gr){ gr.style.display=bkBindHasGrade(b)?'':'none'; gr.previousElementSibling.style.gridColumn=bkBindHasGrade(b)?'':'1/-1'; } const w=q('[data-bkwhat]'); if(w) w.style.display=N?'none':'block';
+    const wl=q('#bkBWL'), wi=q('#bkBW'); if(wl) wl.textContent=b.kind==='RC노트'?'원래 교재 이름':'내용'; if(wi) wi.placeholder=b.kind==='RC노트'?'예: Reading Vista 1':'예: 문법 기초';
+    const nn=q('#bkBNm'), ms=q('#bkBMiss'), m=bkBindMiss(b); if(nn) nn.textContent=bkBindName(b); if(ms) ms.textContent=m.length?'아직 안 적은 칸: '+m.join(', '):'';
+    if(nm){ nm.readOnly=on; nm.style.background=on?'#f1f2f6':''; nm.value=on?bkBindName(b):typed; } };
+  const sync=()=>{ const l=document.querySelector('#bkSL'); if(l) l.style.display=c.value==='교재'?'block':'none'; const b=box(); if(b) b.style.display=isBind()?'flex':'none'; const y=document.querySelector('#bkYL'); if(y) y.style.display=c.value==='교재'&&!isBind()?'block':'none'; draw(); };
   c.onchange=()=>{ sync(); if(extra) extra(c); };
   if(sub) sub.onchange=sync;
-  ['#bkBK','#bkBY','#bkBP','#bkBG','#bkBS','#bkBE'].forEach(id=>{ const e=document.querySelector(id); if(e){ e.addEventListener('change',()=>{ if(id==='#bkBK') semVis(); autoName(false); }); e.addEventListener('input',()=>autoName(false)); } });
-  const nb=document.querySelector('#bkBName'); if(nb) nb.onclick=()=>autoName(true);
+  ['#bkBK','#bkBY','#bkBP','#bkBG','#bkBS','#bkBE','#bkBW','#bkBR'].forEach(id=>{ const e=document.querySelector(id); if(e){ e.addEventListener('change',draw); e.addEventListener('input',draw); } });
+  draw();
 }
 function bkSubVal(ov){ return ov.querySelector('#bkC').value==='교재'?(ov.querySelector('#bkS').value||'주문'):''; }
 const BK_INP='padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:.9rem;width:100%;box-sizing:border-box';
@@ -8435,7 +8557,7 @@ function bindBookLists(v){
   }; }
 }
 /* ---------- 💰 교재비 청구 (학생 명단) — 교재배부 체크 × 재고 품목 단가, 청구 완료를 누르면 그 시점까지는 청구된 것으로 보고 이후 배부분부터 다시 합산 ---------- */
-function bbStudentKey(x){ const st=(store.students||[]).find(s=>!s._deleted && s.academy===x.academy && s.nameKo===x.stu && (!s.className||s.className===x.className)) || (store.students||[]).find(s=>!s._deleted && s.academy===x.academy && s.nameKo===x.stu); return st?st.id:('n:'+x.academy+'|'+x.stu); }
+function bbStudentKey(x){ const st=findStudentRecord(x.academy, x.stu, x.className); return st?st.id:('n:'+x.academy+'|'+x.stu); }
 function bbPrice(x){ const it=bkFindItem(x.academy, x.book); return it?(Number(it.price)||0):0; }
 function bbName(x){ const it=bkFindItem(x.academy, x.book); return it?it.name:x.book; } // 품목 이름을 바꿨으면 지금 이름으로
 function bbData(){
@@ -8558,6 +8680,8 @@ function bkPruneAuto(){
 /* 🏷 과목 태그 — 재고 책이 어느 과목용인지(it.tags). 인수인계표에서 교재를 고를 때 과목 버튼으로 나눠 보는 데 쓴다 */
 function bkTagList(t){ return [...new Set(String(t==null?'':t).split(/[,/·;、]/).map(x=>{ x=x.trim(); return /^[a-z]+$/i.test(x)?x.toUpperCase():x; }).filter(Boolean))]; }
 function bkTagChips(it){ return (it&&it.tags||[]).map(t=>`<span style="display:inline-block;background:#eef3ff;color:#2f4fb5;border-radius:6px;padding:1px 6px;font-size:.68rem;font-weight:700;margin-left:4px">${esc(t)}</span>`).join(''); }
+function bkYearField(it){ const c=it?it.cat:'단어장'; return `<label id="bkYL" style="display:${c==='교재'&&it.sub!=='제본'?'block':'none'}">연도 태그<select id="bkY" style="${BK_INP}">${bkYearOpts(it?bkYearOf(it.academy,it.name):'')}</select></label>`; }
+function bkYearSave(ov,it){ const y=ov.querySelector('#bkY'); if(y&&it.cat==='교재'&&it.sub!=='제본') bkYearSet(it.academy,it.name,y.value); }
 function bkTagField(it){ return `<label>과목 (어느 과목용 책인지 · 여러 개면 쉼표로)<input id="bkTG" autocomplete="off" style="${BK_INP}" placeholder="예: RC" value="${esc((it&&it.tags||[]).join(', '))}"></label>`; }
 /* ---------- 📗 재고 품목 엑셀로 한 번에 등록 (관리자·실장) ----------
    새 이름이면 품목을 새로 만들고(수량 = 처음 재고), 이미 있는 품목이면 적힌 칸(수량·단가·기준·바코드)만 고친다. 빈 칸은 건드리지 않는다.
@@ -8596,7 +8720,7 @@ function stxClassify(rows){
     const it=(store.bookStock||[]).find(x=>!x._deleted&&x.academy===e.a&&bkItemNames(x).includes(bkNorm(r.name)));
     if(e.bc){ const o=bcOwner(e.bc,it&&it.id); if(o) return bad('이 바코드는 이미 「'+o.name+'」에 연결돼 있어요'); if(bcSeen.has(e.bc)) return bad('엑셀에 같은 바코드가 두 번 있어요'); bcSeen.set(e.bc,1); }
     if(!it&&/미등록/.test(r.ref)&&e.qty==null&&e.price==null&&e.min==null&&!e.bc&&!e.tags.length) return e; // 양식에 미리 적혀 있던 미등록 이름을 그대로 둔 줄은 등록하지 않는다
-    if(!it){ const u=un.find(x=>x.academy===e.a&&bkNorm(x.name)===bkNorm(r.name)); const cc=c||(u?[u.cat,u.cat==='교재'?'주문':'']:['교재','주문']); e.st='new'; e.cat=cc[0]; e.sub=cc[1]; return e; }
+    if(!it){ const u=un.find(x=>x.academy===e.a&&bkNorm(x.name)===bkNorm(r.name)); const cc=c||(u?[u.cat,u.cat==='교재'?'주문':'']:['교재','주문']); if(cc[1]==='제본') return bad('제본 교재는 [+ 재고 품목 추가]에서 년도·학년·종류를 적어 등록해주세요'); e.st='new'; e.cat=cc[0]; e.sub=cc[1]; return e; }
     e.id=it.id; e.name=it.name; e.cat=it.cat; e.sub=it.sub; const stock=bkCalc(it).stock;
     if(e.qty!=null&&e.qty!==stock) e.ch.push(['재고',stock+'권',e.qty+'권']);
     if(e.price!=null&&e.price!==(Number(it.price)||0)) e.ch.push(['단가',fmtWon(it.price),fmtWon(e.price)]);
@@ -8677,7 +8801,7 @@ function renderBookStock(){
         return void(h+=`<tr style="background:#fffdf5"><td style="${TD};background:#eef1f6;color:#7a8499;text-align:center;font-size:.74rem">${i+1}</td><td style="${TD};font-weight:700">${esc(it.name)}</td><td style="${TD};text-align:center;white-space:nowrap">${it.cat}</td><td style="${TD};text-align:center">-</td><td style="${TD};text-align:center;color:#8b93a7">-</td><td style="${TD};text-align:center;color:#8b93a7">-</td><td style="${TD};text-align:center;color:#8b93a7">-</td><td style="${TD};text-align:center">${it.need||'-'}</td><td style="${TD}"></td><td style="${TD};text-align:center">-</td><td style="${TD};text-align:center"><span style="background:#fff4e0;border:1px solid #f5c77e;border-radius:6px;padding:2px 7px;font-size:.72rem">재고 미입력</span></td><td style="${TD};text-align:center">${admin?`<button class="btn small" style="white-space:nowrap" data-bkreg="${ui}">재고 입력</button>${blType(it.cat)?` <button class="btn small" style="white-space:nowrap;color:#dc2626" data-bkvdel="${ui}" title="단어장·시험지 목록에서 삭제">✕</button>`:''}`:''}</td></tr>`); }
       const c=bkCalc(it,NM); const bg=c.low?'#fff1f1':(i%2?'#fafbfd':'#fff');
       h+=`<tr style="background:${bg}"><td style="${TD};background:#eef1f6;color:#7a8499;text-align:center;font-size:.74rem">${i+1}</td>
-        <td style="${TD};white-space:normal;font-weight:700">${EDM?`<input data-bkf="${it.id}|name" value="${esc(it.name)}" style="${EIN};text-align:left;font-weight:700">`:esc(it.name)}${it.barcode?`<span title="바코드 ${esc(it.barcode)}" style="font-size:.68rem;color:#8b93a7;font-weight:400;margin-left:4px">▮▯▮</span>`:''}${bkTagChips(it)}${bkBindChip(it)}${it.cat==='단어장'?(EDM?`<div style="margin-top:3px;font-weight:400;font-size:.74rem;color:var(--sub)">데이당 단어 수 <input type="number" min="0" data-bkper="${encodeURIComponent(it.academy)}|${encodeURIComponent(it.name)}" value="${wbPerDay(it.academy,it.name)||''}" style="${EIN};width:64px" title="단어시험에서 범위만 쓰면 전체 개수가 자동 계산돼요"></div>`:(wbPerDay(it.academy,it.name)?` <span style="font-weight:400;font-size:.72rem;color:#8b93a7">· 데이당 ${wbPerDay(it.academy,it.name)}</span>`:'')):''}</td>
+        <td style="${TD};white-space:normal;font-weight:700">${EDM&&!(it.sub==='제본'&&it.bind)?`<input data-bkf="${it.id}|name" value="${esc(it.name)}" style="${EIN};text-align:left;font-weight:700">`:esc(it.name)}${it.barcode?`<span title="바코드 ${esc(it.barcode)}" style="font-size:.68rem;color:#8b93a7;font-weight:400;margin-left:4px">▮▯▮</span>`:''}${bkTagChips(it)}${it.bind&&it.sub==='제본'?'':bkYearChip(bkYearOf(it.academy,it.name))}${bkBindChip(it)}${it.cat==='단어장'?(EDM?`<div style="margin-top:3px;font-weight:400;font-size:.74rem;color:var(--sub)">데이당 단어 수 <input type="number" min="0" data-bkper="${encodeURIComponent(it.academy)}|${encodeURIComponent(it.name)}" value="${wbPerDay(it.academy,it.name)||''}" style="${EIN};width:64px" title="단어시험에서 범위만 쓰면 전체 개수가 자동 계산돼요"></div>`:(wbPerDay(it.academy,it.name)?` <span style="font-weight:400;font-size:.72rem;color:#8b93a7">· 데이당 ${wbPerDay(it.academy,it.name)}</span>`:'')):''}</td>
         <td style="${TD};text-align:center;white-space:nowrap">${EDM?`<select data-bkf="${it.id}|cat" style="${EIN};width:auto">${BK_CATS.map(x=>`<option ${x===it.cat?'selected':''}>${x}</option>`).join('')}</select>${it.cat==='교재'?`<select data-bkf="${it.id}|sub" style="${EIN};width:auto"><option value="주문" ${it.sub!=='제본'?'selected':''}>주문</option><option value="제본" ${it.sub==='제본'?'selected':''}>제본</option></select>`:''}`:esc(bkCatLabel(it))}</td>
         <td style="${TD};text-align:center">${EDM?`<input type="number" min="0" data-bkf="${it.id}|price" value="${Number(it.price)||0}" style="${EIN};width:90px">`:(it.price?fmtWon(it.price):'-')}</td>
         <td style="${TD};text-align:center">${c.inn}</td><td style="${TD};text-align:center">${c.man+c.auto}</td>
@@ -8742,7 +8866,7 @@ function bindBookStock(v){
           [state.month,state.bkMonth||shiftMonth(state.month,1)].forEach(m=>{ try{ (editArr(it.academy,m)||[]).forEach(c=>{ if(c._deleted) return; (c.subjects||[]).forEach(sj=>{ if(bkNorm(sj.book)===bkNorm(old)) sj.book=nn; }); (c.subBooks||[]).forEach(sb=>{ if(bkNorm(sb.name)===bkNorm(old)) sb.name=nn; }); }); }catch(e){} });
           blRenameRefs(it.academy,it.cat,old,nn); it.auto=false; heavy=true;
         } else if(f==='cat'){ const oc=it.cat; blRemoveName(it.academy,oc,it.name); it.cat=el.value; blAddName(it.academy,it.cat,it.name); if(it.cat==='교재'&&!it.sub) it.sub='주문'; if(it.cat!=='교재') it.sub=''; heavy=true; }
-        else if(f==='sub'){ it.sub=el.value; heavy=true; }
+        else if(f==='sub'){ if(el.value==='제본'){ el.value='주문'; toast('제본 교재로 바꾸려면 ✎ 버튼을 눌러 년도·학년·종류를 적어주세요'); return; } it.sub=el.value; heavy=true; }
         else if(f==='price'){ it.price=Math.max(0,Number(el.value)||0); }
         else if(f==='min'){ it.min=Math.max(0,Number(el.value)||0); heavy=true; }
         else if(f==='stock'){
@@ -8762,10 +8886,11 @@ function bindBookStock(v){
   v.querySelectorAll('[data-bkreg]').forEach(b=>b.onclick=()=>{
     const u=(window.__bkUnreg||[])[Number(b.dataset.bkreg)]; if(!u) return;
     bkModal(`${u.name} — 재고 등록`,`<label>현재 보유 수량<input id="bkQ" type="number" min="0" value="0" style="${BK_INP}"></label>
-      <label>분류<select id="bkC" style="${BK_INP}">${catOpts(u.cat)}</select></label>${bkSubField(u.cat,'주문')}
+      <label>분류<select id="bkC" style="${BK_INP}">${catOpts(u.cat)}</select></label>${bkSubField(u.cat,'주문',bkBindFill(u))}
       <label>주문 권장 기준 (권 미만이면 알림, 0 = 알림 없음)<input id="bkM" type="number" min="0" value="${bkDefMin(u.cat)}" style="${BK_INP}"></label>
       <label>단가 (원)<input id="bkP" type="number" min="0" value="0" style="${BK_INP}"></label>`,ov=>{
-      const it={id:catNewId('st'),academy:u.academy,name:u.name,cat:ov.querySelector('#bkC').value,sub:bkSubVal(ov),bind:bkBindVal(ov)||undefined,auto:true,min:Number(ov.querySelector('#bkM').value)||0,price:Number(ov.querySelector('#bkP').value)||0,base:todayISO(),createdAt:Date.now(),updatedAt:Date.now()};
+      const bd=bkBindVal(ov); if(bd&&bkBindBad(u.academy,bd)) return false; const nm=bd?bkBindName(bd):u.name; // 제본이면 규칙대로 이름을 짓고, 반에 적힌 이름은 다른 이름으로 남긴다
+      const it={id:catNewId('st'),academy:u.academy,name:nm,aliases:bkNorm(nm)!==bkNorm(u.name)?[u.name]:undefined,cat:ov.querySelector('#bkC').value,sub:bkSubVal(ov),bind:bd||undefined,auto:true,min:Number(ov.querySelector('#bkM').value)||0,price:Number(ov.querySelector('#bkP').value)||0,base:todayISO(),createdAt:Date.now(),updatedAt:Date.now()};
       store.bookStock.push(it); const q=Number(ov.querySelector('#bkQ').value)||0; if(q>0) logAdd(it,'in',q,todayISO(),'처음 재고'); save(); bkRr();
     },'등록'); bkWireCat();
   });
@@ -8786,18 +8911,18 @@ function bindBookStock(v){
   if(addB) addB.onclick=()=>{
     bkModal('재고 품목 추가',`${academies().length>1?`<label>학원<select id="bkA" style="${BK_INP}">${acOpts()}</select></label>`:''}
       <label>품목명 (교재배부의 교재명과 똑같이 쓰면 자동 출고돼요)<input id="bkN" style="${BK_INP}" placeholder="예: Voca 1000"></label>
-      <label>분류<select id="bkC" style="${BK_INP}">${catOpts('단어장')}</select></label>${bkSubField('단어장','주문')}${bkTagField(null)}
+      <label>분류<select id="bkC" style="${BK_INP}">${catOpts('단어장')}</select></label>${bkSubField('단어장','주문')}${bkYearField(null)}${bkTagField(null)}
       <label>현재 보유 수량 (처음 재고)<input id="bkQ" type="number" min="0" value="0" style="${BK_INP}"></label>
       <label>주문 권장 기준 (권 미만이면 알림, 0 = 알림 없음)<input id="bkM" type="number" min="0" value="5" style="${BK_INP}"></label>
       <label>단가 (원, 교재비 청구에 사용)<input id="bkP" type="number" min="0" value="0" style="${BK_INP}"></label>
       <label>바코드 (선택 · 📷 스캔 창에서 찍으면 자동으로 들어가요)<input id="bkBC" autocomplete="off" style="${BK_INP}" placeholder="예: 9788927712345" value="${esc(window.__bcPendingCode||'')}"></label>`,ov=>{
       const name=ov.querySelector('#bkN').value.trim(); if(!name){ toast('품목명을 입력하세요'); return false; }
-      const a=ov.querySelector('#bkA')?ov.querySelector('#bkA').value:academies()[0];
+      const a=ov.querySelector('#bkA')?ov.querySelector('#bkA').value:academies()[0]; const bd=bkBindVal(ov); if(bd&&bkBindBad(a,bd)) return false;
       if((store.bookStock||[]).some(x=>!x._deleted&&x.academy===a&&bkNorm(x.name)===bkNorm(name))){ toast('이미 있는 품목이에요'); return false; }
       const bcv=bcNorm((ov.querySelector('#bkBC')||{}).value); const bco=bcv&&bcOwner(bcv); if(bco){ toast('이 바코드는 이미 "'+bco.name+'"에 연결돼 있어요'); return false; } window.__bcPendingCode='';
       const it={id:catNewId('st'),academy:a,name,cat:ov.querySelector('#bkC').value,sub:bkSubVal(ov),bind:bkBindVal(ov)||undefined,barcode:bcv||undefined,min:Number(ov.querySelector('#bkM').value)||0,price:Number(ov.querySelector('#bkP').value)||0,base:todayISO(),createdAt:Date.now(),updatedAt:Date.now()};
       { const tg=bkTagList((ov.querySelector('#bkTG')||{}).value); if(tg.length) it.tags=tg; }
-      store.bookStock.push(it); blAddName(a,it.cat,name); const q=Number(ov.querySelector('#bkQ').value)||0; if(q>0) logAdd(it,'in',q,todayISO(),'처음 재고');
+      store.bookStock.push(it); bkYearSave(ov,it); blAddName(a,it.cat,name); const q=Number(ov.querySelector('#bkQ').value)||0; if(q>0) logAdd(it,'in',q,todayISO(),'처음 재고');
       save(); bkRr();
     });
     bkWireCat(c=>{ const m=document.querySelector('#bkM'); if(m) m.value=bkDefMin(c.value); });
@@ -8837,7 +8962,7 @@ function bindBookStock(v){
   v.querySelectorAll('[data-bked]').forEach(b=>b.onclick=()=>{
     const it=find(b.dataset.bked); if(!it) return;
     bkModal('품목 수정',`<label>품목명<input id="bkN" style="${BK_INP}" value="${esc(it.name)}"></label>
-      <label>분류<select id="bkC" style="${BK_INP}">${catOpts(it.cat)}</select></label>${bkSubField(it.cat,it.sub,it.bind)}${bkTagField(it)}
+      <label>분류<select id="bkC" style="${BK_INP}">${catOpts(it.cat)}</select></label>${bkSubField(it.cat,it.sub,bkBindFill(it))}${bkYearField(it)}${bkTagField(it)}
       <label>주문 권장 기준 (권 미만, 0 = 알림 없음 · 단어장·시험책만 적용, 나머지 교재는 필요 권수 기준)<input id="bkM" type="number" min="0" value="${Number(it.min)||0}" style="${BK_INP}"></label>
       <label>단가 (원, 교재비 청구에 사용)<input id="bkP" type="number" min="0" value="${Number(it.price)||0}" style="${BK_INP}"></label>
       <label>바코드 (선택 · 📷 스캔 창에서 찍으면 자동으로 들어가요)<input id="bkBC" autocomplete="off" style="${BK_INP}" placeholder="예: 9788927712345" value="${esc(it.barcode||'')}"></label>
@@ -8846,11 +8971,12 @@ function bindBookStock(v){
       <button class="btn small" id="bkDel" style="color:#dc2626;align-self:flex-start">🗑 이 품목 삭제</button>`,ov=>{
       const name=ov.querySelector('#bkN').value.trim(); if(!name){ toast('품목명을 입력하세요'); return false; }
       const bcv=bcNorm((ov.querySelector('#bkBC')||{}).value); const bco=bcv&&bcOwner(bcv,it.id); if(bco){ toast('이 바코드는 이미 "'+bco.name+'"에 연결돼 있어요'); return false; }
+      const bd0=bkBindVal(ov); if(bd0&&bkBindBad(it.academy,bd0,it.id)) return false;
       const oN=it.name, oC=it.cat; const nC=ov.querySelector('#bkC').value;
       if(name!==oN) blRenameRefs(it.academy,oC,oN,name);
       if(nC!==oC){ blRemoveName(it.academy,oC,name); blAddName(it.academy,nC,name); }
       { const tg=bkTagList((ov.querySelector('#bkTG')||{}).value); if(tg.length) it.tags=tg; else delete it.tags; }
-      it.name=name; it.cat=nC; it.sub=bkSubVal(ov); { const bd=bkBindVal(ov); if(bd) it.bind=bd; else delete it.bind; } if(bcv) it.barcode=bcv; else delete it.barcode; { const al=String((ov.querySelector('#bkAL')||{}).value||'').split(',').map(x=>x.trim()).filter(x=>x&&bkNorm(x)!==bkNorm(name)); if(name!==oN && bkNorm(oN)!==bkNorm(name)) al.push(oN); if(al.length) it.aliases=[...new Set(al)]; else delete it.aliases; } it.min=Number(ov.querySelector('#bkM').value)||0; it.price=Number(ov.querySelector('#bkP').value)||0; it.base=ov.querySelector('#bkB').value||it.base; it.updatedAt=Date.now(); save(); bkRr();
+      it.name=name; it.cat=nC; it.sub=bkSubVal(ov); { const bd=bkBindVal(ov); if(bd) it.bind=bd; else delete it.bind; } if(bcv) it.barcode=bcv; else delete it.barcode; { const al=String((ov.querySelector('#bkAL')||{}).value||'').split(',').map(x=>x.trim()).filter(x=>x&&bkNorm(x)!==bkNorm(name)); if(name!==oN && bkNorm(oN)!==bkNorm(name)) al.push(oN); if(al.length) it.aliases=[...new Set(al)]; else delete it.aliases; } it.min=Number(ov.querySelector('#bkM').value)||0; it.price=Number(ov.querySelector('#bkP').value)||0; it.base=ov.querySelector('#bkB').value||it.base; it.updatedAt=Date.now(); bkYearSave(ov,it); save(); bkRr();
     });
     bkWireCat(); const d=document.querySelector('#bkDel'); if(d) d.onclick=()=>{ if(!confirm('"'+it.name+'" 품목과 입출고 기록을 삭제할까요?'+(blType(it.cat)?'\n(단어시험 선택 목록에서도 빠져요)':''))) return; blRemoveName(it.academy,it.cat,it.name); it._deleted=true; it.updatedAt=Date.now(); (store.bookStockLog||[]).forEach(x=>{ if(x.itemId===it.id){ x._deleted=true; x.updatedAt=Date.now(); } }); save(); document.getElementById('bkOv')?.remove(); bkRr(); };
   });
@@ -10382,7 +10508,7 @@ function ensureRosterCarryOver(){
         { const names=new Set(); live.forEach(tc=>{ names.add(norm(tc.name)); if(tc.prev) names.add(norm(tc.prev)); });
           const inTgt0=new Set(); live.forEach(c=>(c.students||[]).forEach(n=>inTgt0.add(kOf(n))));
           src.forEach(pc=>{ if(names.has(norm(pc.name)) || src.some(x=>x!==pc && x.prev && norm(x.prev)===norm(pc.name) && live.some(t=>norm(t.name)===norm(x.name)))) return;
-            const keepSt=(pc.students||[]).filter(n=>{ const st=matchStudentByRosterName(a,n,pc.name); if(!st) return false; if(mbLeftBefore(st,m)) return false; const ss=st.status||'재원'; if(ss==='퇴원') return false; if(ss==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) return false; if(st.endDate && String(st.endDate).slice(0,7)<m) return false; return !inTgt0.has(kOf(n)); });
+            const keepSt=(pc.students||[]).filter(n=>{ const st=matchStudentByRosterName(a,n,pc.name,pm); if(!st) return false; if(mbLeftBefore(st,m)) return false; const ss=st.status||'재원'; if(ss==='퇴원') return false; if(ss==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) return false; if(st.endDate && String(st.endDate).slice(0,7)<m) return false; return !inTgt0.has(kOf(n)); });
             if(!keepSt.length) return;
             const cl=JSON.parse(JSON.stringify(pc)); cl._id=genClassId(); cl.students=keepSt; cl.count=keepSt.length; cl.mergedWith=''; delete cl._rb; delete cl._src; cl._rb=(pc.students||[]).slice();
             tgt.push(cl); live.push(cl); keepSt.forEach(n=>inTgt0.add(kOf(n))); changed=true; }); }
@@ -10392,7 +10518,7 @@ function ensureRosterCarryOver(){
           const pk=new Set((pc.students||[]).map(kOf));
           const base=Array.isArray(tc._rb)?new Set(tc._rb.map(kOf)):null;
           const merged=isMergedCls(pc);
-          const keep=(tc.students||[]).filter(n=>{ const k=kOf(n); const st=matchStudentByRosterName(a,n,tc.name);
+          const keep=(tc.students||[]).filter(n=>{ const k=kOf(n); const st=matchStudentByRosterName(a,n,tc.name,m);
             if(st && (st.status==='퇴원' || (st.status==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)))) return false; // 퇴원·휴원생은 새 달 명단에서 뺀다
             if(pk.has(k)) return true;
             if(merged) return true;
@@ -10408,7 +10534,8 @@ function ensureRosterCarryOver(){
           const base=Array.isArray(tc._rb)?new Set(tc._rb.map(kOf)):new Set((tc.students||[]).map(kOf));
           const mine=new Set((tc.students||[]).map(kOf));
           (pc.students||[]).forEach(n=>{ const k=kOf(n); if(base.has(k)||mine.has(k)||(!ambig(k)&&inTarget.has(k))) return;
-            const st=matchStudentByRosterName(a,n,pc.name);
+            const st=matchStudentByRosterName(a,n,pc.name,pm);
+            if(st && ambig(k) && Array.isArray(st.cls) && st.cls.length && !st.cls.some(mb=>mbInMonth(mb,m) && mbSameClass(mbClassIn(a,m,mb),tc))) return; // 동명이인: 소속 기록에 그 달 이 반이 없으면 넣지 않는다
             if(st && (mbLeftBefore(st,m) || (st.status||'재원')==='퇴원' || ((st.status||'재원')==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) || (st.startDate && String(st.startDate).slice(0,7)>m) || (st.endDate && String(st.endDate).slice(0,7)<m))) return;
             tc.students=(tc.students||[]).concat([n]); tc.count=tc.students.length; inTarget.add(k); changed=true; });
           const nb=(pc.students||[]).slice(); if(JSON.stringify(tc._rb||null)!==JSON.stringify(nb)){ tc._rb=nb; changed=true; }
@@ -10440,8 +10567,8 @@ function ensureConsultFollowsMove(){
           Object.keys(bucket).forEach(sname=>{
             const r=bucket[sname]; if(!has(r)) return;
             if(src && (src.students||[]).some(n=>String(n).trim()===String(sname).trim())) return; // 아직 그 반 학생
-            const st=matchStudentByRosterName(a, sname, srcName); if(!st) return;
-            const hits=[]; cls.forEach(c=>{ if(ckey(c)===key) return; (c.students||[]).forEach(n=>{ if(rosterNameMatchesStudent(n, st.nameKo, st.nameEn) && matchStudentByRosterName(a, n, c.name)===st) hits.push({c,n}); }); });
+            const st=matchStudentByRosterName(a, sname, srcName, m, true); if(!st) return;
+            const hits=[]; cls.forEach(c=>{ if(ckey(c)===key) return; (c.students||[]).forEach(n=>{ if(rosterNameMatchesStudent(n, st.nameKo, st.nameEn) && matchStudentByRosterName(a, n, c.name, m)===st) hits.push({c,n}); }); });
             if(hits.length!==1) return; // 옮긴 반을 하나로 못 정하면(동명이인 등) 건드리지 않는다
             const dk=ckey(hits[0].c), dn=hits[0].n;
             recs[dk]=recs[dk]||{}; const d=recs[dk][dn]=recs[dk][dn]||{};
@@ -10736,7 +10863,9 @@ function addConsultRequestAction(a){
   const teaVal=(teaSel&&teaSel.value||'');
   const message=(msgInp&&msgInp.value||'').trim();
   if(!studentName){ alert('학생 이름을 입력하세요.'); return; }
-  const st=store.students.find(x=>x.academy===a && !x._deleted && x.nameKo===studentName);
+  const same=store.students.filter(x=>x.academy===a && !x._deleted && x.nameKo===studentName && x.status!=='퇴원');
+  const st=same.length>1?askSameName(same):store.students.find(x=>x.academy===a && !x._deleted && x.nameKo===studentName);
+  if(!st && same.length>1) return;
   if(!st){ alert('학생 명단에서 그 이름의 학생을 찾을 수 없습니다. 목록에서 골라주세요.'); return; }
   if(!teaVal){ alert('상담 요청할 선생님을 선택하세요.'); return; }
   const [ta,ti]=teaVal.split('|');
@@ -12597,22 +12726,19 @@ function classMeets(c, wd){
   return (c.subjects||[]).some(s=>s.day && String(s.day).split(',').map(x=>x.trim()).includes(wd));
 }
 function matchedRosterName(c, st){ return (c.students||[]).find(sn=>{ const r=matchStudentByRosterName(st.academy, sn, c.name); return r && r.id===st.id; })||''; }
-function matchStudentByRosterName(academy, sname, className){
+function matchStudentByRosterName(academy, sname, className, when, strict){
   // 반 명단 이름 문자열("영어(한글)" 또는 "한글(영어)" 둘 다 존재)로 학생 명단의 실제 학생 레코드를 찾는다.
   // 동명이인이 있을 수 있어 className이 주어지면 그 반 소속 학생을 우선한다.
   const raw=String(sname||'').trim();
-  let st=findStudentRecord(academy, raw, className);
+  let st=findStudentRecord(academy, raw, className, when, strict);
   if(st) return st;
   const m=raw.match(/^(.*?)\(([^)]+)\)\s*$/);
   if(m){
     const before=m[1].trim(), inside=m[2].trim();
     let cands=store.students.filter(x=>x.academy===academy && !x._deleted && (x.nameKo.endsWith(inside) || x.nameKo.endsWith(before) || x.nameKo===before));
-    if(cands.length>1 && className){
-      const exact=cands.find(x=>x.className===className);
-      if(exact) return exact;
-      const fuzzy=cands.find(x=>classNameCompatible(x.className, className));
-      if(fuzzy) return fuzzy;
-    }
+    if(cands.length>1){ // 한글·영어 이름이 둘 다 맞는 학생이 있으면 그 학생
+      const both=cands.filter(x=>(x.nameKo===before&&x.nameEn===inside)||(x.nameKo===inside&&x.nameEn===before)); if(both.length) cands=both; }
+    if(cands.length>1){ const hit=pickSameName(cands, academy, className, when); if(hit||strict) return hit; }
     if(cands.length) return cands[0];
   }
   return null;
@@ -14116,7 +14242,7 @@ function attendedNamesThisMonth(c, dates){
   return names;
 }
 function withdrawnStatusLabel(c, name){
-  const st=store.students.find(x=>x.academy===c.academy && rosterNameMatchesStudent(name, x.nameKo, x.nameEn));
+  const st=matchStudentByRosterName(c.academy, name, c.name)||store.students.find(x=>x.academy===c.academy && rosterNameMatchesStudent(name, x.nameKo, x.nameEn));
   if(st && (st.status==='퇴원'||st.status==='휴원')) return st.status;
   return '퇴원·휴원';
 }
@@ -24289,7 +24415,7 @@ function wlRows(){
 }
 /* ---------- 🏫 강의실 통장 — 아이가 강의실 QR(room.html)을 찍고 영어 이름 + 비밀번호 4자리로 직접 보낸다 ----------
    walletRooms: {id, academy, name, code(스태프 코드 4자리), token(QR 주소), createdAt, updatedAt, _deleted}
-   walletPins : {id:학생id, pin(원장님이 받아 적은 4자리), updatedAt}
+   walletPins : {id:학생id, pin(선생님이 받아 적은 4자리), updatedAt}
    서버 공개 칸(주소를 알아야만 읽힘, 목록은 못 봄):
      walletPay/<h>             h = PBKDF2(학원|영어이름|비밀번호) → {<학생id>:{c:반, t:학생 통장 토큰}}  (이름·비번이 같은 아이가 둘이면 반을 고르게)
      walletReq/<강의실토큰>/<id> 아이가 보낸 요청 {h,k,a,r,at} → 열려 있는 대시보드가 처리하고 지운 뒤 walletRes/<id> 에 결과를 남긴다
@@ -24443,7 +24569,7 @@ function wrOpenQr(roomId){
   ov.querySelector('#wrPoster').onclick=()=>wrPrintPosters([r]);
   ov.querySelector('#wrCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); }catch(e){ toast(url); } };
   ov.querySelector('#wrPrint').onclick=()=>{ const w=window.open('','_blank'); if(!w) return;
-    w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.name)} 통장 QR</title><style>body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c2433;text-align:center}.c{margin:20mm auto;width:150mm;border:4px solid #0e9f6e;border-radius:10mm;padding:12mm}h1{font-size:30pt;margin:2mm 0 6mm}svg{width:95mm;height:95mm}p{font-size:16pt;font-weight:800;color:#0e9f6e;margin:6mm 0 0}small{display:block;font-size:11pt;color:#6b7690;margin-top:2mm}</style><div class="c"><div style="font-size:13pt;color:#6b7690;font-weight:700">E-BEST 학원 화폐</div><h1>🏫 ${esc(r.name)} 통장</h1>${wlQrSvg(url)}<p>폰으로 찍고 영어 이름과 비밀번호로 보내요</p><small>비밀번호는 원장님께 말해서 정해요</small></div><script>onload=()=>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.name)} 통장 QR</title><style>body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c2433;text-align:center}.c{margin:20mm auto;width:150mm;border:4px solid #0e9f6e;border-radius:10mm;padding:12mm}h1{font-size:30pt;margin:2mm 0 6mm}svg{width:95mm;height:95mm}p{font-size:16pt;font-weight:800;color:#0e9f6e;margin:6mm 0 0}small{display:block;font-size:11pt;color:#6b7690;margin-top:2mm}</style><div class="c"><div style="font-size:13pt;color:#6b7690;font-weight:700">E-BEST 학원 화폐</div><h1>🏫 ${esc(r.name)} 통장</h1>${wlQrSvg(url)}<p>폰으로 찍고 영어 이름과 비밀번호로 보내요</p><small>비밀번호는 선생님께 말해서 정해요</small></div><script>onload=()=>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
 }
 function wrOpenLedger(roomId){
   const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return;
@@ -24503,8 +24629,9 @@ function wrOpenMenu(roomId){
   };
   draw();
 }
+function wrCanPin(s){ return isAdminRole() || !!(s && !s.guest && loginTeacher()); } // 학생 비밀번호는 일반 선생님도, 게스트 카드는 관리자만
 function wrOpenPin(sid){
-  if(!isAdminRole()) return; const s=wlPerson(sid); if(!s) return; const cur=wrPin(sid);
+  const s=wlPerson(sid); if(!s || !wrCanPin(s)) return; const cur=wrPin(sid);
   const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🔒 ${wlName(s)} 보내기 비밀번호</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
     <div style="font-size:.8rem;color:var(--sub);margin-top:8px;line-height:1.5">아이가 강의실 QR을 찍고 <b>영어 이름(${esc(s.nameEn||'없음')})</b>과 이 비밀번호를 넣으면 보낼 수 있어요.${s.nameEn?'':'<br><b style="color:#c0392b">영어 이름이 없어서 아직 보낼 수 없어요. 학생 명단에서 영어 이름을 먼저 넣어 주세요.</b>'}</div>
     <input id="wrP" inputmode="numeric" maxlength="4" value="${esc(cur)}" placeholder="숫자 4자리" style="${WL_INP};margin-top:10px;font-size:1.4rem;font-weight:800;text-align:center;letter-spacing:8px">
@@ -24716,7 +24843,7 @@ function renderWalletStu(){
       <td style="${TD};color:var(--sub);white-space:nowrap">${esc(classNameInMonth(s,state.month)||'미배정')}</td>
       <td style="${TD};font-weight:900;white-space:nowrap;${bal<0?'color:#c0392b':''}">${wlSymHtml(u)} ${bal.toLocaleString()} <span style="font-weight:400;color:var(--sub);font-size:.74rem">${u.name}</span>${old?`<div style="font-weight:400;color:var(--sub);font-size:.72rem" title="기록만 남아 있어요. 쓰거나 바꿀 수 없어요">${old.name==='달러'?'초등 때':'예전'} ${old.bal.toLocaleString()}${esc(old.name)}</div>`:''}</td>
       <td style="${TD};font-size:.78rem;color:var(--sub)">${last?`${esc(String(last.date).slice(5).replace('-','/'))} ${last.type==='in'?'+':'−'}${(Number(last.amount)||0).toLocaleString()} · ${esc(wlLabel(last))}`:'-'}</td>
-      <td class="wlact" style="${TD};white-space:nowrap"><button class="btn small" data-wlopen="${s.id}|in" title="적립">＋</button> <button class="btn small" data-wlopen="${s.id}|out" title="사용">－</button><br><button class="btn small" data-wlopen="${s.id}|led">내역</button> <button class="btn small" data-wlqr="${s.id}">QR</button>${admin?` <button class="btn small" data-wrpin="${s.id}" title="보내기 비밀번호" style="${wrPin(s.id)?'':'opacity:.45'}">🔒</button>`:''}</td></tr>`;
+      <td class="wlact" style="${TD};white-space:nowrap"><button class="btn small" data-wlopen="${s.id}|in" title="적립">＋</button> <button class="btn small" data-wlopen="${s.id}|out" title="사용">－</button><br><button class="btn small" data-wlopen="${s.id}|led">내역</button> <button class="btn small" data-wlqr="${s.id}">QR</button>${wrCanPin(s)?` <button class="btn small" data-wrpin="${s.id}" title="보내기 비밀번호" style="${wrPin(s.id)?'':'opacity:.45'}">🔒</button>`:''}</td></tr>`;
     });
     h+='</tbody></table></div></details>';
   });
