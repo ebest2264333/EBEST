@@ -408,6 +408,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;font-size:.73rem;color
 select#actAs{padding:6px 9px;border-radius:8px;border:1px solid var(--line);font-size:.8rem;font-weight:700;color:var(--ink);background:#fff;cursor:pointer;max-width:190px;font-family:inherit}
 select#actAs.acting{background:#fde047;border-color:#eab308;color:#422006}
 select#month{border:1px solid var(--line)}
+select#month.away{border-color:#d97706;background:#fff7e6}
 #bellBtn{color:var(--ink)!important;border:1px solid var(--line)!important;background:#fff!important;border-radius:10px;padding:6px 9px!important}
 #logoutBtn{color:var(--sub)!important}
 .searchrow{margin:0 0 10px}
@@ -893,7 +894,7 @@ body[data-tab="consult"] .badge.eb,body[data-tab="consult"] .badge.ic{background
       <div><h1 id="pageTitle"></h1><div id="pageSub"></div></div>
       <div class="tb-r">
         <span id="syncBadge" style="display:none;align-items:center;font-size:.7rem;font-weight:800;padding:4px 9px;border-radius:8px;cursor:pointer;white-space:nowrap"></span>
-        <select id="month"></select>
+        <button class="btn small" id="monthBack" title="이번 달 화면으로 돌아가기" style="display:none;color:#b45309;font-weight:800"></button><select id="month"></select>
         <a class="btn small" id="hpAdminBtn" href="https://ebest2264333.github.io/ebest-homepage/admin.html" target="_blank" rel="noopener" title="이베스트 홈페이지 글·사진·일정 고치기 (새 창)" style="display:none;text-decoration:none">🌐 홈페이지 관리</a><button class="btn small" id="printBtn">인쇄 · PDF</button><button class="btn small" id="xlsBtn">엑셀</button>
         <span id="bellWrap" style="position:relative">
           <button id="bellBtn" style="border:none;background:none;color:#fff;font-size:1.05rem;cursor:pointer;position:relative;padding:4px;line-height:1">🔔<span id="bellBadge" style="display:none;position:absolute;top:-3px;right:-4px;background:#e11d48;color:#fff;border-radius:9px;font-size:.62rem;font-weight:800;padding:1px 5px;line-height:1.3"></span></button>
@@ -1909,7 +1910,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122402;
+const APP_BUILD=2026122403;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -3363,6 +3364,8 @@ function refreshMonthSel(){
 }
 refreshMonthSel();
 msel.onchange=()=>{state.month=msel.value; render();};
+let plainMonthKey=''; // 일반 선생님 화면을 이번 달로 맞춘 기준(로그인|기준 달) — refreshLoginSel
+document.getElementById('monthBack').onclick=()=>{ state.month=effectiveCurrentMonth(); render(); };
 
 /* ---------- 관리자: 선생님 전환(대신 보기·입력) ----------
    store.actBy = 원래 로그인(관리자·원장·실장 등). 전환하면 store.login 이 그 선생님으로 바뀌어
@@ -3417,13 +3420,17 @@ function refreshLoginSel(){
   if(lt){ dot.style.display='inline-block'; dot.style.background=lt.t.color; }
   else dot.style.display='none';
   updateSyncBadge();
-  // ④ 일반 선생님에게는 월 선택을 숨긴다 (상담 등은 이번 달 기준으로 자동). 실장은 관리자와 동급 권한이라
-  // 다음 달 자료를 미리 입력하는 등의 작업이 필요할 수 있으므로 실장 로그인에서는 월 선택을 계속 보여준다.
-  msel.style.display = (lt && !isMgr())? 'none':'';
-  // 일반 선생님은 월 선택 자체가 없으므로 매번 오늘 날짜의 달로 고정해도 문제없지만, 실장은 월 선택 드롭다운을 직접
-  // 조작할 수 있어야 하므로 여기서 매 렌더마다 강제로 되돌리면 안 된다 — 되돌리면 9월 등으로 바꿔도 렌더될 때마다
-  // 다시 이번 달로 슬쩍 돌아가버려서, 9월을 보며 고친 것처럼 보여도 실제로는 계속 이번 달 자료를 고치게 된다.
-  if(lt && !isMgr()) state.month = effectiveCurrentMonth(); // [수정] 선생님 로그인 때도 '자료 있는 가장 최근 달'이 아니라 실제 오늘 날짜의 달(관리자가 강제 지정했으면 그 달)을 기본으로 연다
+  // ④ [수정 2026-12-24] 일반 선생님도 월을 바꿔 볼 수 있다(예전엔 숨기고 매번 이번 달로 되돌렸다).
+  // 이번 달로 맞추는 건 로그인이 바뀌었을 때와 기준 달이 바뀌었을 때(달이 넘어감·관리자가 강제 지정) 한 번만 —
+  // 렌더마다 되돌리면 고른 달이 바로 풀려버린다. 관리자·실장은 예전처럼 건드리지 않는다.
+  const plain=!!(lt && !isMgr()), base=effectiveCurrentMonth();
+  if(plain){ const k=store.login+'|'+base; if(plainMonthKey!==k){ plainMonthKey=k; state.month=base; } }
+  else plainMonthKey='';
+  if(msel.value!==state.month) refreshMonthSel();
+  // 다른 달을 보는 채로 입력하지 않도록, 일반 선생님 화면엔 이번 달로 돌아가는 버튼을 보여준다
+  const back=document.getElementById('monthBack'), away=plain && state.month!==base;
+  msel.classList.toggle('away',away); back.style.display=away?'':'none';
+  if(away) back.textContent='↩ '+Number(base.slice(5))+'월로';
 }
 /* ---------- 구글 로그인: 구글 계정 이메일 ↔ [설정 → 선생님]에 등록한 구글 이메일로 선생님을 찾는다 ---------- */
 const DASH_GOOGLE_CLIENT_ID='4197840181-mncdclihclall3esgc4uofdn2mo7l14t.apps.googleusercontent.com';
@@ -24327,7 +24334,7 @@ function wlRows(){
 }
 /* ---------- 🏫 강의실 통장 — 아이가 강의실 QR(room.html)을 찍고 영어 이름 + 비밀번호 4자리로 직접 보낸다 ----------
    walletRooms: {id, academy, name, code(스태프 코드 4자리), token(QR 주소), createdAt, updatedAt, _deleted}
-   walletPins : {id:학생id, pin(원장님이 받아 적은 4자리), updatedAt}
+   walletPins : {id:학생id, pin(선생님이 받아 적은 4자리), updatedAt}
    서버 공개 칸(주소를 알아야만 읽힘, 목록은 못 봄):
      walletPay/<h>             h = PBKDF2(학원|영어이름|비밀번호) → {<학생id>:{c:반, t:학생 통장 토큰}}  (이름·비번이 같은 아이가 둘이면 반을 고르게)
      walletReq/<강의실토큰>/<id> 아이가 보낸 요청 {h,k,a,r,at} → 열려 있는 대시보드가 처리하고 지운 뒤 walletRes/<id> 에 결과를 남긴다
@@ -24481,7 +24488,7 @@ function wrOpenQr(roomId){
   ov.querySelector('#wrPoster').onclick=()=>wrPrintPosters([r]);
   ov.querySelector('#wrCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); }catch(e){ toast(url); } };
   ov.querySelector('#wrPrint').onclick=()=>{ const w=window.open('','_blank'); if(!w) return;
-    w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.name)} 통장 QR</title><style>body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c2433;text-align:center}.c{margin:20mm auto;width:150mm;border:4px solid #0e9f6e;border-radius:10mm;padding:12mm}h1{font-size:30pt;margin:2mm 0 6mm}svg{width:95mm;height:95mm}p{font-size:16pt;font-weight:800;color:#0e9f6e;margin:6mm 0 0}small{display:block;font-size:11pt;color:#6b7690;margin-top:2mm}</style><div class="c"><div style="font-size:13pt;color:#6b7690;font-weight:700">E-BEST 학원 화폐</div><h1>🏫 ${esc(r.name)} 통장</h1>${wlQrSvg(url)}<p>폰으로 찍고 영어 이름과 비밀번호로 보내요</p><small>비밀번호는 원장님께 말해서 정해요</small></div><script>onload=()=>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
+    w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(r.name)} 통장 QR</title><style>body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#1c2433;text-align:center}.c{margin:20mm auto;width:150mm;border:4px solid #0e9f6e;border-radius:10mm;padding:12mm}h1{font-size:30pt;margin:2mm 0 6mm}svg{width:95mm;height:95mm}p{font-size:16pt;font-weight:800;color:#0e9f6e;margin:6mm 0 0}small{display:block;font-size:11pt;color:#6b7690;margin-top:2mm}</style><div class="c"><div style="font-size:13pt;color:#6b7690;font-weight:700">E-BEST 학원 화폐</div><h1>🏫 ${esc(r.name)} 통장</h1>${wlQrSvg(url)}<p>폰으로 찍고 영어 이름과 비밀번호로 보내요</p><small>비밀번호는 선생님께 말해서 정해요</small></div><script>onload=()=>setTimeout(()=>print(),300)<\/script>`); w.document.close(); };
 }
 function wrOpenLedger(roomId){
   const r=(store.walletRooms||[]).find(x=>x.id===roomId); if(!r) return;
@@ -24541,8 +24548,9 @@ function wrOpenMenu(roomId){
   };
   draw();
 }
+function wrCanPin(s){ return isAdminRole() || !!(s && !s.guest && loginTeacher()); } // 학생 비밀번호는 일반 선생님도, 게스트 카드는 관리자만
 function wrOpenPin(sid){
-  if(!isAdminRole()) return; const s=wlPerson(sid); if(!s) return; const cur=wrPin(sid);
+  const s=wlPerson(sid); if(!s || !wrCanPin(s)) return; const cur=wrPin(sid);
   const ov=wlOverlay(`<div style="display:flex;justify-content:space-between;align-items:center"><b>🔒 ${wlName(s)} 보내기 비밀번호</b><button class="btn small" data-wlclose>✕ 닫기</button></div>
     <div style="font-size:.8rem;color:var(--sub);margin-top:8px;line-height:1.5">아이가 강의실 QR을 찍고 <b>영어 이름(${esc(s.nameEn||'없음')})</b>과 이 비밀번호를 넣으면 보낼 수 있어요.${s.nameEn?'':'<br><b style="color:#c0392b">영어 이름이 없어서 아직 보낼 수 없어요. 학생 명단에서 영어 이름을 먼저 넣어 주세요.</b>'}</div>
     <input id="wrP" inputmode="numeric" maxlength="4" value="${esc(cur)}" placeholder="숫자 4자리" style="${WL_INP};margin-top:10px;font-size:1.4rem;font-weight:800;text-align:center;letter-spacing:8px">
@@ -24754,7 +24762,7 @@ function renderWalletStu(){
       <td style="${TD};color:var(--sub);white-space:nowrap">${esc(classNameInMonth(s,state.month)||'미배정')}</td>
       <td style="${TD};font-weight:900;white-space:nowrap;${bal<0?'color:#c0392b':''}">${wlSymHtml(u)} ${bal.toLocaleString()} <span style="font-weight:400;color:var(--sub);font-size:.74rem">${u.name}</span></td>
       <td style="${TD};font-size:.78rem;color:var(--sub)">${last?`${esc(String(last.date).slice(5).replace('-','/'))} ${last.type==='in'?'+':'−'}${(Number(last.amount)||0).toLocaleString()} · ${esc(wlLabel(last))}`:'-'}</td>
-      <td class="wlact" style="${TD};white-space:nowrap"><button class="btn small" data-wlopen="${s.id}|in" title="적립">＋</button> <button class="btn small" data-wlopen="${s.id}|out" title="사용">－</button><br><button class="btn small" data-wlopen="${s.id}|led">내역</button> <button class="btn small" data-wlqr="${s.id}">QR</button>${admin?` <button class="btn small" data-wrpin="${s.id}" title="보내기 비밀번호" style="${wrPin(s.id)?'':'opacity:.45'}">🔒</button>`:''}</td></tr>`;
+      <td class="wlact" style="${TD};white-space:nowrap"><button class="btn small" data-wlopen="${s.id}|in" title="적립">＋</button> <button class="btn small" data-wlopen="${s.id}|out" title="사용">－</button><br><button class="btn small" data-wlopen="${s.id}|led">내역</button> <button class="btn small" data-wlqr="${s.id}">QR</button>${wrCanPin(s)?` <button class="btn small" data-wrpin="${s.id}" title="보내기 비밀번호" style="${wrPin(s.id)?'':'opacity:.45'}">🔒</button>`:''}</td></tr>`;
     });
     h+='</tbody></table></div></details>';
   });
