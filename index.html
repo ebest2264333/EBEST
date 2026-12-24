@@ -822,8 +822,14 @@ body[data-tab="attend"] .atable thead th{padding:5px 2px}
 .bgxT tr.end td{color:var(--sub)}
 .bgxT button.bgxName{all:unset;cursor:pointer;font-weight:700}
 .bgxT button.bgxName:focus-visible{outline:2px solid var(--pri);outline-offset:3px}
+.bkYr{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:.72rem;font-weight:600;color:var(--sub);background:#fff;white-space:nowrap;vertical-align:1px}
+.bgxTop{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);font-size:.8rem;color:var(--sub)}
+.bgxTop>:last-child{margin-left:auto}
+.bgxT tr[data-bgord]{cursor:grab}.bgxT tr[data-bgord] td:last-child{white-space:nowrap}
+.bgxT tr.ovUp td{box-shadow:inset 0 2px 0 var(--pri)}.bgxT tr.ovDn td{box-shadow:inset 0 -2px 0 var(--pri)}
+.bgxGrip{color:var(--sub);margin-right:8px;user-select:none}
 .bgxHd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:13px 16px;border-bottom:1px solid var(--line)}
-.bgxHd b{font-size:1.05rem;font-weight:800}.bgxHd span{font-size:.84rem;color:var(--sub);margin-left:auto}
+.bgxHd b{font-size:1.05rem;font-weight:800}.bgxHd>span:last-child{font-size:.84rem;color:var(--sub);margin-left:auto}
 .bgxIn{padding:14px 16px}.bgxIn+.bgxIn,#bgbHits{border-top:1px solid var(--line)}
 .bgxChips{display:flex;flex-wrap:wrap;gap:6px}
 .bgxChips small{font-weight:400;opacity:.8}
@@ -1015,6 +1021,7 @@ if(!store.bookCatalog) store.bookCatalog=[]; // 교재 마스터 목록(이름+�
 if(!store.bookCfg) store.bookCfg={orderDay:20}; // 교재 재고 설정 — orderDay: 다음달 교재 주문 권장이 뜨기 시작하는 날(매월 n일)
 if(!store.bookBilling) store.bookBilling=[]; // 교재비 청구 완료 기록 {id,sk(학생키),upTo(이 시각까지 배부분 청구),amount,count,date,by,_deleted}
 if(!store.bookOrders) store.bookOrders=[]; // 주문 대기 {id,itemId,qty,date,eta,received,receivedAt,by,_deleted}
+if(!store.bookShelf) store.bookShelf={}; // 교재 배부 목록 꾸미기 — {o:{책키:순서 번호(0=기본 순서)}, y:{책키:'2027'('-'=없음)}} 책키는 bkShelfKeys 참고
 if(!store.bookNeed) store.bookNeed={}; // 다음달 교재 소요 — {YYYY-MM: {반키|과목키: {teacher:true, by, at}}} 교사용 필요 체크
 if(!store.logos) store.logos={}; if(!store.walletLog) store.walletLog=[]; if(!store.walletTokens) store.walletTokens=[]; if(!store.walletRooms) store.walletRooms=[]; if(!store.walletPins) store.walletPins=[]; if(!store.walletGuests) store.walletGuests=[]; // 학원 화폐 내역·QR 코드·강의실 통장·아이 보내기 비밀번호
 if(!store.bookStock) store.bookStock=[]; // 교재 재고 품목 {id,academy,name,cat,min,base(기준일),_deleted}
@@ -1368,7 +1375,7 @@ if(!store.examAnalysis) store.examAnalysis=[]; // 내신 분석 — {id, academy
 if(!store.absentNotes) store.absentNotes={}; // 날짜별 결석생 요약의 '특이사항' 자유 메모 {YYYY-MM-DD: text}
 if(!store.passages || typeof store.passages!=='object' || Array.isArray(store.passages)) store.passages={}; // 지문 저장소 — {id:{id, kind:'tb'|'print'|'ext', grade, book, lesson, part, school, title, text, src, createdAt, updatedAt, updatedBy, _deleted}} · 원문 대조용 원문. id를 키로 쓰는 맵이라 바뀐 지문만 동기화됨
 if(!store.examTrends) store.examTrends=[]; // 동향 분석 리포트 — {id, academy, school, grade, title, memo, source:'ai'|'upload', entryIds, snaps, files, report:{headline,strategy,metrics,changes,teaching}, aiModel, createdAt, updatedAt, createdBy, _deleted} · 내신 분석 탭 안의 두 번째 탭, AI로 만든 리포트는 자동 저장
-const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','walletRooms','walletPins','walletGuests','bookCfg','bookBilling','bookOrders','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
+const SHARE_FIELDS=['timeSlots','rmoColors','logos','walletLog','walletTokens','walletRooms','walletPins','walletGuests','bookCfg','bookBilling','bookOrders','bookShelf','bookNeed','bookGiveLog','bookStock','bookStockLog','wordBooks','uploads','bookedit','bookdone','daysedit','timeedit','calendar','calendarTombstones','calCatColors','meetings','teachers','adminEmail','enrollment','newStudents','dropouts','compSeats','classOrder','consultRoles','students','admissionConsults','wordTests','attend','homework','stayback','bookGiven','uploadTombstones','uploadStamps','wordbookOptions','wordbookPerDay','testPaperOptions','giveSel','consultRequests','classRenames','records','assign','cmemo','worklog','weekplan','submits','handover','boardPosts','handoverGrid','monthOverride','examAnalysis','examTrends','absentNotes','bookCatalog','tuitionCatalog','papercheckEnabled','papercheckCols','papercheckData','worklogMonthly','worklogWeekly','wlMemo','yearSched','ttVersions','ttVerAuto','classMoves','passages'];
 // syllabus(실러버스)는 PDF/한글/워드 첨부가 커서 별도 경로(/syllabus)로, 낮은 빈도로만 동기화합니다 — 그래야 매 5초/매 입력마다 전체를 전송하지 않습니다.
 // 반 자료·학생 명단처럼 "삭제"가 중요한 항목은 병합하지 않고 통째로 교체한다(마지막 저장이 우선).
 // 병합 방식(mergeById)에는 삭제라는 개념이 없어서, 지운 반·학생이 다른 기기 자료와 합쳐지며 계속 되살아나기 때문.
@@ -1902,7 +1909,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122306;
+const APP_BUILD=2026122401;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -7804,6 +7811,16 @@ function bkFindItem(a,name){ const n=bkNorm(name); if(!n) return null; const L=(
   const n2=bkNoYr(n); const c=L.filter(x=>bkItemNames(x).some(v=>bkNoYr(v)===n2)); return c.length===1?c[0]:null; }
 // 같은 재고 품목을 가리키는 이름들("고등 베이직"·"고등 베이직 (2023)")은 모두 재고 품목 이름 하나로 보여준다. 재고에 없으면 적힌 이름 그대로
 function bkCanon(a,name){ const it=bkFindItem(a,name); return it?it.name:String(name||'').trim(); }
+// 순서·연도 태그를 적어 두는 이름표 — 재고 품목이면 품목 id(이름을 바꿔도 유지), 아니면 교재 이름. 재고에 나중에 등록해도 이름으로 적어 둔 값을 이어서 쓴다
+function bkShelfKeys(a,name){ const it=bkFindItem(a,name); return (it?[a+'|'+it.id]:[]).concat([a+'|'+subjKey(bkNorm(it?it.name:name))]); }
+function bkShelfGet(f,a,name){ const M=(store.bookShelf||{})[f]||{}; const k=bkShelfKeys(a,name).find(x=>M[x]!=null); return k?M[k]:null; }
+function bkShelfSet(f,a,name,v){ const S=store.bookShelf=store.bookShelf||{}; (S[f]=S[f]||{})[bkShelfKeys(a,name)[0]]=v; }
+// 연도 태그 — 제본 교재는 제본 정보의 년도를 그대로 쓰고, 나머지는 bookShelf.y 에 적는다
+function bkBindOf(a,name){ const it=bkFindItem(a,name); return it&&it.sub==='제본'&&it.bind?it:null; }
+function bkYearOf(a,name){ const b=bkBindOf(a,name); const y=b?b.bind.year:bkShelfGet('y',a,name); return y&&y!=='-'?String(y):''; }
+function bkYearSet(a,name,y){ const b=bkBindOf(a,name); if(b){ b.bind=Object.assign({},b.bind,{year:y||''}); b.updatedAt=Date.now(); } else if(y||bkShelfGet('y',a,name)) bkShelfSet('y',a,name,y||'-'); }
+function bkYearOpts(cur){ const y0=+todayISO().slice(0,4), L=[y0-2,y0-1,y0,y0+1,y0+2].map(String); if(cur&&!L.includes(cur)) L.unshift(cur); return `<option value="">연도 없음</option>${L.map(y=>`<option value="${esc(y)}" ${y===cur?'selected':''}>${esc(y)}년</option>`).join('')}`; }
+function bkYearChip(y){ return y?` <span class="bkYr">${esc(y)}년</span>`:''; }
 function bkSim(a,b){ a=bkNorm(a); b=bkNorm(b); if(!a||!b) return 0; if(a===b) return 1; if(a.includes(b)||b.includes(a)) return .85;
   const bg=s=>{ const m=new Map(); for(let i=0;i<s.length-1;i++){ const g=s.slice(i,i+2); m.set(g,(m.get(g)||0)+1); } return m; };
   const A=bg(a), B=bg(b); let inter=0; A.forEach((n,g)=>{ inter+=Math.min(n,B.get(g)||0); }); const tot=Math.max(1,a.length-1+b.length-1); return 2*inter/tot; }
@@ -8036,6 +8053,17 @@ function bgBookGroups(list){
 const BG_CATS=[['wb','단어장'],['tp','시험책'],['gen','일반 교재']]; // 일반 교재(gen) 안에서 주문 교재(book) · 제본 교재(bind)로 한 번 더 나눈다
 const BG_KINDS=[['','전체'],['book','주문 교재'],['bind','제본 교재']];
 function bgCatHit(g,cat,kind){ return cat==='all'||(cat==='gen'?(g.cat==='book'||g.cat==='bind')&&(!kind||g.cat===kind):g.cat===cat); }
+// 사용자가 정한 순서(번호가 있는 책 먼저, 번호 순), 없으면 원래 순서. 다 준 교재는 원래 순서에서만 맨 아래로 간다
+function bgRank(g){ return Number(bkShelfGet('o',g.academy,g.name))||0; }
+function bgTabOf(g){ return g.cat==='book'||g.cat==='bind'?'gen':g.cat; }
+function bgIsEnd(g){ return !bgOptG(g)&&g.tgt<=g.done; }
+function bgSortShown(L){ const R=new Map(L.map(x=>[x[0],bgRank(x[0])])), any=[...R.values()].some(Boolean), T=BG_CATS.map(x=>x[0]);
+  return L.sort(([a],[b])=>{ const x=R.get(a), y=R.get(b); return (any?T.indexOf(bgTabOf(a))-T.indexOf(bgTabOf(b)):0) || (!x-!y) || x-y || bgIsEnd(a)-bgIsEnd(b); }); }
+// 보이는 목록에서 from 번째를 to 번째로 — 보이는 책들이 가진 번호끼리만 다시 나눠서, 다른 선생님 교재처럼 지금 안 보이는 책의 순서는 그대로 둔다
+function bgReorder(L,from,to){
+  if(from===to||!L[from]||!L[to]) return false;
+  let mx=Math.max(0,...Object.values((store.bookShelf||{}).o||{}).map(Number)); const no=L.map(g=>bgRank(g)||++mx); for(let i=1;i<no.length;i++) no[i]=Math.max(no[i],no[i-1]+1);
+  const N=L.slice(); N.splice(to,0,N.splice(from,1)[0]); N.forEach((g,i)=>{ if(bgRank(g)!==no[i]) bkShelfSet('o',g.academy,g.name,no[i]); }); return true; }
 function bgOptG(g){ return g.rows.every(r=>r.opt); } // 단어장·시험지 — 필요한 학생만 받으므로 "남음"으로 세지 않는다
 function bgGroupCat(g){ const k=g.rows[0].col.key; if(k.startsWith('wb:')) return 'wb'; if(k.startsWith('tp:')) return 'tp';
   const it=bkFindItem(g.academy,g.name); if(it) return it.cat==='단어장'?'wb':it.cat==='시험책'?'tp':(it.sub==='제본'?'bind':'book');
@@ -8119,7 +8147,7 @@ function bgNoteSet(r,note,stus,on,dt){
 }
 function renderBookGiveByBook(list){
   const lt=loginTeacher(); const G=bgBookGroups(list).concat(bgStockOnlyGroups(bgBookGroups(list))); window.__bgb=G;
-  const q=bkNorm(state.bgbQ||''); const sel=G.find(g=>g.key===state.bgBook)||null; const cat=state.bgCat||'', kind=cat==='gen'?(state.bgKind||''):'', subj=state.bgSubj||'';
+  const q=bkNorm(state.bgbQ||''); const sel=G.find(g=>g.key===state.bgBook)||null; const cat=state.bgCat||'', kind=cat==='gen'?(state.bgKind||''):'', subj=state.bgSubj||'', admin=isAdminRole();
   const nb=bgNoBookCount(list);
   if(!G.length) return '<div class="bgxEmpty">배부할 교재가 없어요. [반별 보기 · 교재 정하기]에서 반마다 교재명을 먼저 적어주세요.</div>';
   // ① 종류 → 과목 → 교재. 검색어가 있으면 종류와 상관없이 전체에서 찾는다
@@ -8133,19 +8161,24 @@ function renderBookGiveByBook(list){
   if(!q&&cat==='gen') h+=`<div class="bgxBar"><b>종류</b><div class="bgxChips">${BG_KINDS.map(([k,l])=>`<button class="chip ${kind===k?'on':''}" data-bgbkind="${k}" style="padding:4px 11px;font-size:.78rem">${l} <small>${G.filter(g=>bgCatHit(g,'gen',k)).length}</small></button>`).join('')}</div></div>`;
   const subjList=(cat==='gen'||cat==='all')?(()=>{ const cnt=new Map(); G.filter(inCat).forEach(g=>g.subs.forEach(x=>cnt.set(x,(cnt.get(x)||0)+1))); return [...cnt.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ko')).map(x=>x[0]); })():[];
   if(!q&&subjList.length>1) h+=`<div class="bgxBar"><b>과목</b><div class="bgxChips">${[''].concat(subjList).map(x=>`<button class="chip ${subj===x?'on':''}" data-bgbsubj="${esc(x)}" style="padding:4px 11px;font-size:.78rem">${x?esc(x):'전체'}</button>`).join('')}</div></div>`;
-  const shown=G.map((g,i)=>[g,i]).filter(([g])=>q?bkNorm(g.name).includes(q):(cat&&inCat(g)&&(!subj||g.subs.includes(subj))));
-  const isEnd=g=>!bgOptG(g)&&g.tgt<=g.done; shown.sort((a,b)=>isEnd(a[0])-isEnd(b[0])); // 다 준 교재는 맨 아래
-  const row=([g,i])=>{ const it=bkFindItem(g.academy,g.name), st=it?bkCalc(it).stock:null, opt=bgOptG(g), end=isEnd(g);
-    return `<tr data-bgbk="${i}" class="${sel&&sel.key===g.key?'on':end?'end':''}"><td><button class="bgxName">${esc(g.name)}</button></td><td>${opt?bgGotList(g,list).length+'명 받음':end?'다 줌':`<b>${g.tgt-g.done}명 남음</b>`}</td><td>${st==null?'<span title="재고 품목 이름과 달라요">-</span>':st}</td></tr>`; };
-  const listH=(!cat&&!q)?'<div class="bgxEmpty">위에서 교재 종류를 고르세요</div>':shown.length?`<table class="bgxT"><thead><tr><th>교재</th><th>배부</th><th>재고</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>`:'<div class="bgxEmpty">해당하는 교재가 없어요</div>';
+  const Y=new Map(G.map(g=>[g,bkYearOf(g.academy,g.name)])), years=(cat==='gen'||cat==='all')?[...new Set(G.filter(inCat).map(g=>Y.get(g)).filter(Boolean))].sort().reverse():[], yr=years.includes(state.bgYear)?state.bgYear:'';
+  if(!q&&years.length) h+=`<div class="bgxBar"><b>연도</b><div class="bgxChips">${[''].concat(years).map(x=>`<button class="chip ${yr===x?'on':''}" data-bgbyear="${esc(x)}" style="padding:4px 11px;font-size:.78rem">${x?esc(x)+'년':'전체'}</button>`).join('')}</div></div>`;
+  const shown=bgSortShown(G.map((g,i)=>[g,i]).filter(([g])=>q?bkNorm(g.name).includes(q):(cat&&inCat(g)&&(!subj||g.subs.includes(subj))&&(!yr||Y.get(g)===yr))));
+  const canOrd=admin&&!q&&cat&&cat!=='all'&&shown.length>1, ord=canOrd&&!!state.bgOrd; window.__bgOrdL=shown.map(x=>x[0]);
+  const row=([g,i])=>{ const it=bkFindItem(g.academy,g.name), st=it?bkCalc(it).stock:null, opt=bgOptG(g), end=bgIsEnd(g);
+    return `<tr data-bgbk="${i}" class="${sel&&sel.key===g.key?'on':end?'end':''}"><td><button class="bgxName">${esc(g.name)}</button>${bkYearChip(Y.get(g))}</td><td>${opt?bgGotList(g,list).length+'명 받음':end?'다 줌':`<b>${g.tgt-g.done}명 남음</b>`}</td><td>${st==null?'<span title="재고 품목 이름과 달라요">-</span>':st}</td></tr>`; };
+  const ordRow=([g],i)=>`<tr data-bgord="${i}" draggable="true"><td><span class="bgxGrip" aria-hidden="true">⠿</span><b>${esc(g.name)}</b>${bkYearChip(Y.get(g))}</td><td><button class="btn small" data-bgmv="${i}|0" aria-label="${esc(g.name)} 맨 위로" ${i?'':'disabled'}>맨 위</button> <button class="btn small" data-bgmv="${i}|${i-1}" aria-label="${esc(g.name)} 위로" ${i?'':'disabled'}>▲</button> <button class="btn small" data-bgmv="${i}|${i+1}" aria-label="${esc(g.name)} 아래로" ${i<shown.length-1?'':'disabled'}>▼</button></td></tr>`;
+  const ordTop=!canOrd?'':ord?`<div class="bgxTop"><span>끌어서 옮기거나 버튼을 누르세요. 모든 선생님에게 같은 순서로 보여요.</span><span style="white-space:nowrap">${shown.some(x=>bgRank(x[0]))?'<button class="btn small" id="bgOrdReset">기본 순서로</button> ':''}<button class="btn small" id="bgOrdBtn" style="background:var(--pri);border-color:var(--pri);color:#fff">완료</button></span></div>`:'<div class="bgxTop"><button class="btn small" id="bgOrdBtn">순서 바꾸기</button></div>';
+  const listH=ord?ordTop+`<table class="bgxT"><tbody>${shown.map(ordRow).join('')}</tbody></table>`:(!cat&&!q)?'<div class="bgxEmpty">위에서 교재 종류를 고르세요</div>':shown.length?ordTop+`<table class="bgxT"><thead><tr><th>교재</th><th>배부</th><th>재고</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>`:'<div class="bgxEmpty">해당하는 교재가 없어요</div>';
   // ② 고른 교재를 받을 학생
   let pane='<div class="bgxEmpty">교재를 고르거나 바코드를 찍으면 여기에서 나눠줄 수 있어요</div>';
   if(sel){
     const it=bkFindItem(sel.academy,sel.name), st=it?bkCalc(it).stock:null, opt=bgOptG(sel), left=opt?0:sel.tgt-sel.done;
     const nx=g=>!opt && !bgOptG(g) && g.key!==sel.key && g.tgt>g.done; const sameF=g=>(!cat||inCat(g))&&(!subj||g.subs.includes(subj));
-    let nextI=G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
+    const nxS=shown.find(([g])=>nx(g)&&sameF(g)); let nextI=nxS?nxS[1]:G.findIndex(g=>nx(g)&&sameF(g)); if(nextI<0) nextI=G.findIndex(nx); // 같은 종류·과목 안에서 다음 교재 먼저
     const note=opt?null:bgNoteFor(sel.academy,sel.name), noteOn=!!note&&bgNoteOn(sel,note), noteSt=note?bkCalc(note).stock:0;
-    pane=`<div class="bgxHd"><b>${esc(sel.name)}</b><span>${opt?'':`${sel.done}/${sel.tgt}명 받음 · `}${st==null?'재고 품목 없음':'재고 '+st+'권'}${st!=null&&st<left?' (남은 학생보다 적음)':''}</span></div>${it?(bkBindChip(it)?`<div class="bgxIn" style="padding:8px 16px">${bkBindChip(it)}</div>`:''):`<div class="bgxIn" style="padding:8px 16px">${bkLinkHTML(sel.academy,sel.name)}</div>`}`
+    const gen=sel.cat==='book'||sel.cat==='bind', yCur=bkYearOf(sel.academy,sel.name);
+    pane=`<div class="bgxHd"><b>${esc(sel.name)}</b>${gen&&admin?`<select id="bgYear" aria-label="연도 태그" style="padding:4px 8px;font-size:.8rem;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)">${bkYearOpts(yCur)}</select>`:bkYearChip(yCur)}<span>${opt?'':`${sel.done}/${sel.tgt}명 받음 · `}${st==null?'재고 품목 없음':'재고 '+st+'권'}${st!=null&&st<left?' (남은 학생보다 적음)':''}</span></div>${it?(bkBindChip(it)?`<div class="bgxIn" style="padding:8px 16px">${bkBindChip(it)}</div>`:''):`<div class="bgxIn" style="padding:8px 16px">${bkLinkHTML(sel.academy,sel.name)}</div>`}`
       +(note?`<div class="bgxIn" style="padding:10px 16px"><label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;cursor:pointer;font-size:.88rem"><input type="checkbox" id="bgbNote" ${noteOn?'checked':''}><b>${esc(note.name)}</b> 같이 주기 <span style="margin-left:auto;color:var(--sub);font-size:.84rem">재고 ${noteSt}권</span></label></div>`:'')
       +bgPickHTML(sel,list,note,noteOn)
       +(nextI>=0?`<div class="bgxIn" style="text-align:right"><button class="btn small" data-bgbk="${nextI}">다음 교재: ${esc(G[nextI].name)}</button></div>`:'');
@@ -8159,8 +8192,17 @@ function bindBookGiveByBook(v,list){
   const mo=v.querySelector('#bgMyOnly'); if(mo) mo.onchange=()=>{ state.myOnly=mo.checked; render(true); };
   const bd=v.querySelector('#bgDate'); if(bd) bd.onchange=()=>{ state.bgDate=bd.value||''; };
   v.querySelectorAll('[data-bgbk]').forEach(b=>b.onclick=()=>{ const g=G[+b.dataset.bgbk]; if(!g) return; state.bgBook=g.key; state.bgbStu=''; render(true); setTimeout(()=>{ const p=v.querySelector('#bgbStu'); if(p&&innerWidth<=900) p.closest('.bgxPane').scrollIntoView({behavior:'smooth',block:'start'}); if(p&&p.id&&matchMedia('(pointer:fine)').matches) p.focus({preventScroll:true}); },30); });
-  v.querySelectorAll('[data-bgbcat]').forEach(b=>b.onclick=()=>{ state.bgCat=b.dataset.bgbcat; state.bgKind=''; state.bgSubj=''; state.bgbQ=''; render(true); });
+  v.querySelectorAll('[data-bgbcat]').forEach(b=>b.onclick=()=>{ state.bgCat=b.dataset.bgbcat; state.bgOrd=false; state.bgYear=''; state.bgKind=''; state.bgSubj=''; state.bgbQ=''; render(true); });
   v.querySelectorAll('[data-bgbkind]').forEach(b=>b.onclick=()=>{ state.bgKind=b.dataset.bgbkind; state.bgSubj=''; render(true); });
+  v.querySelectorAll('[data-bgbyear]').forEach(b=>b.onclick=()=>{ state.bgYear=b.dataset.bgbyear; render(true); });
+  const ys=v.querySelector('#bgYear'); if(ys&&sel) ys.onchange=()=>{ bkYearSet(sel.academy,sel.name,ys.value); if(state.bgYear&&state.bgYear!==ys.value) state.bgYear=''; save(); toast(ys.value?ys.value+'년 태그를 달았어요':'연도 태그를 뺐어요'); render(true); };
+  const ob=v.querySelector('#bgOrdBtn'); if(ob) ob.onclick=()=>{ state.bgOrd=!state.bgOrd; render(true); };
+  const oL=window.__bgOrdL||[], mv=(i,j)=>{ if(bgReorder(oL,i,j)){ save(); render(true); } };
+  const or=v.querySelector('#bgOrdReset'); if(or) or.onclick=()=>{ if(!confirm('이 목록의 순서를 기본으로 되돌릴까요?')) return; oL.forEach(g=>{ if(bgRank(g)) bkShelfSet('o',g.academy,g.name,0); }); save(); render(true); };
+  v.querySelectorAll('[data-bgmv]').forEach(b=>b.onclick=()=>{ const [i,j]=b.dataset.bgmv.split('|').map(Number); mv(i,j); });
+  { let from=-1; const R=[...v.querySelectorAll('[data-bgord]')], clr=()=>R.forEach(x=>x.classList.remove('ovUp','ovDn'));
+    R.forEach((x,i)=>{ x.ondragstart=e=>{ from=i; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',String(i)); }; x.ondragend=()=>{ from=-1; clr(); };
+      x.ondragover=e=>{ if(from<0) return; e.preventDefault(); clr(); if(i!==from) x.classList.add(i>from?'ovDn':'ovUp'); }; x.ondrop=e=>{ e.preventDefault(); const f=from; from=-1; clr(); if(f>=0) mv(f,i); }; }); }
   v.querySelectorAll('[data-bgbsubj]').forEach(b=>b.onclick=()=>{ state.bgSubj=b.dataset.bgbsubj; render(true); });
   const qi=v.querySelector('#bgbQ'); if(qi){ qi.oninput=()=>{ state.bgbQ=qi.value; clearTimeout(window.__bgbT); window.__bgbT=setTimeout(()=>{ render(true); const n=document.getElementById('bgbQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }; }
   if(sel){
@@ -8190,7 +8232,7 @@ function bindBookGiveByBook(v,list){
   const pick=raw=>{ const it=bcFind(raw); if(!it){ bcBeep(false); toast('등록 안 된 바코드예요 — 교재 › 재고 › 📷 바코드 스캔에서 먼저 품목에 연결해주세요'); return; }
     const ns=bkItemNames(it); const i=G.findIndex(g=>g.academy===it.academy && ns.includes(bkNorm(g.name)));
     if(i<0){ bcBeep(false); toast('"'+it.name+'" 을(를) 받을 반이 없어요 (반별 보기에서 교재명을 확인해주세요)'); return; }
-    bcBeep(true); bgbStopCam(); state.bgBook=G[i].key; state.bgbStu=''; state.bgCat=G[i].cat==='wb'||G[i].cat==='tp'?G[i].cat:'gen'; state.bgKind=''; state.bgSubj=''; state.bgbQ=''; render(true); };
+    bcBeep(true); bgbStopCam(); state.bgBook=G[i].key; state.bgbStu=''; state.bgCat=G[i].cat==='wb'||G[i].cat==='tp'?G[i].cat:'gen'; state.bgKind=''; state.bgSubj=''; state.bgYear=''; state.bgOrd=false; state.bgbQ=''; render(true); };
   const bi=v.querySelector('#bgbBC'); if(bi) bi.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const x=bi.value.trim(); bi.value=''; if(x) pick(x); } };
   const cb=v.querySelector('#bgbCam'); if(cb) cb.onclick=async()=>{ if(window.__bgbCam){ bgbStopCam(); return; }
     try{ if(!window.isSecureContext) throw new Error('카메라는 https 주소에서만 쓸 수 있어요'); await bcLoadZxing(); v.querySelector('#bgbCamBox').style.display='block'; cb.textContent='카메라 끄기';
@@ -8270,7 +8312,7 @@ function bkWireCat(extra){ const c=document.querySelector('#bkC'); if(!c) return
   // 제본 정보를 바꾸면 품목명도 따라 바뀐다 — 단, 품목명을 직접 고쳐 쓴 경우엔 건드리지 않는다(↻ 버튼으로만 덮어씀)
   const autoName=force=>{ if(!nm || !isBind()) return; const n=bkBindName(read()); if(force || !nm.value.trim() || nm.value===lastAuto) nm.value=n; lastAuto=n; };
   const semVis=()=>{ const k=document.querySelector('#bkBK'), N=!k||k.value==='내신 제본'; ['#bkBSL','#bkBEL'].forEach(id=>{ const e=document.querySelector(id); if(e) e.style.display=N?'block':'none'; }); };
-  const sync=()=>{ const l=document.querySelector('#bkSL'); if(l) l.style.display=c.value==='교재'?'block':'none'; const b=box(); if(b) b.style.display=isBind()?'flex':'none'; semVis(); autoName(false); };
+  const sync=()=>{ const l=document.querySelector('#bkSL'); if(l) l.style.display=c.value==='교재'?'block':'none'; const b=box(); if(b) b.style.display=isBind()?'flex':'none'; const y=document.querySelector('#bkYL'); if(y) y.style.display=c.value==='교재'&&!isBind()?'block':'none'; semVis(); autoName(false); };
   c.onchange=()=>{ sync(); if(extra) extra(c); };
   if(sub) sub.onchange=sync;
   ['#bkBK','#bkBY','#bkBP','#bkBG','#bkBS','#bkBE'].forEach(id=>{ const e=document.querySelector(id); if(e){ e.addEventListener('change',()=>{ if(id==='#bkBK') semVis(); autoName(false); }); e.addEventListener('input',()=>autoName(false)); } });
@@ -8559,6 +8601,8 @@ function bkPruneAuto(){
 /* 🏷 과목 태그 — 재고 책이 어느 과목용인지(it.tags). 인수인계표에서 교재를 고를 때 과목 버튼으로 나눠 보는 데 쓴다 */
 function bkTagList(t){ return [...new Set(String(t==null?'':t).split(/[,/·;、]/).map(x=>{ x=x.trim(); return /^[a-z]+$/i.test(x)?x.toUpperCase():x; }).filter(Boolean))]; }
 function bkTagChips(it){ return (it&&it.tags||[]).map(t=>`<span style="display:inline-block;background:#eef3ff;color:#2f4fb5;border-radius:6px;padding:1px 6px;font-size:.68rem;font-weight:700;margin-left:4px">${esc(t)}</span>`).join(''); }
+function bkYearField(it){ const c=it?it.cat:'단어장'; return `<label id="bkYL" style="display:${c==='교재'&&it.sub!=='제본'?'block':'none'}">연도 태그<select id="bkY" style="${BK_INP}">${bkYearOpts(it?bkYearOf(it.academy,it.name):'')}</select></label>`; }
+function bkYearSave(ov,it){ const y=ov.querySelector('#bkY'); if(y&&it.cat==='교재'&&it.sub!=='제본') bkYearSet(it.academy,it.name,y.value); }
 function bkTagField(it){ return `<label>과목 (어느 과목용 책인지 · 여러 개면 쉼표로)<input id="bkTG" autocomplete="off" style="${BK_INP}" placeholder="예: RC" value="${esc((it&&it.tags||[]).join(', '))}"></label>`; }
 /* ---------- 📗 재고 품목 엑셀로 한 번에 등록 (관리자·실장) ----------
    새 이름이면 품목을 새로 만들고(수량 = 처음 재고), 이미 있는 품목이면 적힌 칸(수량·단가·기준·바코드)만 고친다. 빈 칸은 건드리지 않는다.
@@ -8678,7 +8722,7 @@ function renderBookStock(){
         return void(h+=`<tr style="background:#fffdf5"><td style="${TD};background:#eef1f6;color:#7a8499;text-align:center;font-size:.74rem">${i+1}</td><td style="${TD};font-weight:700">${esc(it.name)}</td><td style="${TD};text-align:center;white-space:nowrap">${it.cat}</td><td style="${TD};text-align:center">-</td><td style="${TD};text-align:center;color:#8b93a7">-</td><td style="${TD};text-align:center;color:#8b93a7">-</td><td style="${TD};text-align:center;color:#8b93a7">-</td><td style="${TD};text-align:center">${it.need||'-'}</td><td style="${TD}"></td><td style="${TD};text-align:center">-</td><td style="${TD};text-align:center"><span style="background:#fff4e0;border:1px solid #f5c77e;border-radius:6px;padding:2px 7px;font-size:.72rem">재고 미입력</span></td><td style="${TD};text-align:center">${admin?`<button class="btn small" style="white-space:nowrap" data-bkreg="${ui}">재고 입력</button>${blType(it.cat)?` <button class="btn small" style="white-space:nowrap;color:#dc2626" data-bkvdel="${ui}" title="단어장·시험지 목록에서 삭제">✕</button>`:''}`:''}</td></tr>`); }
       const c=bkCalc(it,NM); const bg=c.low?'#fff1f1':(i%2?'#fafbfd':'#fff');
       h+=`<tr style="background:${bg}"><td style="${TD};background:#eef1f6;color:#7a8499;text-align:center;font-size:.74rem">${i+1}</td>
-        <td style="${TD};white-space:normal;font-weight:700">${EDM?`<input data-bkf="${it.id}|name" value="${esc(it.name)}" style="${EIN};text-align:left;font-weight:700">`:esc(it.name)}${it.barcode?`<span title="바코드 ${esc(it.barcode)}" style="font-size:.68rem;color:#8b93a7;font-weight:400;margin-left:4px">▮▯▮</span>`:''}${bkTagChips(it)}${bkBindChip(it)}${it.cat==='단어장'?(EDM?`<div style="margin-top:3px;font-weight:400;font-size:.74rem;color:var(--sub)">데이당 단어 수 <input type="number" min="0" data-bkper="${encodeURIComponent(it.academy)}|${encodeURIComponent(it.name)}" value="${wbPerDay(it.academy,it.name)||''}" style="${EIN};width:64px" title="단어시험에서 범위만 쓰면 전체 개수가 자동 계산돼요"></div>`:(wbPerDay(it.academy,it.name)?` <span style="font-weight:400;font-size:.72rem;color:#8b93a7">· 데이당 ${wbPerDay(it.academy,it.name)}</span>`:'')):''}</td>
+        <td style="${TD};white-space:normal;font-weight:700">${EDM?`<input data-bkf="${it.id}|name" value="${esc(it.name)}" style="${EIN};text-align:left;font-weight:700">`:esc(it.name)}${it.barcode?`<span title="바코드 ${esc(it.barcode)}" style="font-size:.68rem;color:#8b93a7;font-weight:400;margin-left:4px">▮▯▮</span>`:''}${bkTagChips(it)}${it.bind&&it.sub==='제본'?'':bkYearChip(bkYearOf(it.academy,it.name))}${bkBindChip(it)}${it.cat==='단어장'?(EDM?`<div style="margin-top:3px;font-weight:400;font-size:.74rem;color:var(--sub)">데이당 단어 수 <input type="number" min="0" data-bkper="${encodeURIComponent(it.academy)}|${encodeURIComponent(it.name)}" value="${wbPerDay(it.academy,it.name)||''}" style="${EIN};width:64px" title="단어시험에서 범위만 쓰면 전체 개수가 자동 계산돼요"></div>`:(wbPerDay(it.academy,it.name)?` <span style="font-weight:400;font-size:.72rem;color:#8b93a7">· 데이당 ${wbPerDay(it.academy,it.name)}</span>`:'')):''}</td>
         <td style="${TD};text-align:center;white-space:nowrap">${EDM?`<select data-bkf="${it.id}|cat" style="${EIN};width:auto">${BK_CATS.map(x=>`<option ${x===it.cat?'selected':''}>${x}</option>`).join('')}</select>${it.cat==='교재'?`<select data-bkf="${it.id}|sub" style="${EIN};width:auto"><option value="주문" ${it.sub!=='제본'?'selected':''}>주문</option><option value="제본" ${it.sub==='제본'?'selected':''}>제본</option></select>`:''}`:esc(bkCatLabel(it))}</td>
         <td style="${TD};text-align:center">${EDM?`<input type="number" min="0" data-bkf="${it.id}|price" value="${Number(it.price)||0}" style="${EIN};width:90px">`:(it.price?fmtWon(it.price):'-')}</td>
         <td style="${TD};text-align:center">${c.inn}</td><td style="${TD};text-align:center">${c.man+c.auto}</td>
@@ -8787,7 +8831,7 @@ function bindBookStock(v){
   if(addB) addB.onclick=()=>{
     bkModal('재고 품목 추가',`${academies().length>1?`<label>학원<select id="bkA" style="${BK_INP}">${acOpts()}</select></label>`:''}
       <label>품목명 (교재배부의 교재명과 똑같이 쓰면 자동 출고돼요)<input id="bkN" style="${BK_INP}" placeholder="예: Voca 1000"></label>
-      <label>분류<select id="bkC" style="${BK_INP}">${catOpts('단어장')}</select></label>${bkSubField('단어장','주문')}${bkTagField(null)}
+      <label>분류<select id="bkC" style="${BK_INP}">${catOpts('단어장')}</select></label>${bkSubField('단어장','주문')}${bkYearField(null)}${bkTagField(null)}
       <label>현재 보유 수량 (처음 재고)<input id="bkQ" type="number" min="0" value="0" style="${BK_INP}"></label>
       <label>주문 권장 기준 (권 미만이면 알림, 0 = 알림 없음)<input id="bkM" type="number" min="0" value="5" style="${BK_INP}"></label>
       <label>단가 (원, 교재비 청구에 사용)<input id="bkP" type="number" min="0" value="0" style="${BK_INP}"></label>
@@ -8798,7 +8842,7 @@ function bindBookStock(v){
       const bcv=bcNorm((ov.querySelector('#bkBC')||{}).value); const bco=bcv&&bcOwner(bcv); if(bco){ toast('이 바코드는 이미 "'+bco.name+'"에 연결돼 있어요'); return false; } window.__bcPendingCode='';
       const it={id:catNewId('st'),academy:a,name,cat:ov.querySelector('#bkC').value,sub:bkSubVal(ov),bind:bkBindVal(ov)||undefined,barcode:bcv||undefined,min:Number(ov.querySelector('#bkM').value)||0,price:Number(ov.querySelector('#bkP').value)||0,base:todayISO(),createdAt:Date.now(),updatedAt:Date.now()};
       { const tg=bkTagList((ov.querySelector('#bkTG')||{}).value); if(tg.length) it.tags=tg; }
-      store.bookStock.push(it); blAddName(a,it.cat,name); const q=Number(ov.querySelector('#bkQ').value)||0; if(q>0) logAdd(it,'in',q,todayISO(),'처음 재고');
+      store.bookStock.push(it); bkYearSave(ov,it); blAddName(a,it.cat,name); const q=Number(ov.querySelector('#bkQ').value)||0; if(q>0) logAdd(it,'in',q,todayISO(),'처음 재고');
       save(); bkRr();
     });
     bkWireCat(c=>{ const m=document.querySelector('#bkM'); if(m) m.value=bkDefMin(c.value); });
@@ -8838,7 +8882,7 @@ function bindBookStock(v){
   v.querySelectorAll('[data-bked]').forEach(b=>b.onclick=()=>{
     const it=find(b.dataset.bked); if(!it) return;
     bkModal('품목 수정',`<label>품목명<input id="bkN" style="${BK_INP}" value="${esc(it.name)}"></label>
-      <label>분류<select id="bkC" style="${BK_INP}">${catOpts(it.cat)}</select></label>${bkSubField(it.cat,it.sub,it.bind)}${bkTagField(it)}
+      <label>분류<select id="bkC" style="${BK_INP}">${catOpts(it.cat)}</select></label>${bkSubField(it.cat,it.sub,it.bind)}${bkYearField(it)}${bkTagField(it)}
       <label>주문 권장 기준 (권 미만, 0 = 알림 없음 · 단어장·시험책만 적용, 나머지 교재는 필요 권수 기준)<input id="bkM" type="number" min="0" value="${Number(it.min)||0}" style="${BK_INP}"></label>
       <label>단가 (원, 교재비 청구에 사용)<input id="bkP" type="number" min="0" value="${Number(it.price)||0}" style="${BK_INP}"></label>
       <label>바코드 (선택 · 📷 스캔 창에서 찍으면 자동으로 들어가요)<input id="bkBC" autocomplete="off" style="${BK_INP}" placeholder="예: 9788927712345" value="${esc(it.barcode||'')}"></label>
@@ -8851,7 +8895,7 @@ function bindBookStock(v){
       if(name!==oN) blRenameRefs(it.academy,oC,oN,name);
       if(nC!==oC){ blRemoveName(it.academy,oC,name); blAddName(it.academy,nC,name); }
       { const tg=bkTagList((ov.querySelector('#bkTG')||{}).value); if(tg.length) it.tags=tg; else delete it.tags; }
-      it.name=name; it.cat=nC; it.sub=bkSubVal(ov); { const bd=bkBindVal(ov); if(bd) it.bind=bd; else delete it.bind; } if(bcv) it.barcode=bcv; else delete it.barcode; { const al=String((ov.querySelector('#bkAL')||{}).value||'').split(',').map(x=>x.trim()).filter(x=>x&&bkNorm(x)!==bkNorm(name)); if(name!==oN && bkNorm(oN)!==bkNorm(name)) al.push(oN); if(al.length) it.aliases=[...new Set(al)]; else delete it.aliases; } it.min=Number(ov.querySelector('#bkM').value)||0; it.price=Number(ov.querySelector('#bkP').value)||0; it.base=ov.querySelector('#bkB').value||it.base; it.updatedAt=Date.now(); save(); bkRr();
+      it.name=name; it.cat=nC; it.sub=bkSubVal(ov); { const bd=bkBindVal(ov); if(bd) it.bind=bd; else delete it.bind; } if(bcv) it.barcode=bcv; else delete it.barcode; { const al=String((ov.querySelector('#bkAL')||{}).value||'').split(',').map(x=>x.trim()).filter(x=>x&&bkNorm(x)!==bkNorm(name)); if(name!==oN && bkNorm(oN)!==bkNorm(name)) al.push(oN); if(al.length) it.aliases=[...new Set(al)]; else delete it.aliases; } it.min=Number(ov.querySelector('#bkM').value)||0; it.price=Number(ov.querySelector('#bkP').value)||0; it.base=ov.querySelector('#bkB').value||it.base; it.updatedAt=Date.now(); bkYearSave(ov,it); save(); bkRr();
     });
     bkWireCat(); const d=document.querySelector('#bkDel'); if(d) d.onclick=()=>{ if(!confirm('"'+it.name+'" 품목과 입출고 기록을 삭제할까요?'+(blType(it.cat)?'\n(단어시험 선택 목록에서도 빠져요)':''))) return; blRemoveName(it.academy,it.cat,it.name); it._deleted=true; it.updatedAt=Date.now(); (store.bookStockLog||[]).forEach(x=>{ if(x.itemId===it.id){ x._deleted=true; x.updatedAt=Date.now(); } }); save(); document.getElementById('bkOv')?.remove(); bkRr(); };
   });
