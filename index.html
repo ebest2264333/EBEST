@@ -1909,7 +1909,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122402;
+const APP_BUILD=2026122403;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -8281,8 +8281,9 @@ function bkBindDefaults(){ // 지금 시기에 준비할 시험 기준: 3~4월 1
 }
 // 학기·시험(중간/기말)은 내신 제본에만 쓴다 — RC노트 같은 다른 종류는 학기 구분이 없다
 function bkBindIsNaesin(b){ return ((b&&b.kind)||'내신 제본')==='내신 제본'; }
-function bkBindName(b){ if(!b) return ''; const N=bkBindIsNaesin(b); return [b.year, b.grade, bkKindLabel(b.kind)].concat(N?[b.pub, b.sem?b.sem+'학기':'', b.exam]:[b.what], b.rev?'개정':'').filter(Boolean).join(' '); }
-function bkBindMiss(b){ b=b||{}; const N=bkBindIsNaesin(b); return [[b.year,'년도'],[b.grade,'학년'],[b.kind,'종류']].concat(N?[[b.pub,'출판사'],[b.sem,'학기']]:[[b.what,b.kind==='RC노트'?'원래 교재 이름':'내용']]).filter(x=>!x[0]).map(x=>x[1]); }
+function bkBindHasGrade(b){ return (b&&b.kind)!=='RC노트'; } // RC노트는 학년을 적지 않는다
+function bkBindName(b){ if(!b) return ''; const N=bkBindIsNaesin(b); return [b.year, bkBindHasGrade(b)?b.grade:'', bkKindLabel(b.kind)].concat(N?[b.pub, b.sem?b.sem+'학기':'', b.exam]:[b.what], b.rev?'개정':'').filter(Boolean).join(' '); }
+function bkBindMiss(b){ b=b||{}; const N=bkBindIsNaesin(b); return [[b.year,'년도'],[!bkBindHasGrade(b)||b.grade,'학년'],[b.kind,'종류']].concat(N?[[b.pub,'출판사'],[b.sem,'학기']]:[[b.what,b.kind==='RC노트'?'원래 교재 이름':'내용']]).filter(x=>!x[0]).map(x=>x[1]); }
 function bkBindWhat(name){ const m=/rc\s*노트[\s_\-:·]*(.+)$/i.exec(String(name||'')); return m?m[1].replace(/\s+개정$/,'').trim():''; } // 예전 이름 "RC노트_Reading Vista 1"에서 원래 교재 이름만
 // 제본 정보 칸에 처음 채울 값 — 아직 안 적은 칸은 지금 품목명에서 짐작한다
 function bkBindFill(it){ const w=bkBindWhat(it&&it.name), b=(it&&it.bind)||(w?{kind:'RC노트'}:{}); return b.what||!w?b:Object.assign({},b,{what:w}); }
@@ -8292,7 +8293,7 @@ function bkBindBad(a,b,exceptId){ const m=bkBindMiss(b); if(m.length){ toast('�
   return false; }
 function bkBindChip(it){ const b=it&&it.sub==='제본'&&it.bind; if(!b||bkBindName(b)===it.name) return ''; // 규칙대로 지은 이름에는 이미 다 들어 있다
   const N=bkBindIsNaesin(b);
-  return '<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;font-weight:600">'+[bkKindLabel(b.kind),b.year&&b.year+'년',b.grade,N&&b.pub,N&&b.sem&&b.sem+'학기',N&&b.exam].filter(Boolean).map(x=>'<span class="bkYr">'+esc(x)+'</span>').join('')+'</div>'; }
+  return '<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:3px;font-weight:600">'+[bkKindLabel(b.kind),b.year&&b.year+'년',bkBindHasGrade(b)&&b.grade,N&&b.pub,N&&b.sem&&b.sem+'학기',N&&b.exam].filter(Boolean).map(x=>'<span class="bkYr">'+esc(x)+'</span>').join('')+'</div>'; }
 function bkBindBoxHTML(show,b){
   b=Object.assign(bkBindDefaults(), b||{});
   const y0=+todayISO().slice(0,4); const years=[]; for(let y=y0-1;y<=y0+2;y++) years.push(String(y)); if(b.year && !years.includes(b.year)) years.unshift(b.year);
@@ -8303,7 +8304,7 @@ function bkBindBoxHTML(show,b){
     '<b style="font-size:.82rem">🖨 제본 교재 정보</b>'+
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
       '<label>년도<select id="bkBY" style="'+S+'">'+o(years,b.year,v=>v+'년')+'</select></label>'+
-      '<label>학년<select id="bkBG" style="'+S+'"><option value="">선택</option>'+o(BIND_GRADES,b.grade)+'</select></label>'+
+      '<label data-bkgr>학년<select id="bkBG" style="'+S+'"><option value="">선택</option>'+o(BIND_GRADES,b.grade)+'</select></label>'+
       '<label style="grid-column:1/-1">종류<select id="bkBK" style="'+S+'">'+o(BIND_KINDS,b.kind,bkKindLabel)+'</select></label>'+
       '<label data-bknae style="grid-column:1/-1">출판사<input id="bkBP" list="bkPubList" value="'+esc(b.pub||'')+'" placeholder="고르거나 직접 입력" style="'+S+'"><datalist id="bkPubList">'+pubs.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist></label>'+
       '<label data-bknae>학기<select id="bkBS" style="'+S+'">'+o(['1','2'],b.sem,v=>v+'학기')+'</select></label>'+
@@ -8316,7 +8317,7 @@ function bkBindBoxHTML(show,b){
 }
 function bkBindRead(ov){ const g=id=>{ const e=ov.querySelector(id); return e?String(e.value||'').trim():''; };
   const kind=g('#bkBK')||'내신 제본', N=kind==='내신 제본';
-  const rv=ov.querySelector('#bkBR'); return {kind, year:g('#bkBY'), pub:N?g('#bkBP'):'', grade:g('#bkBG'), sem:N?g('#bkBS'):'', exam:N?g('#bkBE'):'', what:N?'':g('#bkBW'), rev:!!(rv&&rv.checked)}; }
+  const rv=ov.querySelector('#bkBR'); return {kind, year:g('#bkBY'), pub:N?g('#bkBP'):'', grade:bkBindHasGrade({kind})?g('#bkBG'):'', sem:N?g('#bkBS'):'', exam:N?g('#bkBE'):'', what:N?'':g('#bkBW'), rev:!!(rv&&rv.checked)}; }
 function bkBindVal(ov){ return bkSubVal(ov)==='제본' && ov.querySelector('#bkBindBox') ? bkBindRead(ov) : null; }
 function bkSubField(cat,val,bind){ return `<label id="bkSL" style="display:${cat==='교재'?'block':'none'}">교재 세부 분류<select id="bkS" style="${BK_INP}"><option value="주문" ${val!=='제본'?'selected':''}>주문 교재</option><option value="제본" ${val==='제본'?'selected':''}>제본 교재</option></select></label>${bkBindBoxHTML(cat==='교재'&&val==='제본',bind)}`; }
 function bkWireCat(extra){ const c=document.querySelector('#bkC'); if(!c) return;
@@ -8326,7 +8327,7 @@ function bkWireCat(extra){ const c=document.querySelector('#bkC'); if(!c) return
   // 제본 교재의 품목명은 제본 정보로만 만든다(직접 못 고침). 주문 교재로 되돌리면 원래 적어 둔 이름이 돌아온다
   let typed=nm?nm.value:''; if(nm) nm.addEventListener('input',()=>{ if(!isBind()) typed=nm.value; });
   const draw=()=>{ const on=isBind(), b=read(), N=bkBindIsNaesin(b), q=s=>document.querySelector('#bkOv '+s);
-    document.querySelectorAll('#bkOv [data-bknae]').forEach(e=>e.style.display=N?'block':'none'); const w=q('[data-bkwhat]'); if(w) w.style.display=N?'none':'block';
+    document.querySelectorAll('#bkOv [data-bknae]').forEach(e=>e.style.display=N?'block':'none'); const gr=q('[data-bkgr]'); if(gr){ gr.style.display=bkBindHasGrade(b)?'':'none'; gr.previousElementSibling.style.gridColumn=bkBindHasGrade(b)?'':'1/-1'; } const w=q('[data-bkwhat]'); if(w) w.style.display=N?'none':'block';
     const wl=q('#bkBWL'), wi=q('#bkBW'); if(wl) wl.textContent=b.kind==='RC노트'?'원래 교재 이름':'내용'; if(wi) wi.placeholder=b.kind==='RC노트'?'예: Reading Vista 1':'예: 문법 기초';
     const nn=q('#bkBNm'), ms=q('#bkBMiss'), m=bkBindMiss(b); if(nn) nn.textContent=bkBindName(b); if(ms) ms.textContent=m.length?'아직 안 적은 칸: '+m.join(', '):'';
     if(nm){ nm.readOnly=on; nm.style.background=on?'#f1f2f6':''; nm.value=on?bkBindName(b):typed; } };
