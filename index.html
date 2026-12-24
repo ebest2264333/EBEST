@@ -1313,7 +1313,7 @@ function mbMigrate(){ const m0=effectiveCurrentMonth(); let n=0;
     if(st.status==='퇴원') return;
     const arr=mbLiveArr(a,m0).filter(c=>!c.examOnly);
     const dup=(store.students||[]).filter(x=>x && !x._deleted && x.academy===a && x.nameKo===st.nameKo).length>1; // 동명이인은 학생 반 칸과 맞는 반만
-    let mine=arr.filter(c=>(c.students||[]).some(sn=>rosterNameMatchesStudent(sn,st.nameKo,st.nameEn) && matchStudentByRosterName(a,sn,c.name)===st) && (!dup || c.name===st.className || classNameCompatible(st.className,c.name)));
+    let mine=arr.filter(c=>(c.students||[]).some(sn=>rosterNameMatchesStudent(sn,st.nameKo,st.nameEn) && matchStudentByRosterName(a,sn,c.name,m0)===st) && (!dup || c.name===st.className || classNameCompatible(st.className,c.name)));
     if(!mine.length && st.className){ const c=arr.find(x=>x.name===st.className)||arr.find(x=>classNameCompatible(st.className,x.name)); if(c) mine=[c]; }
     const mv=(store.classMoves||[]).filter(x=>x && !x.deleted && x.a===a && x.name===st.nameKo && (x.month===m0 || String(x.date||'').slice(0,7)===m0)).sort((p,q)=>String(p.date).localeCompare(String(q.date))||(p.updatedAt||0)-(q.updatedAt||0));
     mine.forEach(c=>{ const last=mv.filter(x=>x.to===c.name).pop(); st.cls.push({g:mbGidOf(a,c), n:c.name, k:'g', f:last&&last.date>m0+'-01'?last.date:''}); });
@@ -1334,9 +1334,9 @@ function mbConvert(){ const S=mbSnap; if(!S || S.m0!==effectiveCurrentMonth()) r
     if((st.className||'')!==S.cn[st.id]){ const nm=st.className||''; const c=nm?mbLiveArr(st.academy,m0).find(x=>!x.examOnly && x.name===nm):null;
       if(!nm) mbMove(st,S.cn[st.id],null,d); else if(c) mbMove(st,S.cn[st.id],c,d); } });
   academies().forEach(a=>mbLiveArr(a,m0).forEach(c=>{ const prev=S.r[a+'|'+c._id]||[], cur=c.students||[];
-    cur.filter(n=>!prev.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name); if(!st || !Array.isArray(st.cls) || st.status==='퇴원') return;
+    cur.filter(n=>!prev.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name,m0,true); if(!st || !Array.isArray(st.cls) || st.status==='퇴원') return;
       if(st.cls.some(mb=>!mb.t && mbSameClass(mbClassIn(a,m0,mb),c))) return; mbAdd(st,c,d); });
-    prev.filter(n=>!cur.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name); if(!st || !Array.isArray(st.cls) || (st.status||'재원')!=='재원') return;
+    prev.filter(n=>!cur.includes(n)).forEach(n=>{ const st=matchStudentByRosterName(a,n,c.name,m0,true); if(!st || !Array.isArray(st.cls) || (st.status||'재원')!=='재원') return;
       st.cls.filter(mb=>!mb.t && mbSameClass(mbClassIn(a,m0,mb),c)).forEach(mb=>mbEnd(st,mb,d)); }); })); } // 끝날 날이 이미 정해진 소속(날짜 정한 이동)은 건드리지 않는다
 // 소속 기록 → 이번 달 반 카드 명단·학생 반 칸 (보기라서 수정 시각은 건드리지 않는다)
 function mbDerive(){ const m0=effectiveCurrentMonth(), today=mbToday(); let ch=0;
@@ -1346,8 +1346,8 @@ function mbDerive(){ const m0=effectiveCurrentMonth(), today=mbToday(); let ch=0
     arr.forEach(c=>{ if(c.examOnly) return; // 내신 전용반 명단은 [🎓 내신] 탭에서 따로 관리(2단계)
       const want=studs.filter(st=>inMonth(st) && stuMbsOn(st,today).some(mb=>mbSameClass(mbClassIn(a,m0,mb),c))); // 반 카드 명단은 '오늘' 소속(지난 날짜는 출석부에서 날짜별로 계산)
       const cur=c.students||[];
-      const out=cur.filter(n=>{ const st=matchStudentByRosterName(a,n,c.name); return !st || !Array.isArray(st.cls) ? !(st&&st.status==='퇴원') : want.includes(st); });
-      want.forEach(st=>{ if(!out.some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name)===st) && !out.includes(st.nameKo)) out.push(st.nameKo); });
+      const out=cur.filter(n=>{ const st=matchStudentByRosterName(a,n,c.name,today); return !st || !Array.isArray(st.cls) ? !(st&&st.status==='퇴원') : want.includes(st); });
+      want.forEach(st=>{ if(!out.some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name,today)===st) && !out.includes(st.nameKo)) out.push(st.nameKo); });
       if(out.length!==cur.length || out.some((x,i)=>x!==cur[i])){ c.students=out; c.count=out.length; ch++; } });
     studs.forEach(st=>(st.cls||[]).forEach(mb=>{ const c=mbClassIn(a,m0,mb); if(c){ if(mb.n!==c.name) mb.n=c.name; if(!mb.g) mb.g=c.gid||c._id; } }));
     studs.forEach(st=>{ if((st.status||'재원')==='퇴원'){ return; } const reg=(st.cls||[]).filter(mb=>mb.k==='g' && mbOn(mb,today)); const cs=reg.map(mb=>mbClassIn(a,m0,mb)).filter(Boolean);
@@ -1910,7 +1910,7 @@ function repApplyRemote(f, rv, rStamp, needPush){
 /* ---------- 새 버전 알림 ----------
    화면을 며칠씩 켜 두면 예전 프로그램이 계속 돌면서, 이미 고친 문제(자료를 통째로 덮어쓰기 등)를 그 기기만 계속 일으킨다.
    그래서 서버에 "가장 새 버전 번호"를 적어 두고, 이 기기가 그보다 예전이면 새로고침을 안내한다(화면을 안 보고 있을 땐 알아서 새로고침). */
-const APP_BUILD=2026122403;
+const APP_BUILD=2026122404;
 let srvBuildSeen=0;
 function appBuildSeen(n){
   n=+n||0; if(n>srvBuildSeen) srvBuildSeen=n; if(n<=APP_BUILD) return;
@@ -2664,7 +2664,7 @@ function activeStudentsForDate(c, dateStr){
   // 새 방식: 소속 기록이 있는 학생은 그날 소속(내신 기간이면 일반반은 잠시 멈춤)으로 정한다. 반 이동 기록을 거꾸로 따라가지 않는다
   const ds0=String(dateStr||''); const gov=new Set();
   if(ds0>=MB_SINCE){ const m=c._src||monthForDate(ds0);
-    list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(!st || !Array.isArray(st.cls)) return true; gov.add(n);
+    list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name,ds0); if(!st || !Array.isArray(st.cls)) return true; gov.add(n);
       return stuMbsOn(st,ds0).some(mb=>{ const x=mbClassIn(c.academy,m,mb); return x && (x._id===c._id || (!!x.gid && x.gid===c.gid)); }); });
     // 그날엔 이 반이었지만 지금은 옮겨 간 학생(반 카드 명단엔 없음)도 그날 출석부에는 넣는다
     (store.students||[]).forEach(st=>{ if(!st || st._deleted || st.academy!==c.academy || !Array.isArray(st.cls) || st.status==='퇴원') return;
@@ -2673,11 +2673,11 @@ function activeStudentsForDate(c, dateStr){
   const mvs=(store.classMoves||[]).filter(x=>x && !x.deleted && x.a===c.academy && x.date>String(dateStr||'') && (!c._src || c._src>=(x.month||'')) && (x.from===c.name||x.to===c.name))
     .sort((p,q)=>String(q.date).localeCompare(String(p.date)) || (q.updatedAt||0)-(p.updatedAt||0));
   // 되돌려 넣을 때, 그 날짜에 이미 퇴원한 학생은 넣지 않는다(예전엔 반 이동 기록만 보고 퇴원생을 옛 반 출석부에 다시 넣었다)
-  const outBy=n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(!st||st.status!=='퇴원') return false; const od=stuOutDate(st); return !od || !dateStr || String(dateStr)>=od; };
+  const outBy=n=>{ const st=matchStudentByRosterName(c.academy,n,c.name,dateStr); if(!st||st.status!=='퇴원') return false; const od=stuOutDate(st); return !od || !dateStr || String(dateStr)>=od; };
   mvs.forEach(x=>{ if(gov.has(x.name) || (ds0>=MB_SINCE && (store.students||[]).some(st=>st&&!st._deleted&&st.academy===c.academy&&st.nameKo===x.name&&Array.isArray(st.cls)))) return; if(x.to===c.name) list=list.filter(n=>n!==x.name); if(x.from===c.name && !list.includes(x.name) && !outBy(x.name)) list=list.concat([x.name]); });
   // 휴원 중인 학생은 휴원이 시작된 날부터 출석부·숙제 체크 명단에서 뺀다 (그 전 날짜 기록은 그대로 남는다)
   const ds=String(dateStr||'');
-  list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name); if(st && st.startDate && ds && ds<st.startDate) return false; // 등원 시작일 전에는 명단에서 제외
+  list=list.filter(n=>{ const st=matchStudentByRosterName(c.academy,n,c.name,ds); if(st && st.startDate && ds && ds<st.startDate) return false; // 등원 시작일 전에는 명단에서 제외
     if(st && st.endDate && ds && ds.slice(0,7)>String(st.endDate).slice(0,7)) return false; // 퇴원 예정일이 있는 달이 지나면 명단에서 제외
     if(!st||st.status!=='휴원') return true;
     if(st.returnDate && ds && ds>=st.returnDate) return true; // 복귀 예정일부터는 자동으로 다시 출석 명단에 포함
@@ -2687,7 +2687,7 @@ function activeStudentsForDate(c, dateStr){
 }
 // 학생 한 명을 날짜 기준으로 다른 반으로 옮긴다 (학생 명단·반 명단 갱신 + 이동 기록). month: 반영할 달
 function ttMoveStudent(a,name,fromCls,toCls,date,month){
-  const st=matchStudentByRosterName(a,name,fromCls)||findStudentRecord(a,name,fromCls); if(!st) return false;
+  const st=matchStudentByRosterName(a,name,fromCls,month,true); if(!st) return false; // 동명이인 중 누구인지 모르면 옮기지 않는다
   if(st.status==='퇴원') return false; // 퇴원한 학생은 반 명단에 이름이 남아 있어도 옮기지 않는다(옮기면 새 반에 다시 나타남)
   const sm=state.month; state.month=month||sm;
   try{ const old=fromCls||st.className||'';
@@ -2846,7 +2846,7 @@ function roSchoolKey(st){ const sc=String(st.school||'').trim().replace(/\s+/g,'
 // 예전 반 이름 끝의 A·B로 그 학생이 A반인지 B반인지 짐작한다(가장 최근 달 기준)
 function roGuessAB(st){ const a=st.academy; const ks=Object.keys(store.uploads||{}).filter(k=>k.slice(8)===a).sort().reverse();
   for(const k of ks){ for(const c of (store.uploads[k]||[])){ if(!c||c._deleted) continue; const m=String(c.name||'').match(/([AB])$/i); if(!m) continue;
-    if((c.students||[]).some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name)===st)) return m[1].toUpperCase(); } }
+    if((c.students||[]).some(n=>rosterNameMatchesStudent(n,st.nameKo,st.nameEn) && matchStudentByRosterName(a,n,c.name,k.slice(0,7))===st)) return m[1].toUpperCase(); } }
   return 'A'; }
 function roSchoolOpen(){
   if(!isAdminRole()) return; const a=academies().includes(state.ac)?state.ac:academies()[0], m0=effectiveCurrentMonth(), t=mbToday();
@@ -3028,8 +3028,10 @@ function toggleWordTestOn(a,m,id){
 function addStudentAction(a,m,id,studentName){
   const c=findClassById(a,m,id); if(!c) return;
   studentName=(studentName||'').trim(); if(!studentName) return;
+  let matches=store.students.filter(x=>x.academy===a && !x._deleted && x.nameKo===studentName);
+  if(matches.length>1){ const live=matches.filter(x=>x.status!=='퇴원'); const one=askSameName(live.length?live:matches); if(!one) return; matches=[one]; } // 동명이인이면 누구인지 고른다
+  if(matches.length===1 && isFutureMonth(m) && !c.examOnly && Array.isArray(matches[0].cls) && setClassFromMonth(matches[0], m, c.name)){ save(); render(true); return; }
   c.students=c.students||[]; c.students.push(studentName); c.count=c.students.length; c.updatedAt=Date.now();
-  const matches=store.students.filter(x=>x.academy===a && !x._deleted && x.nameKo===studentName);
   if(matches.length===1){
     matches[0].className=c.name; matches[0].updatedAt=Date.now(); // 명단에서 고른 학생이면 반 정보 자동 연결
   } else if(matches.length===0){
@@ -3043,6 +3045,7 @@ function addStudentAction(a,m,id,studentName){
 }
 function removeStudentAction(a,m,id,idx){
   const c=findClassById(a,m,id); if(!c||!c.students) return;
+  if(isFutureMonth(m) && !c.examOnly){ const st=matchStudentByRosterName(a,c.students[idx],c.name,m,true); if(st && Array.isArray(st.cls)) st.cls.filter(mb=>mb.k==='g' && mbInMonth(mb,m) && mbSameClass(mbClassIn(a,m,mb),c)).forEach(mb=>mbEnd(st,mb,m+'-01')); }
   c.students.splice(idx,1); c.count=c.students.length; c.updatedAt=Date.now();
   save(); render(true);
 }
@@ -4903,19 +4906,47 @@ function classNameCompatible(a, b){
   if(!pa.nums.length || !pb.nums.length) return false;
   return pa.nums.some(n=>pb.nums.includes(n));
 }
-function findStudentRecord(academy, nameKo, className){
-  // 같은 학원 안에 동명이인이 있을 수 있어(예: "이유주"가 두 명), 반 이름까지 같이 확인해 정확한 학생을 찾는다.
-  // 반 이름을 모르거나 그 반에 일치하는 학생이 없으면 첫 번째로 찾은 학생을 반환한다 (기존 동작 유지).
+// 동명이인 가리기: 그 반(className)·그 달(또는 날짜)에 이 학생이 맞는지를 소속 기록(st.cls)으로 점수를 매긴다.
+// 예전엔 '지금 반 칸(st.className)'만 봐서, 다음 달 반처럼 지금 반과 다른 반의 이름은 무조건 명단에서 먼저 나오는 동명이인으로 정해졌다
+// (2026-12-24: 1월 능동고1B의 이유주(Jane)가 이유주(Kayla)로 잡혀 Kayla가 능동고 반에 들어간 것처럼 보임)
+function sameNameScore(st, academy, className, when){
+  let n=0; const cls=Array.isArray(st.cls)?st.cls:[];
+  if(cls.length){
+    const ids=new Set(), now=new Set(), m=when.slice(0,7); // 반 이름은 달마다 바뀔 수 있어서 반 번호로 맞춘다
+    Object.keys(store.uploads||{}).forEach(k=>{ if(k.slice(8)===academy) (store.uploads[k]||[]).forEach(c=>{ if(c && !c._deleted && c.name===className) [c.gid,c._id].forEach(x=>{ if(x){ ids.add(x); if(k.slice(0,7)===m) now.add(x); } }); }); });
+    const use=now.size?now:ids; const hit=(mb,set)=>set.has(mb.g)||(!set.size && mb.n===className);
+    if(cls.some(mb=>hit(mb,use) && (when.length>7?mbOn(mb,when):mbInMonth(mb,m)))) n+=8;
+    else if(cls.some(mb=>hit(mb,ids))) n+=2;
+  }
+  if(st.className===className) n+=4; else if(classNameCompatible(st.className, className)) n+=1;
+  return n;
+}
+// 이름이 같은 후보들 가운데 그 반 학생을 고른다. 근거가 없으면 null(누구인지 모름)
+function pickSameName(cands, academy, className, when){
+  if(!className) return null;
+  const w=String(when||state.month||effectiveCurrentMonth());
+  const best=(list,cn,wh)=>{ let b=null,bs=0; list.forEach(x=>{ const n=sameNameScore(x,academy,cn,wh); if(n>bs){ b=x; bs=n; } }); return b; };
+  const hit=best(cands,className,w); if(hit) return hit;
+  // 소속 기록에 없는 옛 반: 같은 달 다른 반에 있는 게 확실한 동명이인을 빼고 한 명만 남으면 그 학생이다
+  const has=c=>(c.students||[]).some(n=>cands.some(x=>rosterNameMatchesStudent(n,x.nameKo,x.nameEn)));
+  const ks=Object.keys(store.uploads||{}).filter(k=>k.slice(8)===academy).sort((x,y)=>(y.slice(0,7)===w.slice(0,7))-(x.slice(0,7)===w.slice(0,7)));
+  for(const k of ks){ const arr=(store.uploads[k]||[]).filter(c=>c && !c._deleted && !c.examOnly); if(!arr.some(c=>c.name===className && has(c))) continue;
+    const taken=new Set(); arr.forEach(c=>{ if(c.name!==className && has(c)){ const o=best(cands,c.name,k.slice(0,7)); if(o) taken.add(o); } });
+    const left=cands.filter(x=>!taken.has(x)); if(left.length===1) return left[0]; }
+  return null;
+}
+function findStudentRecord(academy, nameKo, className, when, strict){
+  // 같은 학원 안에 동명이인이 있을 수 있어(예: "이유주"가 두 명), 반 이름과 달(when: '2027-01' 또는 날짜, 없으면 보고 있는 달)까지 확인해 정확한 학생을 찾는다.
+  // 끝까지 못 가리면 첫 번째 학생을 돌려주되, strict면 null — 소속·기록을 고치는 곳은 strict로 불러서 짐작으로 다른 학생을 고치지 않는다.
   const cands=store.students.filter(x=>x.academy===academy && !x._deleted && x.nameKo===nameKo);
   if(cands.length<=1) return cands[0]||null;
-  if(className){
-    const exact=cands.find(x=>x.className===className);
-    if(exact) return exact;
-    // 학생명단에 저장된 반 이름 표기가 실제 반 이름과 정확히 안 맞을 수 있어, 느슨하게 한 번 더 확인
-    const fuzzy=cands.find(x=>classNameCompatible(x.className, className));
-    if(fuzzy) return fuzzy;
-  }
-  return cands[0];
+  return pickSameName(cands, academy, className, when) || (strict?null:cands[0]);
+}
+// 이름만 적어서는 누구인지 모를 때(동명이인) 고르게 한다. 취소하면 null
+function askSameName(list){
+  if(list.length<2) return list[0]||null;
+  const v=prompt('같은 이름의 학생이 '+list.length+'명이에요. 번호를 적어 주세요.\n\n'+list.map((x,i)=>(i+1)+'. '+x.nameKo+(x.nameEn?' ('+x.nameEn+')':'')+' · '+(x.className||'반 없음')+(x.school?' · '+x.school:'')).join('\n'));
+  return list[Number(String(v||'').trim())-1]||null;
 }
 function studentDisplayName(academy, name, className){
   // 어디서든 "한국이름(영어이름)" 형식으로 통일해서 보여준다.
@@ -5237,6 +5268,7 @@ function ttFindClassOf(name,month){ for(const c of classesFor(month)){ if(!c._de
 function ttStuClassOf(a,name,month){ // 학생 명단에 적힌 지금 반을 먼저 쓴다(옛 반 명단에 이름이 남아 있으면 엉뚱한 반에서 옮기는 일이 있었음). 퇴원생은 건너뜀
   const recs=(store.students||[]).filter(x=>x&&!x._deleted&&x.academy===a&&x.nameKo===name);
   if(recs.length && recs.every(x=>x.status==='퇴원')) return null;
+  if(recs.filter(x=>x.status!=='퇴원').length>1) return null; // 동명이인은 이름만으로 누구를 옮길지 알 수 없어 건너뛴다(🧭 반 개편에서 옮긴다)
   const live=recs.find(x=>x.status!=='퇴원'&&x.className); if(live){ const c=classesFor(month).find(c=>!c._deleted&&!c.examOnly&&c.academy===a&&c.name===live.className); if(c) return c; }
   return ttFindClassOf(name,month); }
 function ttVerRosterApplyOnce(v,month,date){ let n=0; Object.entries(v.roster||{}).forEach(([k,to])=>{ const [a,name]=k.split('|'); const cur=ttStuClassOf(a,name,month); if(!cur||cur.academy!==a) return; const toName=to==='__none'?'':to; if(cur.name===toName) return; if(ttMoveStudent(a,name,cur.name,toName,date,month)) n++; }); return n; }
@@ -5391,7 +5423,9 @@ function rmRender(){
     <div style="font-size:.8rem;font-weight:700;margin:12px 0 4px">정해 둔 이동 <span style="color:var(--sub);font-weight:600">${cnt}명</span></div>
     <div style="max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.8rem">${Object.keys(planGroups).length?Object.entries(planGroups).map(([to,arr])=>`<div style="margin:3px 0"><b style="color:#6d28d9">${esc(lab(to))}</b> ← ${arr.map(x=>`<span style="display:inline-block;background:#f4f0ff;border-radius:999px;padding:1px 8px;margin:1px">${esc(x.nm)} <span style="color:var(--sub);font-size:.7rem">(${esc(x.from)})</span> <a href="#" data-rmx="${esc(x.nm)}" style="color:#c02b2b;text-decoration:none;font-weight:800">×</a></span>`).join('')}</div>`).join(''):'<span style="color:var(--sub)">아직 없어요.</span>'}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn primary" id="rmSave">저장</button></div></div>`;
-  const moveTo=(nms,to)=>{ nms.forEach(n=>{ if(to==='__clear') delete rmS.dest[key(n)]; else rmS.dest[key(n)]=to; }); if(to!=='__clear') nms.forEach(n=>rmS.sel.delete(n)); rmRender(); };
+  const moveTo=(nms,to)=>{ if(to!=='__clear'){ const dup=nms.filter(n=>(store.students||[]).filter(x=>x&&!x._deleted&&x.academy===a&&x.status!=='퇴원'&&x.nameKo===n).length>1);
+      if(dup.length){ alert(dup.join(', ')+' — 같은 이름의 학생이 두 명 이상이라 여기서는 옮길 수 없어요. [🧭 반 개편·내신반]에서 옮겨 주세요.'); nms=nms.filter(n=>!dup.includes(n)); } }
+    nms.forEach(n=>{ if(to==='__clear') delete rmS.dest[key(n)]; else rmS.dest[key(n)]=to; }); if(to!=='__clear') nms.forEach(n=>rmS.sel.delete(n)); rmRender(); };
   m.querySelector('#rmClose').onclick=()=>{ m.remove(); rmS=null; };
   const ac=m.querySelector('#rmAc'); if(ac) ac.onchange=()=>{ rmS.a=ac.value; rmS.src=''; rmS.sel=new Set(); rmRender(); };
   m.querySelector('#rmSrc').onchange=e=>{ rmS.src=e.target.value; rmS.sel=new Set(); rmRender(); };
@@ -6128,9 +6162,25 @@ function stuReturnDays(s){ if(s.status!=='휴원'||!s.returnDate) return null; r
 function stuReturnDue(s){ const d=stuReturnDays(s); return d!=null && d<=7; }
 function stuStatusSince(s){ const e=(s.sl||[]).slice().reverse().find(x=>x.s===s.status); return e&&e.d?e.d:''; } // 지금 상태가 된 날짜
 const stuMD=d=>d&&d.length>=10?(String(d).slice(2,4)+'.'+Number(d.slice(5,7))+'.'+Number(d.slice(8,10))):String(d||'');
+// 다음 달 이후 화면에서 반을 정하면 그 달 1일부터의 소속으로 적는다(지금 반은 그대로).
+// 예전엔 지금 반 칸을 바꿔서, 이번 달에 없는 반이면 도로 옛 반으로 돌아가고 있는 반이면 오늘부터 옮겨졌다
+function isFutureMonth(m){ return !!m && m>effectiveCurrentMonth(); }
+function setClassFromMonth(s, month, value){
+  const a=s.academy, arr=editArr(a, month), old=classNameInMonth(s, month), d=month+'-01';
+  const oldC=old?arr.find(c=>!c._deleted && !c.examOnly && c.name===old):null, newC=value?arr.find(c=>!c._deleted && !c.examOnly && c.name===value):null;
+  if(value && !newC) return false;
+  const i=oldC?(oldC.students||[]).findIndex(n=>rosterNameMatchesStudent(n,s.nameKo,s.nameEn) && matchStudentByRosterName(a,n,oldC.name,month)===s):-1;
+  const had=newC && (newC.students||[]).some(n=>rosterNameMatchesStudent(n,s.nameKo,s.nameEn) && matchStudentByRosterName(a,n,newC.name,month)===s);
+  if(oldC!==newC && i>=0){ oldC.students.splice(i,1); oldC.count=oldC.students.length; oldC.updatedAt=Date.now(); }
+  mbMove(s, old||'', newC, d);
+  if(newC && !had){ newC.students=(newC.students||[]).concat([s.nameKo]); newC.count=newC.students.length; newC.updatedAt=Date.now(); }
+  if(!s.className && value) s.className=value; // 아직 반이 없는 새 학생
+  s.updatedAt=Date.now(); return true;
+}
 function updateStudentField(id, field, value){
   const s=store.students.find(x=>x.id===id); if(!s) return;
   if(field==='className' && value) ensureClassInMonth(s.academy, value, state.month); // 이번 달 자료에 없는 반(지난달 반)을 골랐으면 이번 달에도 만든다
+  if(field==='className' && isFutureMonth(state.month) && Array.isArray(s.cls) && setClassFromMonth(s, state.month, value)){ save(); render(true); return; }
   if(field==='status') stuLogStatus(s,value);
   const oldClassName=s.className, oldNameKo=s.nameKo;
   const becameOut = field==='status' && value==='퇴원' && s.status!=='퇴원';
@@ -6181,15 +6231,17 @@ function classNameInMonth(s, month){
   // 이름이 같은 학생이 여러 명일 수 있어서(예: "이유주"가 PJ3에도, JB2에도 있는 경우), 이름만으로 아무 반이나 찾으면
   // 서로 다른 학생인데 같은 반으로 잘못 합쳐질 수 있다 — 그래서 먼저 "이 학생이 원래 배정돼있던 반"(s.className)부터
   // 확인해서, 그 반 명단에 이 학생 이름이 실제로 있으면 그대로 그 반을 정답으로 쓴다.
+  // 이름이 같아도 그 반의 그 이름이 다른 학생(동명이인)이면 내 반이 아니다
+  const mine=c=>(c.students||[]).some(sname=>{ if(!rosterNameMatchesStudent(sname, s.nameKo, s.nameEn)) return false; const r=matchStudentByRosterName(s.academy, sname, c.name, month); return !r || r.id===s.id; });
   if(s.className){
-    const own=monthClasses.find(c=>c.name===s.className && (c.students||[]).some(sname=>rosterNameMatchesStudent(sname, s.nameKo, s.nameEn)));
+    const own=monthClasses.find(c=>c.name===s.className && mine(c));
     if(own) return own.name;
     // 학생 명단에는 합반 표기("JB1,2")로 적혀 있고 실제 반 이름은 JB1·JB2로 나뉜 경우 — 같은 반으로 보고 그 반 명단에서 찾는다 (동명이인이 엉뚱한 반으로 묶이지 않게)
-    const own2=monthClasses.find(c=>classNameCompatible(s.className, c.name) && (c.students||[]).some(sname=>rosterNameMatchesStudent(sname, s.nameKo, s.nameEn)));
+    const own2=monthClasses.find(c=>classNameCompatible(s.className, c.name) && mine(c));
     if(own2) return own2.name;
   }
-  // 원래 반에서 못 찾으면(반을 옮긴 경우) 이름으로 다른 반들을 뒤진다 — 이때는 동명이인이 있으면 정확하지 않을 수 있다.
-  const cls=monthClasses.find(c=>(c.students||[]).some(sname=>rosterNameMatchesStudent(sname, s.nameKo, s.nameEn)));
+  // 원래 반에서 못 찾으면(반을 옮긴 경우) 이름으로 다른 반들을 뒤진다 (동명이인은 mine에서 걸러진다).
+  const cls=monthClasses.find(c=>mine(c));
   if(cls) return cls.name;
   // 그 달 반 자료 어디에도 아직 안 들어있으면(예: 방금 만든 학생이라 반·교재 쪽에 반영 전) 학생 쪽 필드를 그대로 보여준다
   return s.className||'';
@@ -6203,12 +6255,13 @@ function removeStudentFromActiveRosters(academy, nameKo, nameEn, student){
   // 동명이인(예: PJ3 이유주 / JB2 이유주)이 그 반 소속이면 그 반 명단의 이름은 다른 학생 것이므로 건드리지 않는다
   const ownedByOther=(c,sname)=>!!student && store.students.some(x=>x.id!==student.id && !x._deleted && x.academy===academy && (x.status||'재원')!=='퇴원'
     && rosterNameMatchesStudent(sname, x.nameKo, x.nameEn) && (x.className===c.name || classNameCompatible(x.className, c.name)));
+  const other=(c,sname,month)=>{ if(!student) return false; const r=matchStudentByRosterName(academy, sname, c.name, month); return r ? r.id!==student.id : ownedByOther(c, sname); };
   months.forEach(month=>{
     const arr=editArr(academy, month);
     arr.forEach(c=>{
       if(!c.students || !c.students.length) return;
       const before=c.students.length;
-      c.students=c.students.filter(sname=>!(rosterNameMatchesStudent(sname, nameKo, nameEn) && !ownedByOther(c, sname)));
+      c.students=c.students.filter(sname=>!(rosterNameMatchesStudent(sname, nameKo, nameEn) && !other(c, sname, month)));
       if(c.students.length!==before){ c.count=c.students.length; c.updatedAt=Date.now(); }
     });
   });
@@ -6329,7 +6382,8 @@ function bulkBumpGrade(className){
 }
 function linkSibling(id, siblingName){
   const s=store.students.find(x=>x.id===id); if(!s) return;
-  const sib=store.students.find(x=>x.id!==id && x.nameKo && x.nameKo.trim()===String(siblingName||'').trim());
+  const sibs=store.students.filter(x=>x.id!==id && !x._deleted && x.nameKo && x.nameKo.trim()===String(siblingName||'').trim());
+  const sib=askSameName(sibs); if(!sib && sibs.length>1) return;
   if(!sib){ alert('명단에서 그 이름의 학생을 찾을 수 없습니다.'); return; }
   // 삼형제 이상인 경우: 나 또는 상대가 이미 다른 형제자매와 연결되어 있으면, 그 그룹 전체를 서로 빠짐없이 연결해준다
   const groupIds=new Set([id, sib.id]);
@@ -8504,7 +8558,7 @@ function bindBookLists(v){
   }; }
 }
 /* ---------- 💰 교재비 청구 (학생 명단) — 교재배부 체크 × 재고 품목 단가, 청구 완료를 누르면 그 시점까지는 청구된 것으로 보고 이후 배부분부터 다시 합산 ---------- */
-function bbStudentKey(x){ const st=(store.students||[]).find(s=>!s._deleted && s.academy===x.academy && s.nameKo===x.stu && (!s.className||s.className===x.className)) || (store.students||[]).find(s=>!s._deleted && s.academy===x.academy && s.nameKo===x.stu); return st?st.id:('n:'+x.academy+'|'+x.stu); }
+function bbStudentKey(x){ const st=findStudentRecord(x.academy, x.stu, x.className); return st?st.id:('n:'+x.academy+'|'+x.stu); }
 function bbPrice(x){ const it=bkFindItem(x.academy, x.book); return it?(Number(it.price)||0):0; }
 function bbName(x){ const it=bkFindItem(x.academy, x.book); return it?it.name:x.book; } // 품목 이름을 바꿨으면 지금 이름으로
 function bbData(){
@@ -10455,7 +10509,7 @@ function ensureRosterCarryOver(){
         { const names=new Set(); live.forEach(tc=>{ names.add(norm(tc.name)); if(tc.prev) names.add(norm(tc.prev)); });
           const inTgt0=new Set(); live.forEach(c=>(c.students||[]).forEach(n=>inTgt0.add(kOf(n))));
           src.forEach(pc=>{ if(names.has(norm(pc.name)) || src.some(x=>x!==pc && x.prev && norm(x.prev)===norm(pc.name) && live.some(t=>norm(t.name)===norm(x.name)))) return;
-            const keepSt=(pc.students||[]).filter(n=>{ const st=matchStudentByRosterName(a,n,pc.name); if(!st) return false; if(mbLeftBefore(st,m)) return false; const ss=st.status||'재원'; if(ss==='퇴원') return false; if(ss==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) return false; if(st.endDate && String(st.endDate).slice(0,7)<m) return false; return !inTgt0.has(kOf(n)); });
+            const keepSt=(pc.students||[]).filter(n=>{ const st=matchStudentByRosterName(a,n,pc.name,pm); if(!st) return false; if(mbLeftBefore(st,m)) return false; const ss=st.status||'재원'; if(ss==='퇴원') return false; if(ss==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) return false; if(st.endDate && String(st.endDate).slice(0,7)<m) return false; return !inTgt0.has(kOf(n)); });
             if(!keepSt.length) return;
             const cl=JSON.parse(JSON.stringify(pc)); cl._id=genClassId(); cl.students=keepSt; cl.count=keepSt.length; cl.mergedWith=''; delete cl._rb; delete cl._src; cl._rb=(pc.students||[]).slice();
             tgt.push(cl); live.push(cl); keepSt.forEach(n=>inTgt0.add(kOf(n))); changed=true; }); }
@@ -10465,7 +10519,7 @@ function ensureRosterCarryOver(){
           const pk=new Set((pc.students||[]).map(kOf));
           const base=Array.isArray(tc._rb)?new Set(tc._rb.map(kOf)):null;
           const merged=isMergedCls(pc);
-          const keep=(tc.students||[]).filter(n=>{ const k=kOf(n); const st=matchStudentByRosterName(a,n,tc.name);
+          const keep=(tc.students||[]).filter(n=>{ const k=kOf(n); const st=matchStudentByRosterName(a,n,tc.name,m);
             if(st && (st.status==='퇴원' || (st.status==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)))) return false; // 퇴원·휴원생은 새 달 명단에서 뺀다
             if(pk.has(k)) return true;
             if(merged) return true;
@@ -10481,7 +10535,8 @@ function ensureRosterCarryOver(){
           const base=Array.isArray(tc._rb)?new Set(tc._rb.map(kOf)):new Set((tc.students||[]).map(kOf));
           const mine=new Set((tc.students||[]).map(kOf));
           (pc.students||[]).forEach(n=>{ const k=kOf(n); if(base.has(k)||mine.has(k)||(!ambig(k)&&inTarget.has(k))) return;
-            const st=matchStudentByRosterName(a,n,pc.name);
+            const st=matchStudentByRosterName(a,n,pc.name,pm);
+            if(st && ambig(k) && Array.isArray(st.cls) && st.cls.length && !st.cls.some(mb=>mbInMonth(mb,m) && mbSameClass(mbClassIn(a,m,mb),tc))) return; // 동명이인: 소속 기록에 그 달 이 반이 없으면 넣지 않는다
             if(st && (mbLeftBefore(st,m) || (st.status||'재원')==='퇴원' || ((st.status||'재원')==='휴원' && !(st.returnDate && String(st.returnDate).slice(0,7)<=m)) || (st.startDate && String(st.startDate).slice(0,7)>m) || (st.endDate && String(st.endDate).slice(0,7)<m))) return;
             tc.students=(tc.students||[]).concat([n]); tc.count=tc.students.length; inTarget.add(k); changed=true; });
           const nb=(pc.students||[]).slice(); if(JSON.stringify(tc._rb||null)!==JSON.stringify(nb)){ tc._rb=nb; changed=true; }
@@ -10513,8 +10568,8 @@ function ensureConsultFollowsMove(){
           Object.keys(bucket).forEach(sname=>{
             const r=bucket[sname]; if(!has(r)) return;
             if(src && (src.students||[]).some(n=>String(n).trim()===String(sname).trim())) return; // 아직 그 반 학생
-            const st=matchStudentByRosterName(a, sname, srcName); if(!st) return;
-            const hits=[]; cls.forEach(c=>{ if(ckey(c)===key) return; (c.students||[]).forEach(n=>{ if(rosterNameMatchesStudent(n, st.nameKo, st.nameEn) && matchStudentByRosterName(a, n, c.name)===st) hits.push({c,n}); }); });
+            const st=matchStudentByRosterName(a, sname, srcName, m, true); if(!st) return;
+            const hits=[]; cls.forEach(c=>{ if(ckey(c)===key) return; (c.students||[]).forEach(n=>{ if(rosterNameMatchesStudent(n, st.nameKo, st.nameEn) && matchStudentByRosterName(a, n, c.name, m)===st) hits.push({c,n}); }); });
             if(hits.length!==1) return; // 옮긴 반을 하나로 못 정하면(동명이인 등) 건드리지 않는다
             const dk=ckey(hits[0].c), dn=hits[0].n;
             recs[dk]=recs[dk]||{}; const d=recs[dk][dn]=recs[dk][dn]||{};
@@ -10809,7 +10864,9 @@ function addConsultRequestAction(a){
   const teaVal=(teaSel&&teaSel.value||'');
   const message=(msgInp&&msgInp.value||'').trim();
   if(!studentName){ alert('학생 이름을 입력하세요.'); return; }
-  const st=store.students.find(x=>x.academy===a && !x._deleted && x.nameKo===studentName);
+  const same=store.students.filter(x=>x.academy===a && !x._deleted && x.nameKo===studentName && x.status!=='퇴원');
+  const st=same.length>1?askSameName(same):store.students.find(x=>x.academy===a && !x._deleted && x.nameKo===studentName);
+  if(!st && same.length>1) return;
   if(!st){ alert('학생 명단에서 그 이름의 학생을 찾을 수 없습니다. 목록에서 골라주세요.'); return; }
   if(!teaVal){ alert('상담 요청할 선생님을 선택하세요.'); return; }
   const [ta,ti]=teaVal.split('|');
@@ -12670,22 +12727,19 @@ function classMeets(c, wd){
   return (c.subjects||[]).some(s=>s.day && String(s.day).split(',').map(x=>x.trim()).includes(wd));
 }
 function matchedRosterName(c, st){ return (c.students||[]).find(sn=>{ const r=matchStudentByRosterName(st.academy, sn, c.name); return r && r.id===st.id; })||''; }
-function matchStudentByRosterName(academy, sname, className){
+function matchStudentByRosterName(academy, sname, className, when, strict){
   // 반 명단 이름 문자열("영어(한글)" 또는 "한글(영어)" 둘 다 존재)로 학생 명단의 실제 학생 레코드를 찾는다.
   // 동명이인이 있을 수 있어 className이 주어지면 그 반 소속 학생을 우선한다.
   const raw=String(sname||'').trim();
-  let st=findStudentRecord(academy, raw, className);
+  let st=findStudentRecord(academy, raw, className, when, strict);
   if(st) return st;
   const m=raw.match(/^(.*?)\(([^)]+)\)\s*$/);
   if(m){
     const before=m[1].trim(), inside=m[2].trim();
     let cands=store.students.filter(x=>x.academy===academy && !x._deleted && (x.nameKo.endsWith(inside) || x.nameKo.endsWith(before) || x.nameKo===before));
-    if(cands.length>1 && className){
-      const exact=cands.find(x=>x.className===className);
-      if(exact) return exact;
-      const fuzzy=cands.find(x=>classNameCompatible(x.className, className));
-      if(fuzzy) return fuzzy;
-    }
+    if(cands.length>1){ // 한글·영어 이름이 둘 다 맞는 학생이 있으면 그 학생
+      const both=cands.filter(x=>(x.nameKo===before&&x.nameEn===inside)||(x.nameKo===inside&&x.nameEn===before)); if(both.length) cands=both; }
+    if(cands.length>1){ const hit=pickSameName(cands, academy, className, when); if(hit||strict) return hit; }
     if(cands.length) return cands[0];
   }
   return null;
@@ -14189,7 +14243,7 @@ function attendedNamesThisMonth(c, dates){
   return names;
 }
 function withdrawnStatusLabel(c, name){
-  const st=store.students.find(x=>x.academy===c.academy && rosterNameMatchesStudent(name, x.nameKo, x.nameEn));
+  const st=matchStudentByRosterName(c.academy, name, c.name)||store.students.find(x=>x.academy===c.academy && rosterNameMatchesStudent(name, x.nameKo, x.nameEn));
   if(st && (st.status==='퇴원'||st.status==='휴원')) return st.status;
   return '퇴원·휴원';
 }
