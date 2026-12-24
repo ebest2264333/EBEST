@@ -6202,6 +6202,8 @@ function updateStudentField(id, field, value){
     removeStudentFromActiveRosters(s.academy, s.nameKo, s.nameEn, s);
     if(value==='퇴원') s.className=''; // 퇴원은 반 배정 자체를 비운다 (휴원은 나중에 같은 반으로 복귀할 수 있어 className은 유지)
   }
+  if(field==='status' && value==='휴원' && s.leaveDate){ if(s.leaveReason) s.statusReason=s.leaveReason; if(s.leaveReturn) s.returnDate=s.leaveReturn; delete s.leaveDate; delete s.leaveReason; delete s.leaveReturn; } // 예정일보다 먼저 휴원 처리해도 적어둔 사유·복귀 예정일이 이어진다
+  if(becameOut){ if(s.endDate&&s.endReason) s.statusReason=s.endReason; delete s.endReason; } // 예정일보다 먼저 퇴원 처리해도 미리 적어둔 사유가 퇴원 사유로 이어진다
   if(becameOut) ensureDropoutOnWithdraw(s, outClass); // 데스크 선생님께 퇴원생 연락(2주 이내·1개월차·3개월차) 자동 배정
   if(field==='className') syncStudentClassRoster(s, oldClassName, null);
   if(field==='nameKo' && oldNameKo!==value) syncStudentClassRoster(s, s.className, oldNameKo);
@@ -6540,7 +6542,7 @@ function studentCard(s, admin){
   const pending=(state.rsPending && state.rsPending[s.id])||{};
   const dispClassName='className' in pending ? pending.className : classNameInMonth(s,state.month);
   const dispStatus='status' in pending ? pending.status : s.status;
-  const dispStatusReason='statusReason' in pending ? pending.statusReason : (s.statusReason||'');
+  const dispStatusReason='statusReason' in pending ? pending.statusReason : ((dispStatus==='퇴원'&&s.status!=='퇴원'&&s.endDate&&s.endReason)||(dispStatus==='휴원'&&s.status!=='휴원'&&s.leaveDate&&s.leaveReason)||s.statusReason||''); // 퇴원·휴원 예정일 옆에 적어둔 사유를 그대로 이어서 보여준다
   const pendingNote=(k,label)=> (k in pending) ? ` <span style="color:#b45309;font-weight:700;font-size:.7rem;white-space:nowrap">→ ${esc(pending[k])||'(미배정)'} · 편집 종료 시 적용</span>` : '';
   return `<article class="card ${AC[s.academy].cls}" id="stu_${s.id}" style="border:2px solid ${AC[s.academy].cls==='eb'?'var(--ebest)':'var(--icon)'}">
     <datalist id="dl_cls_${s.academy}">${clsOpts.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
@@ -6567,9 +6569,9 @@ function studentCard(s, admin){
         ${statusOpts.map(o=>`<option ${dispStatus===o?'selected':''}>${o}</option>`).join('')}
       </select>${('status' in pending)?`<input type="date" value="${esc(pending.statusDate||todayISO())}" data-rsfield-stage="${s.id}|statusDate" title="상태가 바뀌는(바뀐) 날짜" style="padding:6px 8px;border:1.5px solid #f0c987;border-radius:8px;font-family:inherit">`:''}${pendingNote('status')}
       ${dispStatus!=='재원'?`<input type="text" value="${esc(dispStatusReason)}" placeholder="${esc(dispStatus)} 사유" data-rsfield-stage="${s.id}|statusReason" style="flex:1;min-width:140px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">`:''}
-      ${dispStatus==='휴원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px">복귀 예정일 <input type="date" value="${esc(('returnDate' in pending)?pending.returnDate:(s.returnDate||''))}" data-rsfield-stage="${s.id}|returnDate" title="복귀 날짜가 확정되면 적어두세요 — 일주일 전부터 '복귀 확인 연락' 대상으로 떠요" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}
-      ${dispStatus==='재원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="퇴원 징후·퇴원이 확정된 학생의 마지막 수업일을 적어두세요 — 그 날짜가 되면 자동으로 퇴원 처리되고 반 명단에서 빠지면서 퇴원생 연락이 등록돼요">퇴원 예정일 <input type="date" value="${esc(s.endDate||'')}" data-rsfield="${s.id}|endDate" style="padding:6px 8px;border:1.5px solid ${s.endDate?'#e0a000':'var(--line)'};border-radius:8px;font-family:inherit"></label>`:''}
-      ${dispStatus==='재원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="휴원이 확정된 학생은 휴원 시작 날짜를 적어두세요 — 그 날짜가 되면 자동으로 휴원 처리되고 반 명단에서 빠져요 (그 전까지는 계속 재원)">휴원 예정일 <input type="date" value="${esc(s.leaveDate||'')}" data-rsfield="${s.id}|leaveDate" style="padding:6px 8px;border:1.5px solid ${s.leaveDate?'#e0a000':'var(--line)'};border-radius:8px;font-family:inherit"></label>${s.leaveDate?`<input type="text" value="${esc(s.leaveReason||'')}" placeholder="휴원 사유" data-rsfield="${s.id}|leaveReason" style="width:130px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"><label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px">복귀 예정일 <input type="date" value="${esc(s.leaveReturn||'')}" data-rsfield="${s.id}|leaveReturn" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}`:''}
+      ${dispStatus==='휴원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px">복귀 예정일 <input type="date" value="${esc(('returnDate' in pending)?pending.returnDate:(s.returnDate||(s.status!=='휴원'&&s.leaveDate&&s.leaveReturn)||''))}" data-rsfield-stage="${s.id}|returnDate" title="복귀 날짜가 확정되면 적어두세요 — 일주일 전부터 '복귀 확인 연락' 대상으로 떠요" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}
+      ${dispStatus==='재원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="퇴원 징후·퇴원이 확정된 학생의 마지막 수업일을 적어두세요 — 그 날짜가 되면 자동으로 퇴원 처리되고 반 명단에서 빠지면서 퇴원생 연락이 등록돼요">퇴원 예정일 <input type="date" value="${esc(s.endDate||'')}" data-rsfield="${s.id}|endDate" style="padding:6px 8px;border:1.5px solid ${s.endDate?'#e0a000':'var(--line)'};border-radius:8px;font-family:inherit"></label>${s.endDate?`<input type="text" value="${esc(s.endReason||'')}" placeholder="퇴원 사유" data-rsfield="${s.id}|endReason" style="flex:1;min-width:130px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit">`:''}`:''}
+      ${dispStatus==='재원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="휴원이 확정된 학생은 휴원 시작 날짜를 적어두세요 — 그 날짜가 되면 자동으로 휴원 처리되고 반 명단에서 빠져요 (그 전까지는 계속 재원)">휴원 예정일 <input type="date" value="${esc(s.leaveDate||'')}" data-rsfield="${s.id}|leaveDate" style="padding:6px 8px;border:1.5px solid ${s.leaveDate?'#e0a000':'var(--line)'};border-radius:8px;font-family:inherit"></label>${s.leaveDate?`<input type="text" value="${esc(s.leaveReason||'')}" placeholder="휴원 사유" data-rsfield="${s.id}|leaveReason" style="flex:1;min-width:130px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"><label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px">복귀 예정일 <input type="date" value="${esc(s.leaveReturn||'')}" data-rsfield="${s.id}|leaveReturn" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}`:''}
       ${dispStatus!=='퇴원'?`<label style="font-size:.78rem;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:5px" title="다음달부터 등원하는 신입·재등록 학생이면 첫 등원일을 적어두세요 — 그 전에는 이번 달 출석·숙제·상담 명단에 안 나오고, 그 달 반 명단에 자동으로 들어가요">등원 시작일 <input type="date" value="${esc(s.startDate||'')}" data-rsfield="${s.id}|startDate" style="padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit"></label>`:''}
     </div>
     ${stuStatusHist(s).length?`<div style="margin-bottom:8px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px"><div style="font-size:.78rem;font-weight:700;color:var(--sub);margin-bottom:4px">📅 상태 변경 이력 <span style="font-weight:400">(날짜를 고치면 그 달 통계에 잡혀요)</span></div>
@@ -10622,7 +10624,7 @@ function ensureWithdrawalsDue(){
       if(!st||st._deleted||!st.endDate||(st.status||'재원')!=='재원'||String(st.endDate)>todayISO()) return; // 퇴원 예정일이 되면(당일 포함) 퇴원으로 바뀐다
       const outClass=classNameInMonth(st,tm)||classNameInMonth(st,shiftMonth(tm,-1))||st.className||'';
       st.sl=st.sl||[]; st.sl.push({m:String(st.endDate).slice(0,7), s:'퇴원', d:st.endDate});
-      st.status='퇴원'; st.updatedAt=Date.now();
+      st.status='퇴원'; st.statusReason=st.endReason||st.statusReason||''; delete st.endReason; st.updatedAt=Date.now();
       try{ removeStudentFromActiveRosters(st.academy, st.nameKo, st.nameEn, st); }catch(e){}
       st.className='';
       const ex=ensureDropoutOnWithdraw(st, outClass); if(ex){ ex.outDate=st.endDate; ex.updatedAt=Date.now(); }
@@ -11137,6 +11139,11 @@ function convertDropoutToOut(id){
   }
   toast(`${d.name} — 퇴원으로 전환했어요`);
 }
+// 학생 명단에 적은 퇴원 사유를 퇴원생 상담 칸에도 보여준다
+function dpReasonLine(d, st){
+  if(d.kind!=='out' || !st || st.status!=='퇴원' || !st.statusReason) return '';
+  return `<div style="font-size:.8rem;color:var(--ink);background:#f6f7f9;border:1px solid var(--line);border-radius:6px;padding:5px 9px;margin:6px 0"><b>퇴원 사유</b> ${esc(st.statusReason)}</div>`;
+}
 function dpSignHistoryBlock(d){
   const sh=d.signHistory; if(!sh) return '';
   return `<div style="margin:6px 0;border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 9px">
@@ -11229,7 +11236,7 @@ function renderDropoutAdmin(){
         ${warn?`<span style="font-size:.78rem;color:#b45309">⚠ ${warn}</span>`:''}
         ${d.kind==='sign'?`<button class="btn small" data-dpconvert="${d.id}" title="퇴원징후였던 학생이 실제로 퇴원하게 됐을 때 — 퇴원 상담으로 넘기고 징후 단계 상담 메모를 같이 넘겨줘요">→ 퇴원으로 전환</button>`:''}
         <button class="del" data-dpdel="${d.id}">삭제</button></span>
-      <div style="flex-basis:100%">${dpSignHistoryBlock(d)}${dpHistoryBlock(d)}${d.kind==='out'?`<div style="font-size:.78rem;font-weight:800;margin-top:6px">📞 퇴원생 연락 ${roles.length?'— 담당 <b style="color:'+(t0[roles[0].i].color||'var(--ink)')+'">'+esc(t0[roles[0].i].name)+'</b> (데스크)':''}</div>${dpStagesBlock(d,true)}`:''}${dpExcludeBlock(d)}</div>
+      <div style="flex-basis:100%">${dpReasonLine(d,st)}${dpSignHistoryBlock(d)}${dpHistoryBlock(d)}${d.kind==='out'?`<div style="font-size:.78rem;font-weight:800;margin-top:6px">📞 퇴원생 연락 ${roles.length?'— 담당 <b style="color:'+(t0[roles[0].i].color||'var(--ink)')+'">'+esc(t0[roles[0].i].name)+'</b> (데스크)':''}</div>${dpStagesBlock(d,true)}`:''}${dpExcludeBlock(d)}</div>
       ${d.kind!=='out'&&roles.length?`<div style="flex-basis:100%;display:flex;flex-direction:column;gap:4px;margin-top:6px">${roles.map(r=>{ const n=dpNote(d,d.academy+'|'+r.i); const t=t0[r.i]; return `<div style="font-size:.78rem;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:#fafbfd"><b style="color:${t.color||'var(--ink)'}">${esc(t.name)}</b> <span style="color:var(--sub)">(${r.label})</span> <span style="color:${n.done?'var(--ok)':'var(--sub)'}">${n.done?'✔ 완료'+(n.date?' '+esc(n.date):''):'대기중'}</span>${n.memo?`<br><span style="color:var(--sub)">📝 ${esc(n.memo)}</span>`:''}</div>`; }).join('')}</div>`:''}
     </div>`;
   }).join('');
@@ -11288,7 +11295,7 @@ function renderDropoutMine(a,i){
       ${d.kind==='out'?`<span style="font-size:.74rem;color:var(--sub)">🚪 퇴원일 <input type="date" data-dpout="${d.id}" value="${esc(dpOutDate(d))}" style="border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-family:inherit;font-size:.74rem"></span>`:`<span style="font-size:.74rem;color:var(--sub)">🗓 등록 ${esc(d.createdAt||'')}</span>`}
     </div>
     ${st&&st.note?`<div style="font-size:.76rem;color:var(--ink);background:#f6f7f9;border:1px solid var(--line);border-radius:6px;padding:5px 8px;margin-bottom:5px">📝 특이사항: ${esc(st.note)}</div>`:''}
-    ${dpSignHistoryBlock(d)}
+    ${dpReasonLine(d,st)}${dpSignHistoryBlock(d)}
     ${dpHistoryBlock(d)}`;
     const fk='dpm_'+d.id; const fo=(state.fold||{})[fk]; const isOpen=(fo===undefined)?true:fo===true; // 학생별 접기 — 사용자가 정한 상태를 입력·저장 후에도 그대로 유지
     const sum=`<summary style="cursor:pointer;font-weight:800;font-size:.92rem;padding:2px 0">${esc(d.name)} ${dpKindBadge(d)} <span style="font-weight:400;font-size:.76rem;color:var(--sub)">${esc(d.className||'')}${d.kind!=='out'&&n.done?' · ✔ 완료':''}</span></summary>`;
